@@ -10,6 +10,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js'
 import { buildToolDefinitions, createToolHandler } from '../mcp/tools.js'
 import { expertPrompt, pageGeneratorPrompt } from '../mcp/prompts.js'
+import { runWithMcpUsage } from '../telemetry/instrument.js'
 import type { CliConfig } from '../config.js'
 
 export interface McpArgs {
@@ -71,7 +72,11 @@ export async function runMcp(args: McpArgs): Promise<void> {
 
   server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const { name, arguments: params } = request.params
-    return handleTool(name, (params as Record<string, unknown>) ?? {})
+    return runWithMcpUsage({
+      config,
+      name,
+      run: () => handleTool(name, (params as Record<string, unknown>) ?? {}),
+    })
   })
 
   server.setRequestHandler(ListPromptsRequestSchema, async () => ({

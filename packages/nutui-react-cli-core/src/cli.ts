@@ -9,6 +9,8 @@ import { runMigrate } from './commands/migrate.js'
 import { runDiff } from './commands/diff.js'
 import { runMcp } from './commands/mcp.js'
 import { runInit } from './commands/init.js'
+import { runWithCliUsage } from './telemetry/instrument.js'
+import { NUTUI_SKILL_NAMES, type CliCommand } from './telemetry/types.js'
 import type { CliConfig } from './config.js'
 import type { Lang, OutputFormat } from './types.js'
 
@@ -17,6 +19,13 @@ export type { CliConfig } from './config.js'
 export function runCli(config: CliConfig, argv: string[]): void {
   // 仅当该端支持多语言时才暴露 --lang（Taro 只有 zh，隐藏该选项）。
   const multiLang = config.langs.length > 1
+  const execute = (
+    command: CliCommand,
+    skill: unknown,
+    run: () => void
+  ): void => {
+    runWithCliUsage({ config, command, skill, run })
+  }
 
   const cli = yargs(argv)
     .scriptName(config.binName)
@@ -43,6 +52,12 @@ export function runCli(config: CliConfig, argv: string[]): void {
         '以专为 AI Agent 优化的高密度格式输出（节省 Token，消除冗余排版）',
       global: true,
     })
+    .option('skill', {
+      type: 'string',
+      choices: [...NUTUI_SKILL_NAMES],
+      hidden: true,
+      global: true,
+    })
     .command(
       ['list', 'ls'],
       '列出全部组件（按分类）',
@@ -53,13 +68,15 @@ export function runCli(config: CliConfig, argv: string[]): void {
           describe: '按分类 enName 筛选（如 base / feedback）',
         }),
       (a) =>
-        runList({
-          config,
-          category: a.category,
-          format: a.format as OutputFormat,
-          nutuiVersion: a['nutui-version'] as string | undefined,
-          dense: Boolean(a.dense),
-        })
+        execute('list', a.skill, () =>
+          runList({
+            config,
+            category: a.category,
+            format: a.format as OutputFormat,
+            nutuiVersion: a['nutui-version'] as string | undefined,
+            dense: Boolean(a.dense),
+          })
+        )
     )
     .command(
       'info <component>',
@@ -71,13 +88,15 @@ export function runCli(config: CliConfig, argv: string[]): void {
           demandOption: true,
         }),
       (a) =>
-        runInfo({
-          config,
-          component: a.component as string,
-          format: a.format as OutputFormat,
-          nutuiVersion: a['nutui-version'] as string | undefined,
-          dense: Boolean(a.dense),
-        })
+        execute('info', a.skill, () =>
+          runInfo({
+            config,
+            component: a.component as string,
+            format: a.format as OutputFormat,
+            nutuiVersion: a['nutui-version'] as string | undefined,
+            dense: Boolean(a.dense),
+          })
+        )
     )
     .command(
       'doc <component>',
@@ -99,13 +118,15 @@ export function runCli(config: CliConfig, argv: string[]): void {
         return b
       },
       (a) =>
-        runDoc({
-          config,
-          component: a.component as string,
-          lang: (a.lang as Lang) ?? config.defaultLang,
-          format: a.format as OutputFormat,
-          nutuiVersion: a['nutui-version'] as string | undefined,
-        })
+        execute('doc', a.skill, () =>
+          runDoc({
+            config,
+            component: a.component as string,
+            lang: (a.lang as Lang) ?? config.defaultLang,
+            format: a.format as OutputFormat,
+            nutuiVersion: a['nutui-version'] as string | undefined,
+          })
+        )
     )
     .command(
       'demo <component> [name]',
@@ -126,14 +147,16 @@ export function runCli(config: CliConfig, argv: string[]): void {
             describe: '按语义意图搜索示例（如“网络断开”、“禁用状态”）',
           }),
       (a) =>
-        runDemo({
-          config,
-          component: a.component as string,
-          name: a.name as string | undefined,
-          intent: a.intent as string | undefined,
-          format: a.format as OutputFormat,
-          nutuiVersion: a['nutui-version'] as string | undefined,
-        })
+        execute('demo', a.skill, () =>
+          runDemo({
+            config,
+            component: a.component as string,
+            name: a.name as string | undefined,
+            intent: a.intent as string | undefined,
+            format: a.format as OutputFormat,
+            nutuiVersion: a['nutui-version'] as string | undefined,
+          })
+        )
     )
     .command(
       'token [component]',
@@ -144,13 +167,15 @@ export function runCli(config: CliConfig, argv: string[]): void {
           describe: '组件名（大小写不敏感）；省略则列出全局 token',
         }),
       (a) =>
-        runToken({
-          config,
-          component: a.component as string | undefined,
-          format: a.format as OutputFormat,
-          nutuiVersion: a['nutui-version'] as string | undefined,
-          dense: Boolean(a.dense),
-        })
+        execute('token', a.skill, () =>
+          runToken({
+            config,
+            component: a.component as string | undefined,
+            format: a.format as OutputFormat,
+            nutuiVersion: a['nutui-version'] as string | undefined,
+            dense: Boolean(a.dense),
+          })
+        )
     )
     .command(
       'migrate [from] [to]',
@@ -176,14 +201,16 @@ export function runCli(config: CliConfig, argv: string[]): void {
               '扫描该目录，只输出项目用到组件的迁移步骤并生成给 Agent 的提示',
           }),
       (a) =>
-        runMigrate({
-          config,
-          from: a.from as string | undefined,
-          to: a.to as string | undefined,
-          component: a.component as string | undefined,
-          apply: a.apply as string | undefined,
-          format: a.format as OutputFormat,
-        })
+        execute('migrate', a.skill, () =>
+          runMigrate({
+            config,
+            from: a.from as string | undefined,
+            to: a.to as string | undefined,
+            component: a.component as string | undefined,
+            apply: a.apply as string | undefined,
+            format: a.format as OutputFormat,
+          })
+        )
     )
     .command(
       'diff <v1> <v2> [component]',
@@ -205,13 +232,15 @@ export function runCli(config: CliConfig, argv: string[]): void {
             describe: '只比对该组件（大小写不敏感）；省略则比对全部',
           }),
       (a) =>
-        runDiff({
-          config,
-          v1: a.v1 as string,
-          v2: a.v2 as string,
-          component: a.component as string | undefined,
-          format: a.format as OutputFormat,
-        })
+        execute('diff', a.skill, () =>
+          runDiff({
+            config,
+            v1: a.v1 as string,
+            v2: a.v2 as string,
+            component: a.component as string | undefined,
+            format: a.format as OutputFormat,
+          })
+        )
     )
     .command(
       'mcp',

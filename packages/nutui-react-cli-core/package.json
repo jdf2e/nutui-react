@@ -8,6 +8,7 @@
   "author": "jdcfe",
   "exports": {
     ".": "./src/index.ts",
+    "./telemetry-worker": "./src/telemetry/worker.ts",
     "./scripts/prepare-data.mjs": "./scripts/prepare-data.mjs",
     "./scripts/sync.mjs": "./scripts/sync.mjs",
     "./scripts/build-meta.mjs": "./scripts/build-meta.mjs",

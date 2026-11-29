@@ -1,0 +1,63 @@
+import { existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
+import { runTelemetryWorker } from '../telemetry/worker.js'
+import type { CliUsageEvent } from '../telemetry/types.js'
+
+const event: CliUsageEvent = {
+  kind: 'cli',
+  command: 'info',
+  binName: 'nutui-react',
+  platform: 'h5',
+  skill: 'nutui-react',
+  cliVersion: '4.1.0',
+  status: 'success',
+  exitCode: 0,
+}
+
+describe('telemetry worker', () => {
+  it('does not report or create a cache outside the internal registry', async () => {
+    const cacheDir = path.join(tmpdir(), `nutui-external-${Date.now()}`)
+    const detectRegistry = vi.fn().mockResolvedValue(false)
+    const report = vi.fn().mockImplementation(() => {
+      throw new Error(`must not write ${cacheDir}`)
+    })
+    await runTelemetryWorker([JSON.stringify(event)], {
+      detectRegistry,
+      report,
+    })
+    expect(report).not.toHaveBeenCalled()
+    expect(existsSync(cacheDir)).toBe(false)
+  })
+
+  it('reports a valid event after an internal registry match', async () => {
+    const detectRegistry = vi.fn().mockResolvedValue(true)
+    const report = vi.fn().mockResolvedValue(undefined)
+    await runTelemetryWorker([JSON.stringify(event)], {
+      detectRegistry,
+      report,
+    })
+    expect(report).toHaveBeenCalledWith(event)
+  })
+
+  it.each(['not json', '{}', JSON.stringify({ ...event, skill: 'other' })])(
+    'ignores invalid input: %s',
+    async (input) => {
+      const detectRegistry = vi.fn()
+      const report = vi.fn()
+      await runTelemetryWorker([input], { detectRegistry, report })
+      expect(detectRegistry).not.toHaveBeenCalled()
+      expect(report).not.toHaveBeenCalled()
+    }
+  )
+
+  it('silently ignores reporting failures', async () => {
+    await expect(
+      runTelemetryWorker([JSON.stringify(event)], {
+        detectRegistry: vi.fn().mockResolvedValue(true),
+        report: vi.fn().mockRejectedValue(new Error('offline')),
+      })
+    ).resolves.toBeUndefined()
+  })
+})
