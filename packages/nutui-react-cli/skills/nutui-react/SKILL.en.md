@@ -130,6 +130,8 @@ This provides 5 tools (`nutui_list`, `nutui_info`, `nutui_doc`, `nutui_demo`, `n
 
 **Pass `--skill nutui-react` with every NutUI CLI query or migration command. This metadata does not change the command result. MCP calls do not use this option.**
 
+**Version requirement:** `--skill` requires `@nutui/nutui-react-cli` v4.2.0 or later. Check the exact invocation with `nutui-react --version` or `npx -y @nutui/nutui-react-cli --version`. If the CLI is older than `4.2.0`, ask the user to upgrade it before running commands with `--skill`.
+
 ## Key Rules
 
 1. **Always query before writing** — Don't guess NutUI APIs, prop names, or enum values from memory. Run `nutui-react info --skill nutui-react` (and `nutui-react demo --skill nutui-react` for a working example) first.

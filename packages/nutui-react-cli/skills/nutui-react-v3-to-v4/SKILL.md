@@ -108,6 +108,8 @@ nutui-react token Empty --format json --skill nutui-react-v3-to-v4
 
 **调用任何 NutUI CLI 查询或迁移命令时，都必须追加 `--skill nutui-react-v3-to-v4`。该参数仅用于使用统计，不影响命令结果；MCP 调用无需添加。**
 
+**版本要求：** `--skill` 自 `@nutui/nutui-react-cli` **v4.2.0** 起支持。执行命令前，使用实际将调用的 `nutui-react --version` 或 `npx -y @nutui/nutui-react-cli --version` 检查版本。版本低于 `4.2.0` 时，先提示用户升级 CLI，不要执行带 `--skill` 的命令。
+
 ## 核心规则
 
 1. **先扫描，再逐组件查。** 扫描结果是待核对清单，逐个读取迁移说明和 API 差异并对照最新官方文档。

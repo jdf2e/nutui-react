@@ -108,6 +108,8 @@ When reviewing a component, read its section in [Known breaking changes and comp
 
 **Pass `--skill nutui-react-v3-to-v4` with every NutUI CLI query or migration command. This metadata does not change the command result. MCP calls do not use this option.**
 
+**Version requirement:** `--skill` requires `@nutui/nutui-react-cli` v4.2.0 or later. Check the exact invocation with `nutui-react --version` or `npx -y @nutui/nutui-react-cli --version`. If the CLI is older than `4.2.0`, ask the user to upgrade it before running commands with `--skill`.
+
 ## Key rules
 
 1. **Scan first, then query per component.** Treat scan results as a review list; read migration notes and API diffs against the latest official doc.

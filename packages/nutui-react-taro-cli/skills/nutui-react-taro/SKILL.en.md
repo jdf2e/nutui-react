@@ -130,6 +130,8 @@ This provides 5 tools (`nutui_list`, `nutui_info`, `nutui_doc`, `nutui_demo`, `n
 
 **Pass `--skill nutui-react-taro` with every NutUI CLI query or migration command. This metadata does not change the command result. MCP calls do not use this option.**
 
+**Version requirement:** `--skill` requires `@nutui/nutui-react-taro-cli` v4.2.0 or later. Check the exact invocation with `nutui-react-taro --version` or `npx -y @nutui/nutui-react-taro-cli --version`. If the CLI is older than `4.2.0`, ask the user to upgrade it before running commands with `--skill`.
+
 ## Key Rules
 
 1. **Always query before writing** — Don't guess NutUI Taro APIs, prop names, or enum values from memory. Run `nutui-react-taro info --skill nutui-react-taro` (and `nutui-react-taro demo --skill nutui-react-taro` for a working example) first. Taro props can differ from the H5 package.

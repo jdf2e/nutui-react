@@ -195,6 +195,7 @@ export async function loadTrackSdk(
     try {
       await installSdk(cacheDir, exec)
     } catch {
+      if (cached) writeCacheState(cacheDir, now())
       return cached
     }
 

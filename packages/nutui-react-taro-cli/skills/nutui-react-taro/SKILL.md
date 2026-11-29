@@ -124,6 +124,8 @@ nutui-react-taro token Button --format json --skill nutui-react-taro
 
 **调用任何 NutUI CLI 查询或迁移命令时，都必须追加 `--skill nutui-react-taro`。该参数仅用于使用统计，不影响命令结果；MCP 调用无需添加。**
 
+**版本要求：** `--skill` 自 `@nutui/nutui-react-taro-cli` **v4.2.0** 起支持。执行命令前，使用实际将调用的 `nutui-react-taro --version` 或 `npx -y @nutui/nutui-react-taro-cli --version` 检查版本。版本低于 `4.2.0` 时，先提示用户升级 CLI，不要执行带 `--skill` 的命令。
+
 ## 核心规则
 
 1. **先查询，再编写** —— 不要凭记忆猜测 NutUI Taro 的 API、属性名或枚举值。先运行 `nutui-react-taro info --skill nutui-react-taro`（并用 `nutui-react-taro demo --skill nutui-react-taro` 获取一个可用示例）。Taro 属性可能与 H5 包不同。

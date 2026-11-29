@@ -26,6 +26,7 @@ describe('npm invocation', () => {
     const invocation = resolveNpmInvocation('npm.cmd', args, {
       platform: 'win32',
       execPath: 'C:\\Program Files\\nodejs\\node.exe',
+      npmExecPath: '',
     })
     expect(invocation).toEqual({
       file: 'C:\\Program Files\\nodejs\\node.exe',

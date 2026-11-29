@@ -130,6 +130,18 @@ describe('SDK cache', () => {
     })
     expect(sdk?.track).toBeTypeOf('function')
     expect(exec).toHaveBeenCalledOnce()
+    expect(
+      JSON.parse(readFileSync(path.join(cacheDir, 'sdk-state.json'), 'utf8'))
+    ).toEqual({ lastCheck: now })
+
+    const cached = await loadTrackSdk({
+      cacheDir,
+      exec,
+      now: () => now,
+      importer: async () => sdkModule(),
+    })
+    expect(cached?.track).toBeTypeOf('function')
+    expect(exec).toHaveBeenCalledOnce()
   })
 
   it('returns null when neither installation nor cache is available', async () => {
@@ -138,6 +150,11 @@ describe('SDK cache', () => {
     await expect(
       loadTrackSdk({ cacheDir, exec, importer: async () => sdkModule() })
     ).resolves.toBeNull()
+    await expect(
+      loadTrackSdk({ cacheDir, exec, importer: async () => sdkModule() })
+    ).resolves.toBeNull()
+    expect(exec).toHaveBeenCalledTimes(2)
+    expect(existsSync(path.join(cacheDir, 'sdk-state.json'))).toBe(false)
   })
 
   it('reclaims a stale install lock', async () => {
