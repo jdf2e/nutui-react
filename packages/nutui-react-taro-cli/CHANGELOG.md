@@ -9,7 +9,7 @@
 - feat: 新增内部 CLI / MCP 使用统计,外部环境不安装内部 SDK、不创建缓存、不发起上报请求。
 - feat: 为随包 Skills 的 CLI 调用补充 `--skill` 来源参数,支持区分多个 Skill 的实际使用情况。
 - fix: Windows 环境通过 Node 执行 npm JavaScript 入口,避免 `execFile` 无法启动 `npm.cmd`。
-- fix: 在 workspace 根目录读取 npm 配置并禁用隐式 workspace,避免子包查询触发 `ENOWORKSPACES`。
+- fix: 校验 workspace 成员关系并保留普通项目的配置查找,避免子包触发 `ENOWORKSPACES` 或误用祖先配置。
 - fix: SDK 刷新失败后记录检查时间并回退到已有缓存,避免每次调用重复安装。
 
 ## v4.1.0

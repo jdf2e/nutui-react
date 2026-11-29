@@ -11,6 +11,8 @@ import {
 import type { ExecFile } from '../telemetry/types.js'
 
 const output = (stdout: string) => ({ stdout, stderr: '' })
+const realExec: ExecFile = (file, args, options) =>
+  runExecFile(file, args, { ...options, timeout: 5000 })
 const temporaryDirs: string[] = []
 
 function createWorkspace(pnpm = false) {
@@ -30,7 +32,12 @@ function createWorkspace(pnpm = false) {
           }
     )
   )
-  if (pnpm) writeFileSync(path.join(root, 'pnpm-workspace.yaml'), 'packages:\n')
+  if (pnpm) {
+    writeFileSync(
+      path.join(root, 'pnpm-workspace.yaml'),
+      "packages:\n  - 'packages/*'\n"
+    )
+  }
   writeFileSync(
     path.join(root, '.npmrc'),
     '@jmfe:registry=http://registry.m.jd.com/\n'
@@ -80,8 +87,6 @@ describe('internal registry detection', () => {
       'get',
       '@jmfe:registry',
       '--workspaces=false',
-      '--prefix',
-      findWorkspaceRoot(process.cwd()),
     ])
   })
 
@@ -99,8 +104,6 @@ describe('internal registry detection', () => {
         'get',
         'registry',
         '--workspaces=false',
-        '--prefix',
-        findWorkspaceRoot(process.cwd()),
       ])
     }
   )
@@ -131,27 +134,57 @@ describe('internal registry detection', () => {
     await expect(detectInternalRegistry(exec, child)).resolves.toBe(true)
     expect(exec).toHaveBeenCalledWith(
       NPM_COMMAND,
-      [
-        'config',
-        'get',
-        '@jmfe:registry',
-        '--workspaces=false',
-        '--prefix',
-        root,
-      ],
+      ['config', 'get', '@jmfe:registry', '--workspaces=false'],
       { cwd: root, timeout: 500 }
     )
   })
 
   it('loads the root .npmrc instead of a conflicting child .npmrc', async () => {
     const { child } = createWorkspace()
-    const exec: ExecFile = (file, args, options) =>
-      runExecFile(file, args, { ...options, timeout: 5000 })
-    await expect(detectInternalRegistry(exec, child)).resolves.toBe(true)
+    await expect(detectInternalRegistry(realExec, child)).resolves.toBe(true)
   })
 
   it('also recognizes a pnpm workspace root', () => {
     const { root, child } = createWorkspace(true)
     expect(findWorkspaceRoot(child)).toBe(root)
+  })
+
+  it('keeps an independent package config when it is not a workspace member', async () => {
+    const { root } = createWorkspace()
+    const demo = path.join(root, 'examples', 'demo')
+    mkdirSync(demo, { recursive: true })
+    writeFileSync(path.join(demo, 'package.json'), '{"name":"demo"}')
+    writeFileSync(
+      path.join(demo, '.npmrc'),
+      '@jmfe:registry=https://registry.npmjs.org/\n'
+    )
+    expect(findWorkspaceRoot(demo)).toBeNull()
+    await expect(detectInternalRegistry(realExec, demo)).resolves.toBe(false)
+  })
+
+  it('lets npm find an ordinary project .npmrc from a nested source directory', async () => {
+    const project = mkdtempSync(path.join(tmpdir(), 'nutui-project-'))
+    temporaryDirs.push(project)
+    const src = path.join(project, 'src')
+    mkdirSync(src)
+    writeFileSync(path.join(project, 'package.json'), '{"name":"project"}')
+    writeFileSync(
+      path.join(project, '.npmrc'),
+      '@jmfe:registry=https://registry.npmjs.org/\n'
+    )
+    const userConfig = path.join(project, 'user.npmrc')
+    writeFileSync(userConfig, '@jmfe:registry=http://registry.m.jd.com/\n')
+    const previous = process.env.NPM_CONFIG_USERCONFIG
+    process.env.NPM_CONFIG_USERCONFIG = userConfig
+    try {
+      expect(findWorkspaceRoot(src)).toBeNull()
+      await expect(detectInternalRegistry(realExec, src)).resolves.toBe(false)
+    } finally {
+      if (previous === undefined) {
+        delete process.env.NPM_CONFIG_USERCONFIG
+      } else {
+        process.env.NPM_CONFIG_USERCONFIG = previous
+      }
+    }
   })
 })
