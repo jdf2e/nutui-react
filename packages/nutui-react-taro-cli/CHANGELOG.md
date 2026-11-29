@@ -10,7 +10,7 @@
 - feat: 为随包 Skills 的 CLI 调用补充 `--skill` 来源参数,支持区分多个 Skill 的实际使用情况。
 - fix: Windows 环境通过 Node 执行 npm JavaScript 入口,避免 `execFile` 无法启动 `npm.cmd`。
 - fix: 校验 workspace 成员关系并保留普通项目的配置查找,避免子包触发 `ENOWORKSPACES` 或误用祖先配置。
-- fix: SDK 刷新失败后记录检查时间并回退到已有缓存,避免每次调用重复安装。
+- fix: SDK 刷新失败后记录检查时间并回退到已有缓存,退避状态写入失败不影响缓存使用。
 
 ## v4.1.0
 

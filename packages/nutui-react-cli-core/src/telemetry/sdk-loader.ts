@@ -195,7 +195,13 @@ export async function loadTrackSdk(
     try {
       await installSdk(cacheDir, exec)
     } catch {
-      if (cached) writeCacheState(cacheDir, now())
+      if (cached) {
+        try {
+          writeCacheState(cacheDir, now())
+        } catch {
+          // 退避状态写入失败不影响已加载的缓存。
+        }
+      }
       return cached
     }
 

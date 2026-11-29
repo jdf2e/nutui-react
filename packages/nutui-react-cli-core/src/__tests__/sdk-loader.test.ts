@@ -157,6 +157,19 @@ describe('SDK cache', () => {
     expect(existsSync(path.join(cacheDir, 'sdk-state.json'))).toBe(false)
   })
 
+  it('returns a cached SDK when the backoff state cannot be written', async () => {
+    const cacheDir = makeCacheDir()
+    writeCachedPackage(cacheDir)
+    mkdirSync(path.join(cacheDir, 'sdk-state.json'))
+    const exec = vi.fn<ExecFile>().mockRejectedValue(new Error('offline'))
+    const sdk = await loadTrackSdk({
+      cacheDir,
+      exec,
+      importer: async () => sdkModule(),
+    })
+    expect(sdk?.track).toBeTypeOf('function')
+  })
+
   it('reclaims a stale install lock', async () => {
     const cacheDir = makeCacheDir()
     const lockDir = path.join(cacheDir, 'install.lock')
