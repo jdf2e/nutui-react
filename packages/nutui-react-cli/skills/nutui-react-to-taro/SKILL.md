@@ -17,14 +17,14 @@ allowed-tools:
 
 有两个 CLI 支撑本工作，均离线、元数据随包分发：
 
-- `@nutui/nutui-react-cli` —— **源端**（H5）真值：`nutui-react info <C>`
-- `@nutui/nutui-react-taro-cli` —— **目标端**（Taro）真值：`nutui-react-taro info <C>`
+- `@nutui/nutui-react-cli` —— **源端**（H5）真值：`nutui-react info <C> --skill nutui-react-to-taro`
+- `@nutui/nutui-react-taro-cli` —— **目标端**（Taro）真值：`nutui-react-taro info <C> --skill nutui-react-to-taro`
 
 若某个 CLI 不在 PATH 上，用 npx 调用（无需安装）：
 
 ```bash
-which nutui-react      || echo "use: npx -y @nutui/nutui-react-cli info <C> --format json"
-which nutui-react-taro || echo "use: npx -y @nutui/nutui-react-taro-cli info <C> --format json"
+which nutui-react      || echo "use: npx -y @nutui/nutui-react-cli info <C> --format json --skill nutui-react-to-taro"
+which nutui-react-taro || echo "use: npx -y @nutui/nutui-react-taro-cli info <C> --format json --skill nutui-react-to-taro"
 ```
 
 **最重要的习惯：每碰一个组件，改写前先用两个 CLI 对比它的 props。** props 通常一致，但一旦不同（Uploader、Image、InputNumber 等），盲目照搬会产出在小程序上悄悄失效的代码。始终传 `--format json` 并解析它。
@@ -76,7 +76,7 @@ grep -rln "getElementById\|querySelector\|createElement\|canvas" src   # canvas 
 列出涉及的组件，再确认每个在 Taro 端都存在：
 
 ```bash
-nutui-react-taro list --format json    # 确认组件名 / 发现 Audio 缺口
+nutui-react-taro list --format json --skill nutui-react-to-taro # 确认组件名 / 发现 Audio 缺口
 ```
 
 ### 阶段 2 —— 机械改写（规则 ①–④）
@@ -89,10 +89,10 @@ nutui-react-taro list --format json    # 确认组件名 / 发现 Audio 缺口
 
 ```bash
 # 对比 props:H5 端有哪些 vs. Taro 端接受哪些
-nutui-react info Uploader --format json
-nutui-react-taro info Uploader --format json
+nutui-react info Uploader --format json --skill nutui-react-to-taro
+nutui-react-taro info Uploader --format json --skill nutui-react-to-taro
 # 需要语义改写的组件(如 Signature)先读完整 Taro 文档
-nutui-react-taro doc Signature --format json
+nutui-react-taro doc Signature --format json --skill nutui-react-to-taro
 ```
 
 把 Web-only API 改写成 Taro API，删除 / 替换 Taro 端不接受的 props，并处理下方陷阱。
@@ -183,13 +183,15 @@ Taro 运行时对 `window` / `document` / DOM 只做了**受限模拟**，能力
 
 1. **`Audio` 在 Taro 端无对应组件。** 它只存在于 H5 包。当某文件用到 NutUI 的 `Audio` 时，停下并告知用户——建议改用 `Taro.createInnerAudioContext()` 或自定义方案。不要凭空编一个 import。
 2. **不要盲目替换每一个 `document`。** 有些组件原样接受它——如 `Popup` 的 `portal={document.body}` 在 Taro 端**保持不变**（组件已处理）。按组件语义 / CLI doc 判断，而非按 grep。
-3. **canvas 类组件（如 `Signature`）是语义改写。** H5 端常有手写 DOM 操作（`document.createElement('img')`、往节点里 append）。在 Taro 端删掉那段 DOM 逻辑，改用组件的 `canvasId` prop + ref 方法。先读 `nutui-react-taro doc Signature`。
+3. **canvas 类组件（如 `Signature`）是语义改写。** H5 端常有手写 DOM 操作（`document.createElement('img')`、往节点里 append）。在 Taro 端删掉那段 DOM 逻辑，改用组件的 `canvasId` prop + ref 方法。先读 `nutui-react-taro doc Signature --skill nutui-react-to-taro`。
 4. **`<span>` → `<Text>` 还是 `<View>`。** `<Text>` 是行内、仅用于纯文本；把子元素包进 `<Text>` 会破坏布局。有嵌套元素时用 `<View>`。
+
+**调用任何 NutUI CLI 查询或迁移命令时，都必须追加 `--skill nutui-react-to-taro`。该参数仅用于使用统计，不影响命令结果；MCP 调用无需添加。**
 
 ## 核心规则
 
-1. **改写每个组件前，用 `nutui-react info <C>` 和 `nutui-react-taro info <C>` 交叉核对它的 props。** 这是整个迁移的核心——见规则 ⑥。
+1. **改写每个组件前，用 `nutui-react info <C> --skill nutui-react-to-taro` 和 `nutui-react-taro info <C> --skill nutui-react-to-taro` 交叉核对它的 props。** 这是整个迁移的核心——见规则 ⑥。
 2. **始终 `--format json`** —— 解析结构化输出，不要正则抓文本。
-3. **确认组件在 Taro 端存在**，用 `nutui-react-taro list`；留意 `Audio` 缺口。
+3. **确认组件在 Taro 端存在**，用 `nutui-react-taro list --skill nutui-react-to-taro`；留意 `Audio` 缺口。
 4. **规则 ①–④ 是机械的；⑤–⑥ 及陷阱需要判断** —— 后者逐处处理，对无法安全自动迁移的地方标记出来交用户复核。在 Taro 构建编译通过前，不要声称某文件已迁移完成。
 5. **先做环境准备** —— 若项目无法编译 Taro + NutUI，代码迁移就没有意义。

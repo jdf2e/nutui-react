@@ -34,8 +34,8 @@ which nutui-react-taro || echo "use: npx -y @nutui/nutui-react-taro-cli <command
 
 两个关键命令：
 
-- `nutui-react-taro migrate 3 4` —— **官方迁移文档**（权威、手写、随 v4 逐组件补充）。这是改写的**主依据**。
-- `nutui-react-taro diff 3 4 <Component>` —— **两版 meta 的 Props 实测差异**（Props 增删、枚举值、默认值、类型的精确 `旧→新`）。补齐文档没写到的 API/默认值级差异。
+- `nutui-react-taro migrate 3 4 --skill nutui-react-taro-v3-to-v4` —— **官方迁移文档**（权威、手写、随 v4 逐组件补充）。这是改写的**主依据**。
+- `nutui-react-taro diff 3 4 <Component> --skill nutui-react-taro-v3-to-v4` —— **两版 meta 的 Props 实测差异**（Props 增删、枚举值、默认值、类型的精确 `旧→新`）。补齐文档没写到的 API/默认值级差异。
 
 二者**互补**：migrate 讲“为什么改、怎么改”（含事件行为、样式、类名、token），diff 给“元数据记录的 API 差异”。改一个组件时两个都看，不能用 diff 无差异推断运行时行为未变。
 
@@ -59,7 +59,7 @@ which nutui-react-taro || echo "use: npx -y @nutui/nutui-react-taro-cli <command
 用 `--apply` 扫描项目，得到项目使用的组件与迁移文档章节的交集（扫描不自动改写代码）：
 
 ```bash
-nutui-react-taro migrate 3 4 --apply ./src --format json
+nutui-react-taro migrate 3 4 --apply ./src --format json --skill nutui-react-taro-v3-to-v4
 ```
 
 输出里关注三个字段：
@@ -83,14 +83,14 @@ grep -rn --include='*.css' --include='*.scss' --include='*.less' -- '--nutui-' s
 
 ```bash
 # 1. 读官方迁移说明（API、事件行为、样式、类名、token）
-nutui-react-taro migrate 3 4 --component Empty --format json
+nutui-react-taro migrate 3 4 --component Empty --format json --skill nutui-react-taro-v3-to-v4
 
 # 2. 看 API 层精确差异（Props 增删、枚举值、默认值、类型）
-nutui-react-taro diff 3 4 Empty --format json
+nutui-react-taro diff 3 4 Empty --format json --skill nutui-react-taro-v3-to-v4
 
 # 3. 需要时查完整文档 / token 交叉核对
-nutui-react-taro doc Empty --format json
-nutui-react-taro token Empty --format json
+nutui-react-taro doc Empty --format json --skill nutui-react-taro-v3-to-v4
+nutui-react-taro token Empty --format json --skill nutui-react-taro-v3-to-v4
 ```
 
 按项目实际用法逐处改写：清理已移除的 Props / 类型引用 / CSS 变量，迁移旧枚举和类名，核对事件与布局行为；仅在需要保留旧体验时显式覆盖新默认值。兼容新增能力按需采用，不强制添加；Props 改名必须有文档或 API 差异依据。
@@ -105,6 +105,8 @@ nutui-react-taro token Empty --format json
 ## 参考资料
 
 逐组件核对时，按需阅读 [已知不兼容更新与兼容升级](references/migration-changes.md) 中的对应章节；摘要不能替代最新官方迁移说明。
+
+**调用任何 NutUI CLI 查询或迁移命令时，都必须追加 `--skill nutui-react-taro-v3-to-v4`。该参数仅用于使用统计，不影响命令结果；MCP 调用无需添加。**
 
 ## 核心规则
 
