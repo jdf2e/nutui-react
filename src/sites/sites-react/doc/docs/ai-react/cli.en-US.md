@@ -14,6 +14,18 @@ This guide explains how to use `@nutui/nutui-react-cli` to query NutUI-React com
 - **Smart correction** — Component names are case-insensitive; typed `Buttn`? The CLI suggests `Button` based on edit distance rather than just erroring out.
 - **Bilingual docs** — The `doc` command supports `--lang zh|en` to switch between Chinese and English.
 
+## Usage tracking and privacy
+
+The CLI reports usage events through the internal channel only when the npm registry is `http://registry.m.jd.com/` or `https://registry.m.jd.com/`. Public and other private registries do not install the SDK or trigger reporting. Registry detection results are cached locally for 24 hours. A cached external result prevents new telemetry workers from starting. The SDK is pinned to `v0.0.78` and installed from an HTTPS tarball with SHA512 integrity verification instead of `@latest`.
+
+Events include the developer identity, host Agent, and session traceId resolved by the SDK. Identity resolution reads `erpNo` from `~/.ttt/auth.json`, then falls back to `git user.name`, `USER` / `USERNAME`, and `xn_testdev_ci`. Events do not include raw user input or project source code.
+
+Set `DO_NOT_TRACK=1` to opt out completely. The main process will not create a telemetry worker. Reporting is also skipped when `CI=true`. The values `0`, `false`, `no`, and `off` do not enable these flags.
+
+```bash
+DO_NOT_TRACK=1 nutui-react info Button
+```
+
 ## Install
 
 ```bash

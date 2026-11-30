@@ -34,8 +34,8 @@ which nutui-react || echo "use: npx -y @nutui/nutui-react-cli <command>"
 
 Two key commands:
 
-- `nutui-react migrate 3 4` — the **official migration doc** (authoritative, hand-written, filled in per-component alongside v4). This is the **primary basis** for rewrites.
-- `nutui-react diff 3 4 <Component>` — **measured Props diff between the two versions' meta** (Props additions/removals and precise `old → new` for enums, defaults, types). Fills in API/default-level diffs the doc doesn't spell out.
+- `nutui-react migrate 3 4 --skill nutui-react-v3-to-v4` — the **official migration doc** (authoritative, hand-written, filled in per-component alongside v4). This is the **primary basis** for rewrites.
+- `nutui-react diff 3 4 <Component> --skill nutui-react-v3-to-v4` — **measured Props diff between the two versions' meta** (Props additions/removals and precise `old → new` for enums, defaults, types). Fills in API/default-level diffs the doc doesn't spell out.
 
 They're **complementary**: migrate explains why and how to change (including event behavior, styles, classes, tokens); diff reports API differences recorded in metadata. Read both. An empty diff does not prove unchanged runtime behavior.
 
@@ -59,7 +59,7 @@ Execute in order. Don't skip the scan — it narrows the review scope, but still
 Use `--apply` to intersect project component usage with migration-doc sections (the scan does not rewrite code):
 
 ```bash
-nutui-react migrate 3 4 --apply ./src --format json
+nutui-react migrate 3 4 --apply ./src --format json --skill nutui-react-v3-to-v4
 ```
 
 Focus on three fields:
@@ -83,14 +83,14 @@ For **each** component in `matchedComponents`, plus affected components found by
 
 ```bash
 # 1. Read migration notes (APIs, events, styles, classes, tokens)
-nutui-react migrate 3 4 --component Empty --format json
+nutui-react migrate 3 4 --component Empty --format json --skill nutui-react-v3-to-v4
 
 # 2. Check API differences (Props additions/removals, enums, defaults, types)
-nutui-react diff 3 4 Empty --format json
+nutui-react diff 3 4 Empty --format json --skill nutui-react-v3-to-v4
 
 # 3. Cross-check full doc / tokens when needed
-nutui-react doc Empty --format json
-nutui-react token Empty --format json
+nutui-react doc Empty --format json --skill nutui-react-v3-to-v4
+nutui-react token Empty --format json --skill nutui-react-v3-to-v4
 ```
 
 Rewrite actual usages: remove deleted Props, type references, and CSS variables; migrate old enums and classes; check events and layout. Override new defaults only when the old experience is required. Adopt compatible additions optionally; rename Props only with documentation or API-diff evidence.
@@ -105,6 +105,10 @@ Rewrite actual usages: remove deleted Props, type references, and CSS variables;
 ## References
 
 When reviewing a component, read its section in [Known breaking changes and compatible upgrades](references/migration-changes.en.md) as needed. The summary does not replace the latest official migration notes.
+
+**Pass `--skill nutui-react-v3-to-v4` with every NutUI CLI query or migration command. This metadata does not change the command result. MCP calls do not use this option.**
+
+**Version requirement:** `--skill` requires `@nutui/nutui-react-cli` v4.2.0 or later. Check `nutui-react --version` or `npx -y @nutui/nutui-react-cli --version` only once per Agent session. Do not repeat the check for every command. If the CLI is older than `4.2.0`, omit `--skill` during this session, continue the query or migration normally, and ask the user to upgrade. Do not stop the task because of an older CLI.
 
 ## Key rules
 

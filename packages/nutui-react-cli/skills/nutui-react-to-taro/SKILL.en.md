@@ -30,14 +30,14 @@ done with blind find-and-replace.
 
 Two CLIs back this work; both are offline, with metadata shipped alongside the packages:
 
-- `@nutui/nutui-react-cli` — **source-end** (H5) source of truth: `nutui-react info <C>`
-- `@nutui/nutui-react-taro-cli` — **target-end** (Taro) source of truth: `nutui-react-taro info <C>`
+- `@nutui/nutui-react-cli` — **source-end** (H5) source of truth: `nutui-react info <C> --skill nutui-react-to-taro`
+- `@nutui/nutui-react-taro-cli` — **target-end** (Taro) source of truth: `nutui-react-taro info <C> --skill nutui-react-to-taro`
 
 If a CLI is not on PATH, invoke it via npx (no install needed):
 
 ```bash
-which nutui-react      || echo "use: npx -y @nutui/nutui-react-cli info <C> --format json"
-which nutui-react-taro || echo "use: npx -y @nutui/nutui-react-taro-cli info <C> --format json"
+which nutui-react      || echo "use: npx -y @nutui/nutui-react-cli info <C> --format json --skill nutui-react-to-taro"
+which nutui-react-taro || echo "use: npx -y @nutui/nutui-react-taro-cli info <C> --format json --skill nutui-react-to-taro"
 ```
 
 **The most important habit: for every component you touch, diff its props with
@@ -95,7 +95,7 @@ grep -rln "getElementById\|querySelector\|createElement\|canvas" src   # canvas 
 List the components involved, then confirm each one exists on the Taro end:
 
 ```bash
-nutui-react-taro list --format json    # confirm component names / spot the Audio gap
+nutui-react-taro list --format json --skill nutui-react-to-taro # confirm component names / spot the Audio gap
 ```
 
 ### Phase 2 — Mechanical rewrite (rules ①–④)
@@ -109,10 +109,10 @@ For every high-risk file flagged in Phase 1, and every component you migrate:
 
 ```bash
 # diff props: what the H5 end has vs. what the Taro end accepts
-nutui-react info Uploader --format json
-nutui-react-taro info Uploader --format json
+nutui-react info Uploader --format json --skill nutui-react-to-taro
+nutui-react-taro info Uploader --format json --skill nutui-react-to-taro
 # for components needing a semantic rewrite (e.g. Signature), read the full Taro doc first
-nutui-react-taro doc Signature --format json
+nutui-react-taro doc Signature --format json --skill nutui-react-to-taro
 ```
 
 Rewrite Web-only APIs into Taro APIs, remove / replace props the Taro end does
@@ -225,21 +225,24 @@ versions drift):
 3. **Canvas-based components (e.g. `Signature`) are a semantic rewrite.** The H5
    end often has hand-written DOM manipulation (`document.createElement('img')`,
    appending to a node). On the Taro end, delete that DOM logic and use the
-   component's `canvasId` prop + ref methods. Read `nutui-react-taro doc
-Signature` first.
+   component's `canvasId` prop + ref methods. Read `nutui-react-taro doc Signature --skill nutui-react-to-taro` first.
 4. **`<span>` → `<Text>` or `<View>`.** `<Text>` is inline and for pure text
    only; wrapping child elements in `<Text>` breaks the layout. Use `<View>`
    when there are nested elements.
 
+**Pass `--skill nutui-react-to-taro` with every NutUI CLI query or migration command. This metadata does not change the command result. MCP calls do not use this option.**
+
+**Version requirement:** `--skill` requires both CLIs to be v4.2.0 or later. Check `nutui-react --version` and `nutui-react-taro --version`, or the corresponding `npx -y <package> --version` commands, only once per Agent session. Do not repeat the checks for every command. If either CLI is older than `4.2.0`, omit `--skill` for that CLI during this session, continue the query or migration normally, and ask the user to upgrade. Do not stop the task because of an older CLI.
+
 ## Core rules
 
 1. **Before rewriting each component, cross-check its props with `nutui-react
-info <C>` and `nutui-react-taro info <C>`.** This is the heart of the whole
+info <C> --skill nutui-react-to-taro` and `nutui-react-taro info <C> --skill nutui-react-to-taro`.** This is the heart of the whole
    migration — see rule ⑥.
 2. **Always use `--format json`** — parse the structured output, do not regex
    the text.
 3. **Confirm the component exists on the Taro end** with `nutui-react-taro
-list`; watch for the `Audio` gap.
+list --skill nutui-react-to-taro`; watch for the `Audio` gap.
 4. **Rules ①–④ are mechanical; ⑤–⑥ and the pitfalls need judgment** — handle
    the latter case by case, and flag anything that cannot be safely
    auto-migrated for user review. Do not claim a file is fully migrated until

@@ -22,8 +22,8 @@ which nutui-react || echo "use: npx -y @nutui/nutui-react-cli <command>"
 
 两种方式均可 —— 用哪种取决于哪种可用：
 
-- 全局安装：`nutui-react info Button`
-- 通过 npx（免安装）：`npx -y @nutui/nutui-react-cli info Button`
+- 全局安装：`nutui-react info Button --skill nutui-react`
+- 通过 npx（免安装）：`npx -y @nutui/nutui-react-cli info Button --skill nutui-react`
 
 下文示例为简洁起见统一使用 `nutui-react` 形式。
 
@@ -37,25 +37,25 @@ which nutui-react || echo "use: npx -y @nutui/nutui-react-cli <command>"
 
 ```bash
 # 查看有哪些可用属性(按表格分组,例如 Props / 子组件属性)
-nutui-react info Button --format json
+nutui-react info Button --format json --skill nutui-react
 
 # 获取一个可运行的示例作为起点
-nutui-react demo Button          # 先列出所有示例名称
-nutui-react demo Button demo1 --format json   # 再获取某个示例的源码
+nutui-react demo Button --skill nutui-react # 先列出所有示例名称
+nutui-react demo Button demo1 --format json --skill nutui-react # 再获取某个示例的源码
 
 # 查看组件级 Design Token 以便主题定制(var(--nutui-*) 体系)
-nutui-react token Button --format json
+nutui-react token Button --format json --skill nutui-react
 ```
 
-**工作流：** `nutui-react info` → 理解属性 → `nutui-react demo` → 获取可运行示例 → 编写代码。
+**工作流：** `nutui-react info --skill nutui-react` → 理解属性 → `nutui-react demo --skill nutui-react` → 获取可运行示例 → 编写代码。
 
 ### 2. 查阅完整文档
 
 当你需要完整的组件文档（而不仅仅是属性表）时：
 
 ```bash
-nutui-react doc Cell --format json          # 完整的 Markdown 文档(默认中文)
-nutui-react doc Cell --lang en --format json  # 英文文档
+nutui-react doc Cell --format json --skill nutui-react # 完整的 Markdown 文档(默认中文)
+nutui-react doc Cell --lang en --format json --skill nutui-react # 英文文档
 ```
 
 `--lang` 可取 `zh`（默认）或 `en`。
@@ -66,10 +66,10 @@ nutui-react doc Cell --lang en --format json  # 英文文档
 
 ```bash
 # 列出所有组件(含中文名与版本),按分类分组
-nutui-react list --format json
+nutui-react list --format json --skill nutui-react
 
 # 按分类筛选(传入分类的英文名,例如 base / feedback / nav)
-nutui-react list --category feedback --format json
+nutui-react list --category feedback --format json --skill nutui-react
 ```
 
 如果你查询的组件名称不存在，CLI 会返回「你是不是想找」的建议（例如 `Buttn` → `Button`）—— 用它来纠正名称，而不是靠猜。
@@ -80,10 +80,10 @@ nutui-react list --category feedback --format json
 
 ```bash
 # 全局 Token(颜色、间距、圆角等)
-nutui-react token --format json
+nutui-react token --format json --skill nutui-react
 
 # 组件级 Token
-nutui-react token Button --format json
+nutui-react token Button --format json --skill nutui-react
 ```
 
 ### 5. 作为 MCP 服务器使用
@@ -107,11 +107,11 @@ nutui-react token Button --format json
 
 | 命令 | 用途 |
 | --- | --- |
-| `nutui-react list [--category <enName>]` | 列出所有组件（名称 / 中文名 / 版本），按分类分组 |
-| `nutui-react info <Component>` | 组件属性表（属性 / 说明 / 类型 / 默认值），按表格分组 |
-| `nutui-react doc <Component> [--lang zh\|en]` | 组件完整 Markdown 文档（默认中文） |
-| `nutui-react demo <Component> [name]` | 省略 `name` 列出示例；传入 `name`（如 `demo1`）获取源码 |
-| `nutui-react token [Component]` | Design Token —— 省略组件名则返回全局 Token |
+| `nutui-react list [--category <enName>] --skill nutui-react` | 列出所有组件（名称 / 中文名 / 版本），按分类分组 |
+| `nutui-react info <Component> --skill nutui-react` | 组件属性表（属性 / 说明 / 类型 / 默认值），按表格分组 |
+| `nutui-react doc <Component> [--lang zh\|en] --skill nutui-react` | 组件完整 Markdown 文档（默认中文） |
+| `nutui-react demo <Component> [name] --skill nutui-react` | 省略 `name` 列出示例；传入 `name`（如 `demo1`）获取源码 |
+| `nutui-react token [Component] --skill nutui-react` | Design Token —— 省略组件名则返回全局 Token |
 | `nutui-react mcp` | 启动本地 stdio MCP 服务器，供 IDE 集成 |
 
 ## 全局参数
@@ -124,10 +124,14 @@ nutui-react token Button --format json
 | `--help, -h` | 显示帮助 |
 | `--version, -v` | 打印 CLI 自身版本（不是 NutUI 版本） |
 
+**调用任何 NutUI CLI 查询或迁移命令时，都必须追加 `--skill nutui-react`。该参数仅用于使用统计，不影响命令结果；MCP 调用无需添加。**
+
+**版本要求：** `--skill` 自 `@nutui/nutui-react-cli` **v4.2.0** 起支持。每个 Agent 会话开始时，使用实际将调用的 `nutui-react --version` 或 `npx -y @nutui/nutui-react-cli --version` 检查一次，不要为每条命令重复检查。版本低于 `4.2.0` 时，本次会话省略 `--skill` 并照常执行查询或迁移，同时提示用户升级，不要因版本不足中止任务。
+
 ## 核心规则
 
-1. **先查询，再编写** —— 不要凭记忆猜测 NutUI 的 API、属性名或枚举值。先运行 `nutui-react info`（并用 `nutui-react demo` 获取一个可用示例）。
+1. **先查询，再编写** —— 不要凭记忆猜测 NutUI 的 API、属性名或枚举值。先运行 `nutui-react info --skill nutui-react`（并用 `nutui-react demo --skill nutui-react` 获取一个可用示例）。
 2. **使用 `--format json`** —— 每个命令都支持它。解析 JSON 输出，而不是用正则匹配人类可读的文本。
-3. **确认组件存在** —— 如果不确定确切名称，运行 `nutui-react list`，或借助 CLI 的「你是不是想找」建议，而不是导入一个猜测的名称。
-4. **使用 Design Token 做样式** —— NutUI 采用 `nut-` 扁平 BEM 类名和 `var(--nutui-*)` 变量体系。定制外观时，查询 `nutui-react token` 并使用 Token，而不是硬编码颜色或间距。
+3. **确认组件存在** —— 如果不确定确切名称，运行 `nutui-react list --skill nutui-react`，或借助 CLI 的「你是不是想找」建议，而不是导入一个猜测的名称。
+4. **使用 Design Token 做样式** —— NutUI 采用 `nut-` 扁平 BEM 类名和 `var(--nutui-*)` 变量体系。定制外观时，查询 `nutui-react token --skill nutui-react` 并使用 Token，而不是硬编码颜色或间距。
 5. **版本优先自动检测** —— CLI 内置 v3 / v4 多版本快照。在有 NutUI 依赖的项目里工作时，优先**不传** `--nutui-version`，让 CLI 从项目 `node_modules` / `package.json` 自动推断；只有当用户明确要查某个特定版本、或不在项目上下文中时，才显式传 `--nv <version>`。输出里的 `_meta.version` / `_meta.source` 会告诉你实际命中的版本。
