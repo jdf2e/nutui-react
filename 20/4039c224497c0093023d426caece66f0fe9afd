@@ -1,0 +1,20 @@
+.gitignore
+  s_cb13065058c8af::t_a41d5cdc264f27 81-83
+  s_cb13065058c8af::t_24631e17cbe48d 84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "204039c224497c0093023d426caece66f0fe9afd",
+  "prompts": {},
+  "sessions": {
+    "s_cb13065058c8af": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "1cfc2122-41fd-47e5-b6b5-8e489e1cea28",
+        "model": "default"
+      },
+      "human_author": "songchenglin3 <353833373@qq.com>"
+    }
+  }
+}
