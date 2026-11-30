@@ -2,7 +2,7 @@ import React, { FunctionComponent, useRef } from 'react'
 import { TriangleDown, TriangleUp } from '@nutui/icons-react-taro'
 import { Text, View } from '@tarojs/components'
 import { ComponentDefaults } from '@/utils/typings'
-import { themeConfig } from '@/utils/theme'
+import { themeConfig, renderIconWithColor } from '@/utils/theme'
 import { TaroTrendArrowProps } from '@/types'
 
 const defaultProps = {
@@ -102,9 +102,17 @@ export const TrendArrow: FunctionComponent<
       {Number(value) !== 0 && (
         <>
           {rateTrend.current ? (
-            <>{riseIcon || <TriangleUp color={calcIconProps.color} />}</>
+            <>
+              {renderIconWithColor(riseIcon, calcIconProps.color) || (
+                <TriangleUp color={calcIconProps.color} />
+              )}
+            </>
           ) : (
-            <>{dropIcon || <TriangleDown color={calcIconProps.color} />}</>
+            <>
+              {renderIconWithColor(dropIcon, calcIconProps.color) || (
+                <TriangleDown color={calcIconProps.color} />
+              )}
+            </>
           )}
         </>
       )}
