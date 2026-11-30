@@ -21,7 +21,7 @@ import { ComponentDefaults } from '@/utils/typings'
 import { renderIconWithColor } from '@/utils/theme'
 import { TaroSearchBarProps } from '@/types'
 import { usePropsValue } from '@/hooks/use-props-value'
-import { useTheme } from '@/hooks/use-theme'
+import { useTheme } from '@/hooks/taro/use-theme'
 
 const defaultProps = {
   ...ComponentDefaults,
@@ -244,7 +244,7 @@ export const SearchBar: FunctionComponent<
         ))}
       </View>
     )
-  }, [value, onItemClick, innerTag])
+  }, [value, onItemClick, innerTag, theme.disabledColor])
 
   const renderLeftIn = useCallback(() => {
     if (!leftIn) return null
@@ -253,7 +253,7 @@ export const SearchBar: FunctionComponent<
         {renderIconWithColor(leftIn, theme.primaryColor)}
       </View>
     )
-  }, [leftIn])
+  }, [leftIn, theme.primaryColor])
 
   const renderLeft = useCallback(() => {
     if (!backable && !left) return null
@@ -296,7 +296,7 @@ export const SearchBar: FunctionComponent<
         <MaskClose color={theme.maskColor} />
       </View>
     )
-  }, [value, clearable, clearaVal, innerTag])
+  }, [value, clearable, clearaVal, innerTag, theme.maskColor])
 
   const onConfirm = () => {
     onSearch && onSearch(value as string)

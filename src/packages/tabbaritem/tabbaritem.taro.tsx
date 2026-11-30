@@ -4,7 +4,7 @@ import { View } from '@tarojs/components'
 import { ComponentDefaults } from '@/utils/typings'
 import Badge from '@/packages/badge/index.taro'
 import TabbarContext from '@/packages/tabbar/context'
-import { useTheme } from '@/hooks/use-theme'
+import { useTheme } from '@/hooks/taro/use-theme'
 import { TaroTabbarItemProps } from '@/types'
 
 const defaultProps = {

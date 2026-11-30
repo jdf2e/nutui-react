@@ -12,7 +12,7 @@ import { useUuid } from '@/hooks/use-uuid'
 import { useRtl } from '../configprovider/configprovider.taro'
 import { TabsTitle, TaroTabsProps } from '@/types'
 import { td } from '@/utils/taro/platform'
-import { useTheme } from '@/hooks/use-theme'
+import { useTheme } from '@/hooks/taro/use-theme'
 
 const defaultProps = {
   ...ComponentDefaults,

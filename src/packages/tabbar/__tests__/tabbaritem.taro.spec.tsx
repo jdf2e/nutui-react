@@ -3,7 +3,14 @@ import * as React from 'react'
 import { act, render } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import { afterEach, describe, expect, it } from 'vitest'
-import { setTheme } from '@/utils/theme'
+import { setTheme, resetTheme } from '@/utils/theme'
+
+// 默认按 Skyline 环境断言；非 Skyline 用例会单独切换为 false
+const mockedIsSkyline = vi.hoisted(() => vi.fn(() => true))
+vi.mock('@/utils/taro/is-skyline', () => ({
+  default: mockedIsSkyline,
+  isSkyline: mockedIsSkyline,
+}))
 
 const { MockView, MockText } = vi.hoisted(() => {
   const React = require('react')
@@ -22,6 +29,7 @@ vi.mock('@tarojs/components', () => ({
   Text: MockText,
 }))
 vi.mock('@tarojs/taro', () => ({
+  default: { getEnv: () => 'WEAPP' },
   getEnv: () => 'WEAPP',
   nextTick: (cb: () => void) => cb(),
 }))
@@ -44,8 +52,9 @@ const MockIcon = ({ color }: { color?: string }) => (
 
 describe('TabbarItem (Taro) 主题响应', () => {
   afterEach(() => {
+    mockedIsSkyline.mockReturnValue(true)
     act(() => {
-      setTheme({ primaryColor: '#ff0f23' })
+      resetTheme()
     })
   })
 
@@ -96,5 +105,38 @@ describe('TabbarItem (Taro) 主题响应', () => {
     expect(
       item?.querySelector<HTMLElement>('.nut-icon')?.getAttribute('color')
     ).toBe('blue')
+  })
+
+  it('非 Skyline 端默认不注入内联颜色（交由 CSS 变量），setTheme 后才注入', () => {
+    mockedIsSkyline.mockReturnValue(false)
+    const { container } = render(
+      <Tabbar defaultValue={0}>
+        <TabbarItem icon={<MockIcon />} title="首页" />
+      </Tabbar>
+    )
+    const item = () =>
+      container.querySelector<HTMLElement>('.nut-tabbar-item') as HTMLElement
+
+    expect(
+      item()
+        .querySelector<HTMLElement>('.nut-tabbar-item-text')
+        ?.getAttribute('style')
+    ).toBeNull()
+    expect(
+      item().querySelector<HTMLElement>('.nut-icon')?.getAttribute('color')
+    ).toBeNull()
+
+    act(() => {
+      setTheme({ primaryColor: '#10b981' })
+    })
+
+    expect(
+      item()
+        .querySelector<HTMLElement>('.nut-tabbar-item-text')
+        ?.getAttribute('style')
+    ).toContain('color: #10b981')
+    expect(
+      item().querySelector<HTMLElement>('.nut-icon')?.getAttribute('color')
+    ).toBe('#10b981')
   })
 })

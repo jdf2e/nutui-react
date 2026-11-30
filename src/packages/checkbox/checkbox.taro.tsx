@@ -6,7 +6,7 @@ import { ComponentDefaults } from '@/utils/typings'
 import { renderIconWithColor } from '@/utils/theme'
 import Context from '../checkboxgroup/context'
 import { usePropsValue } from '@/hooks/use-props-value'
-import { useTheme } from '@/hooks/use-theme'
+import { useTheme } from '@/hooks/taro/use-theme'
 import { TaroCheckboxProps } from '@/types'
 
 const defaultProps = {

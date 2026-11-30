@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   themeConfig,
   setTheme,
+  resetTheme,
+  resolveThemeColors,
   renderIconWithColor,
   subscribeTheme,
 } from '../theme'
@@ -18,7 +20,7 @@ describe('ThemeConfig', () => {
   }
 
   afterEach(() => {
-    setTheme(defaults)
+    resetTheme()
   })
 
   it('should have default theme colors', () => {
@@ -63,17 +65,89 @@ describe('ThemeConfig', () => {
     expect(listener).toHaveBeenCalledTimes(1)
   })
 
-  it('setTheme 传入的色值与当前一致时不通知订阅者', () => {
+  it('setTheme 首次显式设置默认色值时通知一次，之后传入相同色值不再通知', () => {
     const listener = vi.fn()
     const unsubscribe = subscribeTheme(listener)
 
+    // 色值未变，但取色方式从 CSS 变量切换为内联注入，需要通知
     setTheme({ primaryColor: themeConfig.primaryColor })
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    // 其余键首次显式设置同样通知一次
     setTheme(defaults)
-    expect(listener).not.toHaveBeenCalled()
+    expect(listener).toHaveBeenCalledTimes(2)
+
+    // 已显式设置且色值未变，不再通知
+    setTheme(defaults)
+    expect(listener).toHaveBeenCalledTimes(2)
 
     // 只有真正变化的键才会触发通知
     setTheme({ ...defaults, maskColor: 'rgba(0, 0, 0, 0.5)' })
-    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenCalledTimes(3)
     unsubscribe()
+  })
+
+  it('未显式设置时：仅 useDefault 为 true 才注入默认色值', () => {
+    const cssDriven = resolveThemeColors(false)
+    expect(Object.values(cssDriven)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ])
+
+    expect(resolveThemeColors(true)).toEqual(defaults)
+  })
+
+  it('setTheme 设置过的键在所有端都注入内联色值，未设置的键不受影响', () => {
+    setTheme({ primaryColor: '#10b981' })
+
+    const cssDriven = resolveThemeColors(false)
+    expect(cssDriven.primaryColor).toBe('#10b981')
+    expect(cssDriven.disabledColor).toBeUndefined()
+    expect(cssDriven.successColor).toBeUndefined()
+
+    expect(resolveThemeColors(true)).toEqual({
+      ...defaults,
+      primaryColor: '#10b981',
+    })
+  })
+
+  it('setTheme 传入与默认值相同的色值也视为显式设置', () => {
+    setTheme({ maskColor: defaults.maskColor })
+    expect(resolveThemeColors(false).maskColor).toBe(defaults.maskColor)
+  })
+
+  it('resetTheme 恢复默认色值并清除显式设置，仅在发生变化时通知', () => {
+    const listener = vi.fn()
+    const unsubscribe = subscribeTheme(listener)
+
+    resetTheme()
+    expect(listener).not.toHaveBeenCalled()
+
+    setTheme({ primaryColor: '#10b981' })
+    resetTheme()
+
+    expect(themeConfig).toEqual(defaults)
+    expect(resolveThemeColors(false).primaryColor).toBeUndefined()
+    expect(listener).toHaveBeenCalledTimes(2)
+    unsubscribe()
+  })
+
+  it('resolveThemeColors 在未更新主题时返回缓存的同一对象引用，更新后重新计算', () => {
+    const first = resolveThemeColors(false)
+    const second = resolveThemeColors(false)
+    expect(first).toBe(second)
+
+    const firstDefault = resolveThemeColors(true)
+    const secondDefault = resolveThemeColors(true)
+    expect(firstDefault).toBe(secondDefault)
+
+    setTheme({ primaryColor: '#10b981' })
+    const afterSet = resolveThemeColors(false)
+    expect(afterSet).not.toBe(first)
+    expect(afterSet.primaryColor).toBe('#10b981')
   })
 })

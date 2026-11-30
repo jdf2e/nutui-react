@@ -3,7 +3,7 @@ import { TriangleDown, TriangleUp } from '@nutui/icons-react-taro'
 import { Text, View } from '@tarojs/components'
 import { ComponentDefaults } from '@/utils/typings'
 import { renderIconWithColor } from '@/utils/theme'
-import { useTheme } from '@/hooks/use-theme'
+import { useTheme } from '@/hooks/taro/use-theme'
 import { TaroTrendArrowProps } from '@/types'
 
 const defaultProps = {
@@ -31,8 +31,9 @@ export const TrendArrow: FunctionComponent<
     left,
     sync,
     color,
-    riseColor = theme.primaryColor,
-    dropColor = theme.successColor,
+    // 非 Skyline / 非鸿蒙端未显式设置主题色时，沿用 CSS 变量取色
+    riseColor = theme.primaryColor ?? 'var(--nutui-brand-6)',
+    dropColor = theme.successColor ?? 'var(--nutui-secondary-1)',
     riseIcon,
     dropIcon,
     className,

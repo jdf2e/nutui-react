@@ -2,7 +2,14 @@
 import * as React from 'react'
 import { act, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { setTheme } from '@/utils/theme'
+import { setTheme, resetTheme } from '@/utils/theme'
+
+// 默认按 Skyline 环境断言；非 Skyline 用例会单独切换为 false
+const mockedIsSkyline = vi.hoisted(() => vi.fn(() => true))
+vi.mock('@/utils/taro/is-skyline', () => ({
+  default: mockedIsSkyline,
+  isSkyline: mockedIsSkyline,
+}))
 
 const { MockView, MockScrollView } = vi.hoisted(() => {
   const React = require('react')
@@ -59,8 +66,9 @@ const smileIconColor = (container: HTMLElement) =>
 
 describe('Tabs (Taro) 主题响应', () => {
   afterEach(() => {
+    mockedIsSkyline.mockReturnValue(true)
     act(() => {
-      setTheme({ primaryColor: '#ff0f23' })
+      resetTheme()
     })
   })
 
@@ -86,5 +94,20 @@ describe('Tabs (Taro) 主题响应', () => {
       </Tabs>
     )
     expect(smileIconColor(container)).toBe('blue')
+  })
+
+  it('非 Skyline 端默认不注入内联颜色（交由 CSS 变量），setTheme 后才注入', () => {
+    mockedIsSkyline.mockReturnValue(false)
+    const { container } = render(
+      <Tabs activeType="smile" defaultValue={0}>
+        <TabPane title="Tab1" />
+      </Tabs>
+    )
+    expect(smileIconColor(container)).toBeNull()
+
+    act(() => {
+      setTheme({ primaryColor: '#10b981' })
+    })
+    expect(smileIconColor(container)).toBe('#10b981')
   })
 })

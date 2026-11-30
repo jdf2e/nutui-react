@@ -2,7 +2,18 @@
 import * as React from 'react'
 import { act, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { setTheme } from '@/utils/theme'
+import { setTheme, resetTheme } from '@/utils/theme'
+
+// 默认按 Skyline 环境断言；非 Skyline 用例会单独切换为 false
+const mockedIsSkyline = vi.hoisted(() => vi.fn(() => true))
+const mockedHarmony = vi.hoisted(() => vi.fn(() => false))
+vi.mock('@/utils/taro/is-skyline', () => ({
+  default: mockedIsSkyline,
+  isSkyline: mockedIsSkyline,
+}))
+vi.mock('@/utils/taro/platform', () => ({
+  harmony: mockedHarmony,
+}))
 
 const { MockView } = vi.hoisted(() => {
   const React = require('react')
@@ -32,12 +43,10 @@ const iconColor = (container: HTMLElement) =>
 
 describe('Checkbox (Taro) 主题响应', () => {
   afterEach(() => {
+    mockedIsSkyline.mockReturnValue(true)
+    mockedHarmony.mockReturnValue(false)
     act(() => {
-      setTheme({
-        primaryColor: '#ff0f23',
-        specialDisabledColor: '#ffadbe',
-        disabledColor: '#c2c4cc',
-      })
+      resetTheme()
     })
   })
 
@@ -69,5 +78,23 @@ describe('Checkbox (Taro) 主题响应', () => {
       setTheme({ disabledColor: '#123456' })
     })
     expect(iconColor(container)).toBe('#123456')
+  })
+
+  it('非 Skyline 端默认不注入内联颜色（交由 CSS 变量），setTheme 后才注入', () => {
+    mockedIsSkyline.mockReturnValue(false)
+    const { container } = render(<Checkbox checked />)
+    expect(iconColor(container)).toBeNull()
+
+    act(() => {
+      setTheme({ primaryColor: '#10b981' })
+    })
+    expect(iconColor(container)).toBe('#10b981')
+  })
+
+  it('鸿蒙端（非 Skyline）未显式设置时沿用默认色值注入内联颜色', () => {
+    mockedIsSkyline.mockReturnValue(false)
+    mockedHarmony.mockReturnValue(true)
+    const { container } = render(<Checkbox checked />)
+    expect(iconColor(container)).toBe('#ff0f23')
   })
 })

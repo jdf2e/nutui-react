@@ -10,7 +10,7 @@ import RadioContext from '../radiogroup/context'
 import { ComponentDefaults } from '@/utils/typings'
 import { renderIconWithColor } from '@/utils/theme'
 import { usePropsValue } from '@/hooks/use-props-value'
-import { useTheme } from '@/hooks/use-theme'
+import { useTheme } from '@/hooks/taro/use-theme'
 import { TaroRadioProps, RadioShape } from '@/types'
 
 const defaultProps = {

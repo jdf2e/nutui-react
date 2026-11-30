@@ -2,7 +2,14 @@
 import * as React from 'react'
 import { act, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { themeConfig, setTheme } from '@/utils/theme'
+import { themeConfig, setTheme, resetTheme } from '@/utils/theme'
+
+// 默认按 Skyline 环境断言；非 Skyline 用例会单独切换为 false
+const mockedIsSkyline = vi.hoisted(() => vi.fn(() => true))
+vi.mock('@/utils/taro/is-skyline', () => ({
+  default: mockedIsSkyline,
+  isSkyline: mockedIsSkyline,
+}))
 
 const { MockView, MockText } = vi.hoisted(() => {
   const React = require('react')
@@ -22,6 +29,7 @@ vi.mock('@tarojs/components', () => ({
 }))
 
 vi.mock('@tarojs/taro', () => ({
+  default: { getEnv: () => 'WEAPP' },
   createSelectorQuery: vi.fn(),
   getEnv: () => 'WEAPP',
   nextTick: (cb: () => void) => cb(),
@@ -44,11 +52,9 @@ const itemIcons = (container: HTMLElement, index: number) =>
 
 describe('Rate taro', () => {
   afterEach(() => {
+    mockedIsSkyline.mockReturnValue(true)
     act(() => {
-      setTheme({
-        primaryColor: '#ff0f23',
-        disabledColor: '#c2c4cc',
-      })
+      resetTheme()
     })
   })
 
@@ -129,7 +135,7 @@ describe('Rate taro', () => {
     expect(itemIcons(container, 2)[1]?.getAttribute('color')).toBe('#10b981')
   })
 
-  it('setTheme 传入与当前一致的色值时不触发重渲染', () => {
+  it('setTheme 首次显式设置后，重复传入相同色值不触发重渲染', () => {
     let commits = 0
     const onRender = () => {
       commits += 1
@@ -142,17 +148,41 @@ describe('Rate taro', () => {
     const mounted = commits
 
     act(() => {
-      // 与当前主题完全相同
+      // 与当前主题完全相同：首次显式设置通知一次（非 Skyline 端取色方式会变化）
       setTheme({ primaryColor: '#ff0f23', disabledColor: '#c2c4cc' })
     })
-    expect(commits).toBe(mounted)
+    expect(commits).toBe(mounted + 1)
+
+    act(() => {
+      // 已显式设置且色值未变，不通知
+      setTheme({ primaryColor: '#ff0f23', disabledColor: '#c2c4cc' })
+    })
+    expect(commits).toBe(mounted + 1)
 
     act(() => {
       // 主题未变化，重复设置同样的新色值只通知一次
       setTheme({ primaryColor: '#10b981' })
       setTheme({ primaryColor: '#10b981' })
     })
-    expect(commits).toBe(mounted + 1)
+    expect(commits).toBe(mounted + 2)
     expect(itemIcons(container, 0)[0]?.getAttribute('color')).toBe('#10b981')
+  })
+
+  it('非 Skyline 端默认不注入内联颜色（交由 CSS 变量），setTheme 后才注入', () => {
+    mockedIsSkyline.mockReturnValue(false)
+    const { container } = render(<Rate allowHalf defaultValue={2.5} />)
+
+    expect(itemIcons(container, 0)[0]?.getAttribute('color')).toBeNull()
+    expect(itemIcons(container, 2)[0]?.getAttribute('color')).toBeNull()
+    expect(itemIcons(container, 2)[1]?.getAttribute('color')).toBeNull()
+
+    act(() => {
+      setTheme({ primaryColor: '#10b981' })
+    })
+
+    // 只注入被显式设置的键，未设置的 disabledColor 仍交给 CSS
+    expect(itemIcons(container, 0)[0]?.getAttribute('color')).toBe('#10b981')
+    expect(itemIcons(container, 2)[1]?.getAttribute('color')).toBe('#10b981')
+    expect(itemIcons(container, 2)[0]?.getAttribute('color')).toBeNull()
   })
 })
