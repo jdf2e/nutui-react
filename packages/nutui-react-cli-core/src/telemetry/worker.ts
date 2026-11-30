@@ -1,4 +1,5 @@
 import { detectInternalRegistry } from './internal-registry.js'
+import { isTrackingDisabled } from './privacy.js'
 import { reportUsage } from './reporter.js'
 import { parseUsageEvent, type UsageEvent } from './types.js'
 
@@ -17,6 +18,7 @@ export async function runTelemetryWorker(
   dependencies: WorkerDependencies = defaultDependencies
 ): Promise<void> {
   try {
+    if (isTrackingDisabled()) return
     if (argv.length !== 1) return
     const raw: unknown = JSON.parse(argv[0])
     const event = parseUsageEvent(raw)

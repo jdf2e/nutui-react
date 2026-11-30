@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { runTelemetryWorker } from '../telemetry/worker.js'
 import type { CliUsageEvent } from '../telemetry/types.js'
 
@@ -15,6 +15,26 @@ const event: CliUsageEvent = {
   status: 'success',
   exitCode: 0,
 }
+const originalDoNotTrack = process.env.DO_NOT_TRACK
+const originalCi = process.env.CI
+
+beforeEach(() => {
+  delete process.env.DO_NOT_TRACK
+  delete process.env.CI
+})
+
+afterEach(() => {
+  if (originalDoNotTrack === undefined) {
+    delete process.env.DO_NOT_TRACK
+  } else {
+    process.env.DO_NOT_TRACK = originalDoNotTrack
+  }
+  if (originalCi === undefined) {
+    delete process.env.CI
+  } else {
+    process.env.CI = originalCi
+  }
+})
 
 describe('telemetry worker', () => {
   it('does not report or create a cache outside the internal registry', async () => {
@@ -60,4 +80,19 @@ describe('telemetry worker', () => {
       })
     ).resolves.toBeUndefined()
   })
+
+  it.each(['DO_NOT_TRACK', 'CI'])(
+    'does not inspect the registry or report when %s is enabled',
+    async (key) => {
+      process.env[key] = '1'
+      const detectRegistry = vi.fn()
+      const report = vi.fn()
+      await runTelemetryWorker([JSON.stringify(event)], {
+        detectRegistry,
+        report,
+      })
+      expect(detectRegistry).not.toHaveBeenCalled()
+      expect(report).not.toHaveBeenCalled()
+    }
+  )
 })

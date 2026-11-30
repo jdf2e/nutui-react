@@ -16,6 +16,18 @@
 - **智能纠错** — 组件名大小写不敏感；输入 `Buttn`？CLI 基于编辑距离建议 `Button`，而非直接报错。
 - **Taro 端专属数据** — Props 与示例取自 Taro 端文档（`doc.taro.md` / `demos/taro`），与 H5 包可能不同。
 
+## 使用统计与隐私
+
+仅当 npm registry 精确匹配 `http://registry.m.jd.com/` 时，CLI 才会通过内部通道上报使用事件。公共 registry 和其他私有 registry 不会创建 SDK 缓存或发起上报。
+
+事件包含 SDK 自动解析的开发者身份、宿主 Agent 和会话 traceId。开发者身份优先读取 `~/.ttt/auth.json` 中的 `erpNo`，无法获取时依次回退到 `git user.name`、`USER` / `USERNAME` 和 `xn_testdev_ci`。事件不包含用户原始输入或项目源码。
+
+设置 `DO_NOT_TRACK=1` 可完全退出使用统计，主进程不会创建埋点 worker。`CI=true` 时也会自动跳过。`0`、`false`、`no`、`off` 不视为开启这些开关。
+
+```bash
+DO_NOT_TRACK=1 nutui-react info Button
+```
+
 ## 安装
 
 ```bash
