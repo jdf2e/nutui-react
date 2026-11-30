@@ -6,17 +6,11 @@
 
 `2026-11-29`
 
-- feat: 新增内部 CLI / MCP 使用统计,外部环境不安装内部 SDK、不创建缓存、不发起上报请求。
-- feat: 为随包 Skills 的 CLI 调用补充 `--skill` 来源参数,支持区分多个 Skill 的实际使用情况。
-- fix: Windows 环境通过 Node 执行 npm JavaScript 入口,避免 `execFile` 无法启动 `npm.cmd`。
-- fix: 校验 workspace 成员关系并保留普通项目的配置查找,避免子包触发 `ENOWORKSPACES` 或误用祖先配置。
-- fix: SDK 刷新失败后记录检查时间并回退到已有缓存,退避状态写入失败不影响缓存使用。
-- feat: 支持通过 `DO_NOT_TRACK` 完全退出使用统计,并在 `CI` 环境下自动跳过。
-- fix: registry 检测兼容 HTTP / HTTPS,SDK 安装统一使用固定 HTTPS tarball、版本和 SHA512 完整性校验。
-- fix: 未知 `--skill` 值按 `unknown` 处理,避免新版 Skills 与旧版 CLI 组合时命令失败。
-- fix: registry 配置查询超时放宽到 3 秒,降低 Windows 和冷启动环境下的事件丢失。
-- perf: registry 检测结果按项目缓存 24 小时,同一进程串行投递事件,避免重复启动 node 和 npm。
-- docs: Skill 版本检查改为每个 Agent 会话一次,旧版 CLI 省略 `--skill` 后继续任务。
+- feat: 新增内部 CLI / MCP 使用统计,兼容 HTTP / HTTPS registry、workspace 成员配置和普通项目配置查找,外部环境不安装 SDK 或发起上报。
+- feat: 使用独立 worker 串行投递事件,registry 检测结果按项目缓存 24 小时,配置查询超时为 3 秒,Windows 通过 Node 执行 npm。
+- feat: SDK 固定为 `0.0.78`,通过 HTTPS tarball 和 SHA512 完整性校验安装,刷新失败时回退到已有缓存并退避。
+- feat: 支持通过 `DO_NOT_TRACK` 完全退出使用统计,并在 `CI` 环境下自动跳过,公开身份字段和退出方式。
+- feat: 为随包 Skills 的 CLI 调用补充 `--skill` 来源参数,未知值按 `unknown` 处理,版本检查每个 Agent 会话一次,旧版 CLI 省略参数后继续任务。
 
 ## v4.1.0
 
