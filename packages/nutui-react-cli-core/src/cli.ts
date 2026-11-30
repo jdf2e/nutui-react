@@ -10,7 +10,7 @@ import { runDiff } from './commands/diff.js'
 import { runMcp } from './commands/mcp.js'
 import { runInit } from './commands/init.js'
 import { runWithCliUsage } from './telemetry/instrument.js'
-import { NUTUI_SKILL_NAMES, type CliCommand } from './telemetry/types.js'
+import type { CliCommand } from './telemetry/types.js'
 import type { CliConfig } from './config.js'
 import type { Lang, OutputFormat } from './types.js'
 
@@ -54,7 +54,6 @@ export function runCli(config: CliConfig, argv: string[]): void {
     })
     .option('skill', {
       type: 'string',
-      choices: [...NUTUI_SKILL_NAMES],
       hidden: true,
       global: true,
     })

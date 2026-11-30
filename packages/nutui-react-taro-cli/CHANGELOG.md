@@ -13,6 +13,7 @@
 - fix: SDK 刷新失败后记录检查时间并回退到已有缓存,退避状态写入失败不影响缓存使用。
 - feat: 支持通过 `DO_NOT_TRACK` 完全退出使用统计,并在 `CI` 环境下自动跳过。
 - fix: registry 检测兼容 HTTP / HTTPS,SDK 安装统一使用固定 HTTPS tarball、版本和 SHA512 完整性校验。
+- fix: 未知 `--skill` 值按 `unknown` 处理,避免新版 Skills 与旧版 CLI 组合时命令失败。
 
 ## v4.1.0
 
