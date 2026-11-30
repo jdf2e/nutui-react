@@ -35,7 +35,11 @@ function writeCachedPackage(cacheDir: string): void {
   mkdirSync(packageDir, { recursive: true })
   writeFileSync(
     path.join(packageDir, 'package.json'),
-    JSON.stringify({ name: '@jmfe/ttt-ai-track', main: 'index.cjs' })
+    JSON.stringify({
+      name: '@jmfe/ttt-ai-track',
+      version: '0.0.78',
+      main: 'index.cjs',
+    })
   )
   writeFileSync(
     path.join(packageDir, 'index.cjs'),
@@ -97,18 +101,26 @@ describe('SDK cache', () => {
     expect(file).toMatch(/^npm/)
     expect(args).toEqual(
       expect.arrayContaining([
+        'ci',
         '--prefix',
         cacheDir,
-        '--registry=http://registry.m.jd.com/',
-        '--no-save',
-        '--no-package-lock',
+        '--registry=https://registry.m.jd.com/',
         '--no-audit',
         '--no-fund',
         '--ignore-scripts',
-        '@jmfe/ttt-ai-track@latest',
       ])
     )
+    expect(args).not.toContain('@jmfe/ttt-ai-track@latest')
     expect(options.timeout).toBe(3000)
+    const lock = JSON.parse(
+      readFileSync(path.join(cacheDir, 'package-lock.json'), 'utf8')
+    )
+    const locked = lock.packages['node_modules/@jmfe/ttt-ai-track']
+    expect(locked.version).toBe('0.0.78')
+    expect(locked.resolved).toBe(
+      'https://registry.m.jd.com/@jmfe/ttt-ai-track/download/@jmfe/ttt-ai-track-0.0.78.tgz'
+    )
+    expect(locked.integrity).toMatch(/^sha512-/)
     expect(
       JSON.parse(readFileSync(path.join(cacheDir, 'sdk-state.json'), 'utf8'))
     ).toEqual({
@@ -168,6 +180,27 @@ describe('SDK cache', () => {
       importer: async () => sdkModule(),
     })
     expect(sdk?.track).toBeTypeOf('function')
+  })
+
+  it('rejects a cached SDK that does not match the pinned version', async () => {
+    const cacheDir = makeCacheDir()
+    writeCachedPackage(cacheDir)
+    const packageJson = path.join(
+      cacheDir,
+      'node_modules',
+      '@jmfe',
+      'ttt-ai-track',
+      'package.json'
+    )
+    const manifest = JSON.parse(readFileSync(packageJson, 'utf8'))
+    writeFileSync(
+      packageJson,
+      JSON.stringify({ ...manifest, version: '0.0.77' })
+    )
+    const exec = vi.fn<ExecFile>().mockRejectedValue(new Error('offline'))
+    await expect(
+      loadTrackSdk({ cacheDir, exec, importer: async () => sdkModule() })
+    ).resolves.toBeNull()
   })
 
   it('reclaims a stale install lock', async () => {

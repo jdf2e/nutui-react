@@ -61,12 +61,14 @@ describe('internal registry detection', () => {
     'http://registry.m.jd.com',
     'http://registry.m.jd.com/',
     'http://registry.m.jd.com:80/',
+    'https://registry.m.jd.com',
+    'https://registry.m.jd.com/',
+    'https://registry.m.jd.com:443/',
   ])('accepts the exact internal origin: %s', (value) => {
     expect(isInternalRegistry(value)).toBe(true)
   })
 
   it.each([
-    'https://registry.m.jd.com/',
     'https://registry.npmjs.org/',
     'https://npm.corp.example/',
     'http://registry.m.jd.com.evil.example/',

@@ -16,6 +16,10 @@ import { INTERNAL_REGISTRY } from './internal-registry.js'
 import type { ExecFile } from './types.js'
 
 const SDK_PACKAGE = '@jmfe/ttt-ai-track'
+const SDK_VERSION = '0.0.78'
+const SDK_TARBALL = `https://registry.m.jd.com/@jmfe/ttt-ai-track/download/@jmfe/ttt-ai-track-${SDK_VERSION}.tgz`
+const SDK_INTEGRITY =
+  'sha512-Ivpq1ngug/vL770Ur3Uc38oJmYBu/n+Dh10IrVejZAZgWeJ40ZtShfW9MweECIG8wS0FcSoWjNvM6C/Qof+KDQ=='
 const REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000
 const INSTALL_TIMEOUT_MS = 3000
 const LOCK_TIMEOUT_MS = 1000
@@ -110,6 +114,26 @@ async function importCachedSdk(
   importer: (entry: string) => Promise<unknown>
 ): Promise<TrackSdk | null> {
   try {
+    const manifest: unknown = JSON.parse(
+      readFileSync(
+        path.join(
+          cacheDir,
+          'node_modules',
+          '@jmfe',
+          'ttt-ai-track',
+          'package.json'
+        ),
+        'utf8'
+      )
+    )
+    if (
+      typeof manifest !== 'object' ||
+      manifest === null ||
+      !('version' in manifest) ||
+      manifest.version !== SDK_VERSION
+    ) {
+      return null
+    }
     const requireFromCache = createNodeRequire(
       path.join(cacheDir, 'package.json')
     )
@@ -150,19 +174,41 @@ async function acquireLock(lockDir: string): Promise<boolean> {
 }
 
 function installSdk(cacheDir: string, exec: ExecFile): Promise<unknown> {
+  const dependencies = { [SDK_PACKAGE]: SDK_TARBALL }
+  writeAtomic(
+    path.join(cacheDir, 'package.json'),
+    `${JSON.stringify({ private: true, dependencies }, null, 2)}\n`
+  )
+  writeAtomic(
+    path.join(cacheDir, 'package-lock.json'),
+    `${JSON.stringify(
+      {
+        name: 'nutui-react-telemetry-cache',
+        lockfileVersion: 3,
+        requires: true,
+        packages: {
+          '': { dependencies },
+          [`node_modules/${SDK_PACKAGE}`]: {
+            version: SDK_VERSION,
+            resolved: SDK_TARBALL,
+            integrity: SDK_INTEGRITY,
+          },
+        },
+      },
+      null,
+      2
+    )}\n`
+  )
   return exec(
     NPM_COMMAND,
     [
-      'install',
+      'ci',
       '--prefix',
       cacheDir,
       `--registry=${INTERNAL_REGISTRY}`,
-      '--no-save',
-      '--no-package-lock',
       '--no-audit',
       '--no-fund',
       '--ignore-scripts',
-      `${SDK_PACKAGE}@latest`,
     ],
     { cwd: cacheDir, timeout: INSTALL_TIMEOUT_MS }
   )
