@@ -18,6 +18,7 @@ import { ArrowLeft, Close, MaskClose, Search } from '@nutui/icons-react-taro'
 import classNames from 'classnames'
 import { useConfig } from '@/packages/configprovider/index.taro'
 import { ComponentDefaults } from '@/utils/typings'
+import { themeConfig, renderIconWithColor } from '@/utils/theme'
 import { TaroSearchBarProps } from '@/types'
 import { usePropsValue } from '@/hooks/use-props-value'
 
@@ -236,7 +237,7 @@ export const SearchBar: FunctionComponent<
             onClick={(e) => onItemClick?.(item, e)}
           >
             {item}
-            <Close />
+            <Close color={themeConfig.disabledColor} />
           </View>
         ))}
       </View>
@@ -247,7 +248,7 @@ export const SearchBar: FunctionComponent<
     if (!leftIn) return null
     return (
       <View className={`${classPrefix}-leftin ${classPrefix}-icon`}>
-        {leftIn}
+        {renderIconWithColor(leftIn, themeConfig.primaryColor)}
       </View>
     )
   }, [leftIn])
@@ -290,7 +291,7 @@ export const SearchBar: FunctionComponent<
         }}
         onClick={clearaVal}
       >
-        <MaskClose />
+        <MaskClose color={themeConfig.maskColor} />
       </View>
     )
   }, [value, clearable, clearaVal, innerTag])

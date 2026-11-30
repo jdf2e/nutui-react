@@ -54,12 +54,7 @@
 
     .nut-tabbar-item-text,
     .nut-icon {
-      /* #ifdef harmony dynamic*/
       color: $tabbar-active-color;
-      /* #endif*/
-      /* #ifndef harmony dynamic*/
-      color: inherit;
-      /* #endif*/
     }
   }
 }

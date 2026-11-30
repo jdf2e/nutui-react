@@ -3,6 +3,7 @@ import { CheckDisabled, Checked, CheckNormal } from '@nutui/icons-react-taro'
 import classNames from 'classnames'
 import { CheckboxProps as TCheckboxProps, View } from '@tarojs/components'
 import { ComponentDefaults } from '@/utils/typings'
+import { themeConfig, renderIconWithColor } from '@/utils/theme'
 import Context from '../checkboxgroup/context'
 import { usePropsValue } from '@/hooks/use-props-value'
 import { TaroCheckboxProps } from '@/types'
@@ -77,40 +78,63 @@ export const Checkbox: FC<
   }
 
   const renderIcon = () => {
+    const activeColor = innerDisabled
+      ? themeConfig.specialDisabledColor
+      : themeConfig.primaryColor
     if (innerDisabled) {
       if (innerIndeterminate) {
-        // @ts-ignore
-        return <CheckDisabled className={color()} ariaHidden />
+        return React.isValidElement(indeterminateIcon) ? (
+          renderIconWithColor(indeterminateIcon, activeColor)
+        ) : (
+          // @ts-ignore
+          <CheckDisabled color={activeColor} className={color()} ariaHidden />
+        )
       }
       if (innerChecked) {
-        // @ts-ignore
-        return <Checked className={color()} ariaHidden />
+        return React.isValidElement(activeIcon) ? (
+          renderIconWithColor(activeIcon, activeColor)
+        ) : (
+          // @ts-ignore
+          <Checked color={activeColor} className={color()} ariaHidden />
+        )
       }
-      // @ts-ignore
-      return <CheckDisabled className={color()} ariaHidden />
+      return React.isValidElement(icon) ? (
+        renderIconWithColor(icon, themeConfig.disabledColor)
+      ) : (
+        // @ts-ignore
+        <CheckDisabled
+          color={themeConfig.disabledColor}
+          className={color()}
+          ariaHidden
+        />
+      )
     }
     if (!innerChecked) {
       return React.isValidElement(icon) ? (
-        icon
+        renderIconWithColor(icon, themeConfig.disabledColor)
       ) : (
         // @ts-ignore
-        <CheckNormal className={color()} ariaHidden />
+        <CheckNormal
+          color={themeConfig.disabledColor}
+          className={color()}
+          ariaHidden
+        />
       )
     }
     if (innerIndeterminate) {
       return React.isValidElement(indeterminateIcon) ? (
-        indeterminateIcon
+        renderIconWithColor(indeterminateIcon, activeColor)
       ) : (
         // @ts-ignore
-        <CheckDisabled className={color()} ariaHidden />
+        <CheckDisabled color={activeColor} className={color()} ariaHidden />
       )
     }
     return React.isValidElement(activeIcon) ? (
-      activeIcon
+      renderIconWithColor(activeIcon, activeColor)
     ) : (
       <View className={`${classPrefix}-icon-wrap`}>
         {/* @ts-ignore */}
-        <Checked className={color()} ariaHidden />
+        <Checked color={activeColor} className={color()} ariaHidden />
       </View>
     )
   }
@@ -166,7 +190,12 @@ export const Checkbox: FC<
         {innerChecked && activeIcon ? (
           <>
             <View className={classNames(`${classPrefix}-button-icon`)} />
-            {activeIcon}
+            {React.isValidElement(activeIcon)
+              ? React.cloneElement(activeIcon as any, {
+                  color:
+                    (activeIcon.props as any)?.color || themeConfig.whiteColor,
+                })
+              : activeIcon}
           </>
         ) : null}
       </View>

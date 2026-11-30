@@ -2,7 +2,7 @@ import React, { FunctionComponent, useRef } from 'react'
 import { TriangleDown, TriangleUp } from '@nutui/icons-react-taro'
 import { Text, View } from '@tarojs/components'
 import { ComponentDefaults } from '@/utils/typings'
-import { harmony } from '@/utils/taro/platform'
+import { themeConfig } from '@/utils/theme'
 import { TaroTrendArrowProps } from '@/types'
 
 const defaultProps = {
@@ -14,8 +14,8 @@ const defaultProps = {
   left: false,
   sync: true,
   color: '#333',
-  riseColor: harmony() ? '#ff0f23' : 'var(--nutui-brand-6)',
-  dropColor: harmony() ? '#14cc33' : 'var(--nutui-secondary-1)',
+  riseColor: themeConfig.primaryColor,
+  dropColor: themeConfig.successColor,
   riseIcon: null,
   dropIcon: null,
 } as TaroTrendArrowProps

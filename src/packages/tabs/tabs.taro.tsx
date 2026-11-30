@@ -12,6 +12,7 @@ import { useUuid } from '@/hooks/use-uuid'
 import { useRtl } from '../configprovider/configprovider.taro'
 import { TabsTitle, TaroTabsProps } from '@/types'
 import { td } from '@/utils/taro/platform'
+import { themeConfig } from '@/utils/theme'
 
 const defaultProps = {
   ...ComponentDefaults,
@@ -283,7 +284,7 @@ export const Tabs: FunctionComponent<Partial<TaroTabsProps>> & {
                     {activeType === 'smile' && (
                       <View className={`${classPrefix}-titles-item-smile`}>
                         <JoySmile
-                          color={activeColor}
+                          color={activeColor || themeConfig.primaryColor}
                           className={`${classPrefix}-titles-item-smile-icon`}
                         />
                       </View>

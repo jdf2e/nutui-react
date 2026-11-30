@@ -11,6 +11,7 @@ import classNames from 'classnames'
 import { StarFill } from '@nutui/icons-react-taro'
 import { ITouchEvent, Text, View } from '@tarojs/components'
 import { ComponentDefaults } from '@/utils/typings'
+import { themeConfig, renderIconWithColor } from '@/utils/theme'
 import { usePropsValue } from '@/hooks/use-props-value'
 import { getRectInMultiPlatform } from '@/utils/taro/get-rect'
 import { useRefs } from '@/hooks/use-refs'
@@ -81,16 +82,27 @@ export const Rate: FunctionComponent<Partial<TaroRateProps>> = (props) => {
   }, [count])
 
   const renderIcon = (n: number) => {
-    return n <= score
-      ? checkedIcon || <StarFill />
-      : uncheckedIcon ||
-          (checkedIcon ? (
-            React.cloneElement(checkedIcon as ReactElement, {
-              color: undefined,
-            })
-          ) : (
-            <StarFill />
-          ))
+    const activeColor = disabled
+      ? themeConfig.disabledColor
+      : themeConfig.primaryColor
+    if (n <= score) {
+      return (
+        renderIconWithColor(checkedIcon, activeColor) || (
+          <StarFill color={activeColor} />
+        )
+      )
+    }
+    if (uncheckedIcon) {
+      return renderIconWithColor(uncheckedIcon, themeConfig.disabledColor)
+    }
+    if (checkedIcon) {
+      return React.isValidElement(checkedIcon)
+        ? React.cloneElement(checkedIcon as ReactElement, {
+            color: themeConfig.disabledColor,
+          })
+        : checkedIcon
+    }
+    return <StarFill color={themeConfig.disabledColor} />
   }
 
   const onClick = (

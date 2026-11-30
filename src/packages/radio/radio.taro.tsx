@@ -8,6 +8,7 @@ import classNames, { Mapping } from 'classnames'
 import { ITouchEvent, View } from '@tarojs/components'
 import RadioContext from '../radiogroup/context'
 import { ComponentDefaults } from '@/utils/typings'
+import { themeConfig, renderIconWithColor } from '@/utils/theme'
 import { usePropsValue } from '@/hooks/use-props-value'
 import { TaroRadioProps, RadioShape } from '@/types'
 
@@ -79,28 +80,41 @@ export const Radio: FC<
   const renderIcon = () => {
     const { icon, activeIcon } = props
     if (disabled && !checkedStatement) {
-      // @ts-ignore
-      return <CheckDisabled className={classNames(color())} ariaHidden />
-    }
-    if (checkedStatement) {
-      return React.isValidElement(activeIcon) ? (
-        React.cloneElement<any>(activeIcon, {
-          ...activeIcon.props,
-          className: classNames(activeIcon.props.className, color()),
-        })
+      return React.isValidElement(icon) ? (
+        renderIconWithColor(icon, themeConfig.disabledColor)
       ) : (
         // @ts-ignore
-        <CheckChecked className={classNames(color())} ariaHidden />
+        <CheckDisabled
+          color={themeConfig.disabledColor}
+          className={classNames(color())}
+          ariaHidden
+        />
+      )
+    }
+    if (checkedStatement) {
+      const activeColor = disabled
+        ? themeConfig.specialDisabledColor
+        : themeConfig.primaryColor
+      return React.isValidElement(activeIcon) ? (
+        renderIconWithColor(activeIcon, activeColor)
+      ) : (
+        // @ts-ignore
+        <CheckChecked
+          color={activeColor}
+          className={classNames(color())}
+          ariaHidden
+        />
       )
     }
     return React.isValidElement(icon) ? (
-      React.cloneElement<any>(icon, {
-        ...icon.props,
-        className: classNames(icon.props.className, color()),
-      })
+      renderIconWithColor(icon, themeConfig.disabledColor)
     ) : (
       // @ts-ignore
-      <CheckNormal className={classNames(color())} ariaHidden />
+      <CheckNormal
+        color={themeConfig.disabledColor}
+        className={classNames(color())}
+        ariaHidden
+      />
     )
   }
   const renderLabel = () => {
