@@ -4,7 +4,10 @@ import { recordUsage } from '../telemetry/index.js'
 import { isTrackingDisabled } from '../telemetry/privacy.js'
 import type { McpUsageEvent } from '../telemetry/types.js'
 
-vi.mock('node:child_process', () => ({ spawn: vi.fn() }))
+vi.mock('node:child_process', async (importOriginal) => {
+  const actual = await importOriginal()
+  return { ...actual, spawn: vi.fn() }
+})
 
 const event: McpUsageEvent = {
   kind: 'mcp',

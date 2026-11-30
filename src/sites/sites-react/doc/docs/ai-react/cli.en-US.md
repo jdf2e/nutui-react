@@ -16,7 +16,7 @@ This guide explains how to use `@nutui/nutui-react-cli` to query NutUI-React com
 
 ## Usage tracking and privacy
 
-The CLI reports usage events through the internal channel only when the npm registry is `http://registry.m.jd.com/` or `https://registry.m.jd.com/`. Public and other private registries do not create an SDK cache or trigger reporting. The SDK is pinned to `v0.0.78` and installed from an HTTPS tarball with SHA512 integrity verification instead of `@latest`.
+The CLI reports usage events through the internal channel only when the npm registry is `http://registry.m.jd.com/` or `https://registry.m.jd.com/`. Public and other private registries do not install the SDK or trigger reporting. Registry detection results are cached locally for 24 hours. A cached external result prevents new telemetry workers from starting. The SDK is pinned to `v0.0.78` and installed from an HTTPS tarball with SHA512 integrity verification instead of `@latest`.
 
 Events include the developer identity, host Agent, and session traceId resolved by the SDK. Identity resolution reads `erpNo` from `~/.ttt/auth.json`, then falls back to `git user.name`, `USER` / `USERNAME`, and `xn_testdev_ci`. Events do not include raw user input or project source code.
 

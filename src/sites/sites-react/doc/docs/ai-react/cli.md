@@ -16,7 +16,7 @@
 
 ## 使用统计与隐私
 
-仅当 npm registry 为 `http://registry.m.jd.com/` 或 `https://registry.m.jd.com/` 时，CLI 才会通过内部通道上报使用事件。公共 registry 和其他私有 registry 不会创建 SDK 缓存或发起上报。SDK 固定为 `v0.0.78`，安装使用 HTTPS tarball 和 SHA512 完整性校验，不使用 `@latest`。
+仅当 npm registry 为 `http://registry.m.jd.com/` 或 `https://registry.m.jd.com/` 时，CLI 才会通过内部通道上报使用事件。公共 registry 和其他私有 registry 不会安装 SDK 或发起上报。registry 检测结果在本地缓存 24 小时；外部结果命中后不再创建埋点 worker。SDK 固定为 `v0.0.78`，安装使用 HTTPS tarball 和 SHA512 完整性校验，不使用 `@latest`。
 
 事件包含 SDK 自动解析的开发者身份、宿主 Agent 和会话 traceId。开发者身份优先读取 `~/.ttt/auth.json` 中的 `erpNo`，无法获取时依次回退到 `git user.name`、`USER` / `USERNAME` 和 `xn_testdev_ci`。事件不包含用户原始输入或项目源码。
 

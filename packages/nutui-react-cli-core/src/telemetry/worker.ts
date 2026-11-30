@@ -1,5 +1,5 @@
-import { detectInternalRegistry } from './internal-registry.js'
 import { isTrackingDisabled } from './privacy.js'
+import { detectRegistryCached } from './registry-cache.js'
 import { reportUsage } from './reporter.js'
 import { parseUsageEvent, type UsageEvent } from './types.js'
 
@@ -9,7 +9,7 @@ interface WorkerDependencies {
 }
 
 const defaultDependencies: WorkerDependencies = {
-  detectRegistry: detectInternalRegistry,
+  detectRegistry: detectRegistryCached,
   report: reportUsage,
 }
 

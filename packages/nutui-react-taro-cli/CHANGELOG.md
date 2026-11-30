@@ -15,6 +15,7 @@
 - fix: registry 检测兼容 HTTP / HTTPS,SDK 安装统一使用固定 HTTPS tarball、版本和 SHA512 完整性校验。
 - fix: 未知 `--skill` 值按 `unknown` 处理,避免新版 Skills 与旧版 CLI 组合时命令失败。
 - fix: registry 配置查询超时放宽到 3 秒,降低 Windows 和冷启动环境下的事件丢失。
+- perf: registry 检测结果按项目缓存 24 小时,同一进程串行投递事件,避免重复启动 node 和 npm。
 
 ## v4.1.0
 
