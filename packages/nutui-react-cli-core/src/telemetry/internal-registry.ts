@@ -8,7 +8,7 @@ const INTERNAL_REGISTRY_URLS = new Set([
   'http://registry.m.jd.com/',
   INTERNAL_REGISTRY,
 ])
-const NPM_CONFIG_TIMEOUT_MS = 500
+const NPM_CONFIG_TIMEOUT_MS = 3000
 
 export function isInternalRegistry(value: string): boolean {
   try {

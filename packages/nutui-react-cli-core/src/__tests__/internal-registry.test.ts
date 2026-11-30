@@ -137,7 +137,7 @@ describe('internal registry detection', () => {
     expect(exec).toHaveBeenCalledWith(
       NPM_COMMAND,
       ['config', 'get', '@jmfe:registry', '--workspaces=false'],
-      { cwd: root, timeout: 500 }
+      { cwd: root, timeout: 3000 }
     )
   })
 
