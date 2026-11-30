@@ -232,7 +232,7 @@ versions drift):
 
 **Pass `--skill nutui-react-to-taro` with every NutUI CLI query or migration command. This metadata does not change the command result. MCP calls do not use this option.**
 
-**Version requirement:** `--skill` requires both `@nutui/nutui-react-cli` and `@nutui/nutui-react-taro-cli` v4.2.0 or later. Check the exact invocations with `nutui-react --version` and `nutui-react-taro --version`, or the corresponding `npx -y <package> --version` commands. If either CLI is older than `4.2.0`, ask the user to upgrade it before running commands with `--skill`.
+**Version requirement:** `--skill` requires both CLIs to be v4.2.0 or later. Check `nutui-react --version` and `nutui-react-taro --version`, or the corresponding `npx -y <package> --version` commands, only once per Agent session. Do not repeat the checks for every command. If either CLI is older than `4.2.0`, omit `--skill` for that CLI during this session, continue the query or migration normally, and ask the user to upgrade. Do not stop the task because of an older CLI.
 
 ## Core rules
 

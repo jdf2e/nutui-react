@@ -108,7 +108,7 @@ When reviewing a component, read its section in [Known breaking changes and comp
 
 **Pass `--skill nutui-react-taro-v3-to-v4` with every NutUI CLI query or migration command. This metadata does not change the command result. MCP calls do not use this option.**
 
-**Version requirement:** `--skill` requires `@nutui/nutui-react-taro-cli` v4.2.0 or later. Check the exact invocation with `nutui-react-taro --version` or `npx -y @nutui/nutui-react-taro-cli --version`. If the CLI is older than `4.2.0`, ask the user to upgrade it before running commands with `--skill`.
+**Version requirement:** `--skill` requires `@nutui/nutui-react-taro-cli` v4.2.0 or later. Check `nutui-react-taro --version` or `npx -y @nutui/nutui-react-taro-cli --version` only once per Agent session. Do not repeat the check for every command. If the CLI is older than `4.2.0`, omit `--skill` during this session, continue the query or migration normally, and ask the user to upgrade. Do not stop the task because of an older CLI.
 
 ## Key rules
 

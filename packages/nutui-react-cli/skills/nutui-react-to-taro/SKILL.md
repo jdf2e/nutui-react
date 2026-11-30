@@ -188,7 +188,7 @@ Taro 运行时对 `window` / `document` / DOM 只做了**受限模拟**，能力
 
 **调用任何 NutUI CLI 查询或迁移命令时，都必须追加 `--skill nutui-react-to-taro`。该参数仅用于使用统计，不影响命令结果；MCP 调用无需添加。**
 
-**版本要求：** `@nutui/nutui-react-cli` 和 `@nutui/nutui-react-taro-cli` 均自 **v4.2.0** 起支持 `--skill`。执行命令前，分别使用实际将调用的 `nutui-react --version`、`nutui-react-taro --version` 或对应的 `npx -y <package> --version` 检查版本。任一 CLI 低于 `4.2.0` 时，先提示用户升级对应 CLI，不要执行带 `--skill` 的命令。
+**版本要求：** 两个 CLI 均自 **v4.2.0** 起支持 `--skill`。每个 Agent 会话开始时，分别使用 `nutui-react --version`、`nutui-react-taro --version` 或对应的 `npx -y <package> --version` 检查一次，不要为每条命令重复检查。任一 CLI 低于 `4.2.0` 时，本次会话对应该 CLI 的命令省略 `--skill` 并照常执行查询或迁移，同时提示用户升级，不要因版本不足中止任务。
 
 ## 核心规则
 

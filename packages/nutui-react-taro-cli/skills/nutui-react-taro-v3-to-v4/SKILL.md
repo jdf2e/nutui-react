@@ -108,7 +108,7 @@ nutui-react-taro token Empty --format json --skill nutui-react-taro-v3-to-v4
 
 **调用任何 NutUI CLI 查询或迁移命令时，都必须追加 `--skill nutui-react-taro-v3-to-v4`。该参数仅用于使用统计，不影响命令结果；MCP 调用无需添加。**
 
-**版本要求：** `--skill` 自 `@nutui/nutui-react-taro-cli` **v4.2.0** 起支持。执行命令前，使用实际将调用的 `nutui-react-taro --version` 或 `npx -y @nutui/nutui-react-taro-cli --version` 检查版本。版本低于 `4.2.0` 时，先提示用户升级 CLI，不要执行带 `--skill` 的命令。
+**版本要求：** `--skill` 自 `@nutui/nutui-react-taro-cli` **v4.2.0** 起支持。每个 Agent 会话开始时，使用实际将调用的 `nutui-react-taro --version` 或 `npx -y @nutui/nutui-react-taro-cli --version` 检查一次，不要为每条命令重复检查。版本低于 `4.2.0` 时，本次会话省略 `--skill` 并照常执行查询或迁移，同时提示用户升级，不要因版本不足中止任务。
 
 ## 核心规则
 

@@ -16,6 +16,7 @@
 - fix: 未知 `--skill` 值按 `unknown` 处理,避免新版 Skills 与旧版 CLI 组合时命令失败。
 - fix: registry 配置查询超时放宽到 3 秒,降低 Windows 和冷启动环境下的事件丢失。
 - perf: registry 检测结果按项目缓存 24 小时,同一进程串行投递事件,避免重复启动 node 和 npm。
+- docs: Skill 版本检查改为每个 Agent 会话一次,旧版 CLI 省略 `--skill` 后继续任务。
 
 ## v4.1.0
 
