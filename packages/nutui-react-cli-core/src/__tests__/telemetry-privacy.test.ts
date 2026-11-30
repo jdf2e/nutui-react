@@ -5,7 +5,7 @@ import { isTrackingDisabled } from '../telemetry/privacy.js'
 import type { McpUsageEvent } from '../telemetry/types.js'
 
 vi.mock('node:child_process', async (importOriginal) => {
-  const actual = await importOriginal()
+  const actual = await importOriginal<typeof import('node:child_process')>()
   return { ...actual, spawn: vi.fn() }
 })
 

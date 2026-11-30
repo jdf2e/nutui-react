@@ -10,7 +10,7 @@ import { writeRegistryCache } from '../telemetry/registry-cache.js'
 import type { McpUsageEvent } from '../telemetry/types.js'
 
 vi.mock('node:child_process', async (importOriginal) => {
-  const actual = await importOriginal()
+  const actual = await importOriginal<typeof import('node:child_process')>()
   return { ...actual, spawn: vi.fn() }
 })
 
@@ -49,6 +49,15 @@ describe('usage dispatcher', () => {
     recordUsage(event)
     recordUsage(event)
     expect(spawn).toHaveBeenCalledOnce()
+    const [file, args, options] = vi.mocked(spawn).mock.calls[0]
+    expect(file).toBe(process.execPath)
+    expect(args[1]).toBe(JSON.stringify(event))
+    expect(options).toMatchObject({
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    })
+    expect(child.unref).toHaveBeenCalledOnce()
 
     writeRegistryCache(false, process.cwd(), {
       cacheFile: path.join(
@@ -63,5 +72,16 @@ describe('usage dispatcher', () => {
 
     recordUsage(event)
     expect(spawn).toHaveBeenCalledOnce()
+  })
+
+  it('silently ignores spawn failures', () => {
+    temporaryHome = mkdtempSync(path.join(tmpdir(), 'nutui-dispatcher-'))
+    process.env.HOME = temporaryHome
+    delete process.env.DO_NOT_TRACK
+    delete process.env.CI
+    vi.mocked(spawn).mockImplementation(() => {
+      throw new Error('spawn failed')
+    })
+    expect(() => recordUsage(event)).not.toThrow()
   })
 })

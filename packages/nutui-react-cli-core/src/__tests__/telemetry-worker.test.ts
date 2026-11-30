@@ -1,7 +1,8 @@
-import { existsSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { reportUsage } from '../telemetry/reporter.js'
 import { runTelemetryWorker } from '../telemetry/worker.js'
 import type { CliUsageEvent } from '../telemetry/types.js'
 
@@ -17,6 +18,8 @@ const event: CliUsageEvent = {
 }
 const originalDoNotTrack = process.env.DO_NOT_TRACK
 const originalCi = process.env.CI
+const originalHome = process.env.HOME
+let temporaryHome: string | undefined
 
 beforeEach(() => {
   delete process.env.DO_NOT_TRACK
@@ -24,6 +27,13 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  if (originalHome === undefined) {
+    delete process.env.HOME
+  } else {
+    process.env.HOME = originalHome
+  }
+  if (temporaryHome) rmSync(temporaryHome, { recursive: true, force: true })
+  temporaryHome = undefined
   if (originalDoNotTrack === undefined) {
     delete process.env.DO_NOT_TRACK
   } else {
@@ -38,17 +48,18 @@ afterEach(() => {
 
 describe('telemetry worker', () => {
   it('does not report or create a cache outside the internal registry', async () => {
-    const cacheDir = path.join(tmpdir(), `nutui-external-${Date.now()}`)
+    temporaryHome = mkdtempSync(path.join(tmpdir(), 'nutui-external-'))
+    process.env.HOME = temporaryHome
     const detectRegistry = vi.fn().mockResolvedValue(false)
-    const report = vi.fn().mockImplementation(() => {
-      throw new Error(`must not write ${cacheDir}`)
-    })
+    const report = vi.fn(reportUsage)
     await runTelemetryWorker([JSON.stringify(event)], {
       detectRegistry,
       report,
     })
     expect(report).not.toHaveBeenCalled()
-    expect(existsSync(cacheDir)).toBe(false)
+    expect(
+      existsSync(path.join(temporaryHome, '.nutui-react', 'telemetry'))
+    ).toBe(false)
   })
 
   it('reports a valid event after an internal registry match', async () => {
