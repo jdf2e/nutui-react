@@ -1,8 +1,26 @@
 import React from 'react'
-import { describe, expect, it } from 'vitest'
-import { themeConfig, setTheme, renderIconWithColor } from '../theme'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  themeConfig,
+  setTheme,
+  renderIconWithColor,
+  subscribeTheme,
+} from '../theme'
 
 describe('ThemeConfig', () => {
+  const defaults: Partial<typeof themeConfig> = {
+    primaryColor: '#ff0f23',
+    disabledColor: '#c2c4cc',
+    specialDisabledColor: '#ffadbe',
+    maskColor: 'rgba(0, 0, 0, 0.2)',
+    whiteColor: '#ffffff',
+    successColor: '#14cc33',
+  }
+
+  afterEach(() => {
+    setTheme(defaults)
+  })
+
   it('should have default theme colors', () => {
     expect(themeConfig.primaryColor).toBe('#ff0f23')
     expect(themeConfig.disabledColor).toBe('#c2c4cc')
@@ -30,5 +48,32 @@ describe('ThemeConfig', () => {
     const icon = React.createElement('div', { color: 'green' })
     const result = renderIconWithColor(icon, '#ff0f23') as React.ReactElement
     expect(result.props.color).toBe('green')
+  })
+
+  it('setTheme 更新色值时通知订阅者，并可取消订阅', () => {
+    const listener = vi.fn()
+    const unsubscribe = subscribeTheme(listener)
+
+    setTheme({ primaryColor: '#10b981' })
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenLastCalledWith(themeConfig)
+
+    unsubscribe()
+    setTheme({ primaryColor: '#0000ff' })
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('setTheme 传入的色值与当前一致时不通知订阅者', () => {
+    const listener = vi.fn()
+    const unsubscribe = subscribeTheme(listener)
+
+    setTheme({ primaryColor: themeConfig.primaryColor })
+    setTheme(defaults)
+    expect(listener).not.toHaveBeenCalled()
+
+    // 只有真正变化的键才会触发通知
+    setTheme({ ...defaults, maskColor: 'rgba(0, 0, 0, 0.5)' })
+    expect(listener).toHaveBeenCalledTimes(1)
+    unsubscribe()
   })
 })

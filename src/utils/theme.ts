@@ -18,8 +18,33 @@ export const themeConfig: ThemeConfig = {
   successColor: '#14cc33',
 }
 
+type ThemeListener = (theme: ThemeConfig) => void
+
+const themeListeners = new Set<ThemeListener>()
+
+/**
+ * 订阅主题变化，返回取消订阅函数
+ */
+export const subscribeTheme = (listener: ThemeListener) => {
+  themeListeners.add(listener)
+  return () => {
+    themeListeners.delete(listener)
+  }
+}
+
+/**
+ * 更新主题配置；传入的色值与当前完全一致时不做任何通知
+ */
 export const setTheme = (custom: Partial<ThemeConfig>) => {
+  const changed = Object.keys(custom).some(
+    (key) =>
+      custom[key as keyof ThemeConfig] !== themeConfig[key as keyof ThemeConfig]
+  )
+  if (!changed) return
   Object.assign(themeConfig, custom)
+  themeListeners.forEach((listener) => {
+    listener(themeConfig)
+  })
 }
 
 export const renderIconWithColor = (

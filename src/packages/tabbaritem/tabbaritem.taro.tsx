@@ -4,7 +4,7 @@ import { View } from '@tarojs/components'
 import { ComponentDefaults } from '@/utils/typings'
 import Badge from '@/packages/badge/index.taro'
 import TabbarContext from '@/packages/tabbar/context'
-import { themeConfig } from '@/utils/theme'
+import { useTheme } from '@/hooks/use-theme'
 import { TaroTabbarItemProps } from '@/types'
 
 const defaultProps = {
@@ -23,6 +23,7 @@ export const TabbarItem: FunctionComponent<Partial<TaroTabbarItemProps>> = (
   props
 ) => {
   const ctx = useContext(TabbarContext)
+  const theme = useTheme()
   const {
     className,
     style,
@@ -69,7 +70,7 @@ export const TabbarItem: FunctionComponent<Partial<TaroTabbarItemProps>> = (
 
   const renderTitleText = () => {
     const textColor = active
-      ? ctx?.activeColor || themeConfig.primaryColor
+      ? ctx?.activeColor || theme.primaryColor
       : ctx?.inactiveColor
     return (
       title && (
@@ -98,9 +99,7 @@ export const TabbarItem: FunctionComponent<Partial<TaroTabbarItemProps>> = (
     if (!React.isValidElement(distIcon)) return null
     // 鸿蒙/Skyline 差异处理，需要手动给icon一个color
     const iconColor = active
-      ? ctx?.activeColor ||
-        (distIcon.props as any)?.color ||
-        themeConfig.primaryColor
+      ? ctx?.activeColor || (distIcon.props as any)?.color || theme.primaryColor
       : ctx?.inactiveColor || (distIcon.props as any)?.color
     return React.cloneElement(distIcon, {
       ...distIcon.props,

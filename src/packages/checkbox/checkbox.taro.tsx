@@ -3,9 +3,10 @@ import { CheckDisabled, Checked, CheckNormal } from '@nutui/icons-react-taro'
 import classNames from 'classnames'
 import { CheckboxProps as TCheckboxProps, View } from '@tarojs/components'
 import { ComponentDefaults } from '@/utils/typings'
-import { themeConfig, renderIconWithColor } from '@/utils/theme'
+import { renderIconWithColor } from '@/utils/theme'
 import Context from '../checkboxgroup/context'
 import { usePropsValue } from '@/hooks/use-props-value'
+import { useTheme } from '@/hooks/use-theme'
 import { TaroCheckboxProps } from '@/types'
 
 const defaultProps = {
@@ -23,6 +24,7 @@ const classPrefix = 'nut-checkbox'
 export const Checkbox: FC<
   Partial<TaroCheckboxProps & Pick<TCheckboxProps, 'nativeProps' | 'ariaLabel'>>
 > = (props) => {
+  const theme = useTheme()
   const { children } = {
     ...defaultProps,
     ...props,
@@ -79,8 +81,8 @@ export const Checkbox: FC<
 
   const renderIcon = () => {
     const activeColor = innerDisabled
-      ? themeConfig.specialDisabledColor
-      : themeConfig.primaryColor
+      ? theme.specialDisabledColor
+      : theme.primaryColor
     if (innerDisabled) {
       if (innerIndeterminate) {
         return React.isValidElement(indeterminateIcon) ? (
@@ -99,11 +101,11 @@ export const Checkbox: FC<
         )
       }
       return React.isValidElement(icon) ? (
-        renderIconWithColor(icon, themeConfig.disabledColor)
+        renderIconWithColor(icon, theme.disabledColor)
       ) : (
         // @ts-ignore
         <CheckDisabled
-          color={themeConfig.disabledColor}
+          color={theme.disabledColor}
           className={color()}
           ariaHidden
         />
@@ -111,11 +113,11 @@ export const Checkbox: FC<
     }
     if (!innerChecked) {
       return React.isValidElement(icon) ? (
-        renderIconWithColor(icon, themeConfig.disabledColor)
+        renderIconWithColor(icon, theme.disabledColor)
       ) : (
         // @ts-ignore
         <CheckNormal
-          color={themeConfig.disabledColor}
+          color={theme.disabledColor}
           className={color()}
           ariaHidden
         />
@@ -192,8 +194,7 @@ export const Checkbox: FC<
             <View className={classNames(`${classPrefix}-button-icon`)} />
             {React.isValidElement(activeIcon)
               ? React.cloneElement(activeIcon as any, {
-                  color:
-                    (activeIcon.props as any)?.color || themeConfig.whiteColor,
+                  color: (activeIcon.props as any)?.color || theme.whiteColor,
                 })
               : activeIcon}
           </>

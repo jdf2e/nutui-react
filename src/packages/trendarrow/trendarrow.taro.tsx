@@ -2,7 +2,8 @@ import React, { FunctionComponent, useRef } from 'react'
 import { TriangleDown, TriangleUp } from '@nutui/icons-react-taro'
 import { Text, View } from '@tarojs/components'
 import { ComponentDefaults } from '@/utils/typings'
-import { themeConfig, renderIconWithColor } from '@/utils/theme'
+import { renderIconWithColor } from '@/utils/theme'
+import { useTheme } from '@/hooks/use-theme'
 import { TaroTrendArrowProps } from '@/types'
 
 const defaultProps = {
@@ -21,6 +22,7 @@ const defaultProps = {
 export const TrendArrow: FunctionComponent<
   Partial<TaroTrendArrowProps> & React.HTMLAttributes<HTMLDivElement>
 > = (props) => {
+  const theme = useTheme()
   const {
     value,
     digits,
@@ -29,8 +31,8 @@ export const TrendArrow: FunctionComponent<
     left,
     sync,
     color,
-    riseColor = themeConfig.primaryColor,
-    dropColor = themeConfig.successColor,
+    riseColor = theme.primaryColor,
+    dropColor = theme.successColor,
     riseIcon,
     dropIcon,
     className,

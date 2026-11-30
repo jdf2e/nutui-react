@@ -8,8 +8,9 @@ import classNames, { Mapping } from 'classnames'
 import { ITouchEvent, View } from '@tarojs/components'
 import RadioContext from '../radiogroup/context'
 import { ComponentDefaults } from '@/utils/typings'
-import { themeConfig, renderIconWithColor } from '@/utils/theme'
+import { renderIconWithColor } from '@/utils/theme'
 import { usePropsValue } from '@/hooks/use-props-value'
+import { useTheme } from '@/hooks/use-theme'
 import { TaroRadioProps, RadioShape } from '@/types'
 
 const defaultProps = {
@@ -27,6 +28,7 @@ export const Radio: FC<
     Omit<React.HTMLAttributes<HTMLDivElement>, 'onChange'>
 > = (props) => {
   const classPrefix = 'nut-radio'
+  const theme = useTheme()
   const {
     children,
     className,
@@ -81,11 +83,11 @@ export const Radio: FC<
     const { icon, activeIcon } = props
     if (disabled && !checkedStatement) {
       return React.isValidElement(icon) ? (
-        renderIconWithColor(icon, themeConfig.disabledColor)
+        renderIconWithColor(icon, theme.disabledColor)
       ) : (
         // @ts-ignore
         <CheckDisabled
-          color={themeConfig.disabledColor}
+          color={theme.disabledColor}
           className={classNames(color())}
           ariaHidden
         />
@@ -93,8 +95,8 @@ export const Radio: FC<
     }
     if (checkedStatement) {
       const activeColor = disabled
-        ? themeConfig.specialDisabledColor
-        : themeConfig.primaryColor
+        ? theme.specialDisabledColor
+        : theme.primaryColor
       return React.isValidElement(activeIcon) ? (
         renderIconWithColor(activeIcon, activeColor)
       ) : (
@@ -107,11 +109,11 @@ export const Radio: FC<
       )
     }
     return React.isValidElement(icon) ? (
-      renderIconWithColor(icon, themeConfig.disabledColor)
+      renderIconWithColor(icon, theme.disabledColor)
     ) : (
       // @ts-ignore
       <CheckNormal
-        color={themeConfig.disabledColor}
+        color={theme.disabledColor}
         className={classNames(color())}
         ariaHidden
       />

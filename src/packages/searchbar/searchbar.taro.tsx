@@ -18,9 +18,10 @@ import { ArrowLeft, Close, MaskClose, Search } from '@nutui/icons-react-taro'
 import classNames from 'classnames'
 import { useConfig } from '@/packages/configprovider/index.taro'
 import { ComponentDefaults } from '@/utils/typings'
-import { themeConfig, renderIconWithColor } from '@/utils/theme'
+import { renderIconWithColor } from '@/utils/theme'
 import { TaroSearchBarProps } from '@/types'
 import { usePropsValue } from '@/hooks/use-props-value'
+import { useTheme } from '@/hooks/use-theme'
 
 const defaultProps = {
   ...ComponentDefaults,
@@ -46,6 +47,7 @@ export const SearchBar: FunctionComponent<
     >
 > = (props) => {
   const classPrefix = 'nut-searchbar'
+  const theme = useTheme()
   const { locale } = useConfig()
   const searchInputRef = useRef<HTMLInputElement>(null)
   const {
@@ -237,7 +239,7 @@ export const SearchBar: FunctionComponent<
             onClick={(e) => onItemClick?.(item, e)}
           >
             {item}
-            <Close color={themeConfig.disabledColor} />
+            <Close color={theme.disabledColor} />
           </View>
         ))}
       </View>
@@ -248,7 +250,7 @@ export const SearchBar: FunctionComponent<
     if (!leftIn) return null
     return (
       <View className={`${classPrefix}-leftin ${classPrefix}-icon`}>
-        {renderIconWithColor(leftIn, themeConfig.primaryColor)}
+        {renderIconWithColor(leftIn, theme.primaryColor)}
       </View>
     )
   }, [leftIn])
@@ -291,7 +293,7 @@ export const SearchBar: FunctionComponent<
         }}
         onClick={clearaVal}
       >
-        <MaskClose color={themeConfig.maskColor} />
+        <MaskClose color={theme.maskColor} />
       </View>
     )
   }, [value, clearable, clearaVal, innerTag])
