@@ -98,7 +98,9 @@ export const TabbarItem: FunctionComponent<Partial<TaroTabbarItemProps>> = (
     if (!React.isValidElement(distIcon)) return null
     // 鸿蒙/Skyline 差异处理，需要手动给icon一个color
     const iconColor = active
-      ? ctx?.activeColor || themeConfig.primaryColor
+      ? ctx?.activeColor ||
+        (distIcon.props as any)?.color ||
+        themeConfig.primaryColor
       : ctx?.inactiveColor || (distIcon.props as any)?.color
     return React.cloneElement(distIcon, {
       ...distIcon.props,

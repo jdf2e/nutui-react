@@ -1,6 +1,5 @@
 import React, {
   FunctionComponent,
-  ReactElement,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -81,11 +80,11 @@ export const Rate: FunctionComponent<Partial<TaroRateProps>> = (props) => {
     setCountArray(tmp)
   }, [count])
 
-  const renderIcon = (n: number) => {
+  const renderIcon = (n: number, isHalf = false) => {
     const activeColor = disabled
       ? themeConfig.disabledColor
       : themeConfig.primaryColor
-    if (n <= score) {
+    if (isHalf || n <= score) {
       return (
         renderIconWithColor(checkedIcon, activeColor) || (
           <StarFill color={activeColor} />
@@ -96,11 +95,7 @@ export const Rate: FunctionComponent<Partial<TaroRateProps>> = (props) => {
       return renderIconWithColor(uncheckedIcon, themeConfig.disabledColor)
     }
     if (checkedIcon) {
-      return React.isValidElement(checkedIcon)
-        ? React.cloneElement(checkedIcon as ReactElement, {
-            color: themeConfig.disabledColor,
-          })
-        : checkedIcon
+      return renderIconWithColor(checkedIcon, themeConfig.disabledColor)
     }
     return <StarFill color={themeConfig.disabledColor} />
   }
@@ -240,7 +235,7 @@ export const Rate: FunctionComponent<Partial<TaroRateProps>> = (props) => {
                 )}
                 onClick={(event) => onHalfClick(event, n)}
               >
-                {renderIcon(n)}
+                {renderIcon(n, true)}
               </View>
             )}
           </View>
