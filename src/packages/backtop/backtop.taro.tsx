@@ -6,6 +6,8 @@ import React, {
   useState,
 } from 'react'
 import {
+  createSelectorQuery,
+  getEnv,
   getSystemInfo,
   PageScrollObject,
   pageScrollTo,
@@ -20,6 +22,7 @@ import { TaroBackTopProps } from '@/types'
 
 const defaultProps = {
   ...ComponentDefaults,
+  target: '',
   threshold: 200,
   zIndex: 900,
   duration: 1000,
@@ -31,6 +34,7 @@ export const BackTop: FunctionComponent<
 > = (props) => {
   const {
     children,
+    target,
     threshold,
     zIndex,
     className,
@@ -61,7 +65,7 @@ export const BackTop: FunctionComponent<
 
   const onScroll = useCallback(
     (res: PageScrollObject) => {
-      const { scrollTop } = res
+      const { scrollTop = 0 } = res
       setBackTop(scrollTop >= threshold)
     },
     [threshold]
@@ -79,12 +83,49 @@ export const BackTop: FunctionComponent<
   const goTop = useCallback(
     (e: ITouchEvent) => {
       onClick?.(e)
-      pageScrollTo({
-        scrollTop: 0,
-        duration: duration > 0 ? duration : 0,
-      })
+      const scrollDuration = duration > 0 ? duration : 0
+      const scrollPage = () => {
+        pageScrollTo({ scrollTop: 0, duration: scrollDuration })
+      }
+
+      if (!target) {
+        scrollPage()
+        return
+      }
+
+      if (getEnv() === 'WEB') {
+        const el =
+          typeof document !== 'undefined'
+            ? document.getElementById(target)
+            : null
+        if (el?.scrollTo) {
+          el.scrollTo({
+            top: 0,
+            behavior: scrollDuration > 0 ? 'smooth' : 'auto',
+          })
+          return
+        }
+        scrollPage()
+        return
+      }
+
+      createSelectorQuery()
+        .select(target.startsWith('#') ? target : `#${target}`)
+        .node()
+        .exec((res) => {
+          const node = res?.[0]?.node
+          if (node?.scrollTo) {
+            node.scrollTo({
+              top: 0,
+              duration: scrollDuration,
+              animated: scrollDuration > 0,
+            })
+          } else {
+            scrollPage()
+          }
+        })
     },
-    [duration, onClick]
+    [duration, onClick, target]
   )
 
   return (

@@ -1,11 +1,9 @@
-import React from 'react'
+import React, { useState } from 'react'
 import Taro from '@tarojs/taro'
 import { ScrollView, View } from '@tarojs/components'
-import { harmony } from '@nutui/nutui-react-taro'
+import { BackTop, Cell } from '@nutui/nutui-react-taro'
 import { useTranslate } from '@/sites/assets/locale/taro'
 import Header from '@/sites/components/header'
-import Demo1 from './demos/taro/demo1'
-import Demo5 from './demos/taro/demo5'
 
 const BackTopDemo = () => {
   const [translated] = useTranslate({
@@ -19,26 +17,27 @@ const BackTopDemo = () => {
       title: '基礎用法',
     },
   })
-  const demoStyle = {
-    height: 'auto',
-    minHeight: 'auto',
-  }
+  const [scrollRes, setScrollRes] = useState<any>(null)
 
   return (
     <>
       <Header />
-      {harmony() ? (
-        <Demo5 />
-      ) : (
-        <ScrollView
-          scrollY
-          className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
-          style={demoStyle}
-        >
-          <View className="h2">{translated.title}</View>
-          <Demo1 />
-        </ScrollView>
-      )}
+      <ScrollView
+        id="backtop-scroll"
+        scrollY
+        enhanced
+        onScroll={(res) => {
+          setScrollRes(res.detail)
+        }}
+        className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        style={{ width: '100%', height: '100%' }}
+      >
+        <View className="h2">{translated.title}</View>
+        {new Array(24).fill(0).map((_, index) => {
+          return <Cell key={index}>我是测试数据{index}</Cell>
+        })}
+      </ScrollView>
+      <BackTop target="backtop-scroll" scrollRes={scrollRes} />
     </>
   )
 }
