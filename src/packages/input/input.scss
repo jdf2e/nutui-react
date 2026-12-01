@@ -79,6 +79,9 @@
 .nut-input-native {
   flex: 1;
   min-width: 0;
+  // Taro H5 端 @tarojs/components/global.css 会给原生 input 定高 1.4rem，
+  // 超出 &-container &-main 的固定高度导致溢出，这里收回高度控制权
+  height: auto;
   color: $input-color;
   font-size: $input-font-size;
   caret-color: $color-primary;
