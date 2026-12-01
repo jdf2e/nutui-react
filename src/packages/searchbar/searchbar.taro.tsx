@@ -1,4 +1,4 @@
-import Taro from '@tarojs/taro'
+import Taro, { nextTick } from '@tarojs/taro'
 import React, {
   FunctionComponent,
   useCallback,
@@ -22,6 +22,7 @@ import { renderIconWithColor } from '@/utils/theme'
 import { TaroSearchBarProps } from '@/types'
 import { usePropsValue } from '@/hooks/use-props-value'
 import { useTheme } from '@/hooks/taro/use-theme'
+import { isSkyline } from '@/utils/taro/is-skyline'
 
 const defaultProps = {
   ...ComponentDefaults,
@@ -88,10 +89,21 @@ export const SearchBar: FunctionComponent<
   })
 
   const [innerTag, setInnerTag] = useState(tag)
+  const [focused, setFocused] = useState(Boolean(autoFocus))
+  const isWeb = Taro.getEnv() === 'WEB'
 
   const forceFocus = useCallback(() => {
-    searchInputRef.current?.focus()
-  }, [])
+    if (disabled || readOnly) return
+    if (isWeb) {
+      searchInputRef.current?.focus()
+      return
+    }
+    setFocused(false)
+    nextTick(() => {
+      setFocused(true)
+      searchInputRef.current?.focus()
+    })
+  }, [disabled, readOnly, isWeb])
 
   const handleInput = useCallback(
     (event: BaseEventOrig<InputProps.inputEventDetail>) => {
@@ -99,37 +111,39 @@ export const SearchBar: FunctionComponent<
       if (value === eventValue) return
       onChange && onChange(eventValue, event)
       setValue(eventValue)
-      eventValue === '' && forceFocus()
+      if (eventValue === '' && isWeb) {
+        forceFocus()
+      }
     },
-    [onChange, setValue, forceFocus, value]
+    [onChange, setValue, forceFocus, value, isWeb]
   )
 
   const handleFocus = useCallback(
     (event: BaseEventOrig<InputProps.inputForceEventDetail>) => {
+      setFocused(true)
       onFocus && onFocus(event.detail?.value, event)
       if (tag) setInnerTag(false)
     },
-    [onFocus]
+    [onFocus, tag]
   )
 
   const [blurTimer, setBlurTimer] = useState<NodeJS.Timeout | null>(null)
 
   const handleBlur = useCallback(
     (event: BaseEventOrig<InputProps.inputValueEventDetail> | any) => {
-      searchInputRef.current?.blur()
+      setFocused(false)
+      if (isWeb) {
+        searchInputRef.current?.blur()
+      }
       onBlur && onBlur(event.detail?.value, event)
       if (tag) {
         const timer = setTimeout(() => {
-          if (Taro.getEnv() === 'WEB') {
-            setInnerTag(event.target?.value ? tag : false)
-          } else {
-            setInnerTag(tag)
-          }
+          setInnerTag(isWeb && !event.target?.value ? false : tag)
         }, 200)
         setBlurTimer(timer)
       }
     },
-    [onBlur, tag, value]
+    [onBlur, tag, isWeb]
   )
 
   useEffect(() => {
@@ -146,8 +160,10 @@ export const SearchBar: FunctionComponent<
       onChange && onChange('')
       onClear && onClear(event)
     },
-    [disabled, readOnly, onChange, onClear, setValue]
+    [disabled, readOnly, onChange, onClear, setValue, forceFocus]
   )
+
+  const skyline = isSkyline()
 
   const cls = useMemo(
     () =>
@@ -156,78 +172,55 @@ export const SearchBar: FunctionComponent<
         {
           [`${classPrefix}-disabled`]: disabled,
           [`${classPrefix}-focus`]: left || backable,
+          [`${classPrefix}-skyline`]: skyline,
         },
         className
       ),
-    [disabled, backable, left, className]
+    [disabled, backable, left, skyline, className]
   )
 
   useEffect(() => {
     if (autoFocus) {
+      if (isWeb) {
+        forceFocus()
+      } else {
+        setFocused(true)
+      }
+    }
+  }, [autoFocus, forceFocus, isWeb])
+
+  useEffect(() => {
+    if (innerTag && !value && !focused) {
       forceFocus()
     }
-    if (tag && !innerTag) {
-      forceFocus()
-    }
-  }, [autoFocus, forceFocus, innerTag])
+  }, [innerTag, value, focused, forceFocus])
 
   const renderField = () => {
-    const inputCls = classNames(`${classPrefix}-input`)
     return (
-      <>
-        {Taro.getEnv() === 'WEB' ? (
-          <TaroInput
-            className={inputCls}
-            ref={searchInputRef}
-            style={{
-              ...style,
-              ...{ color: `${innerTag ? 'transparent' : '#333'}` },
-            }}
-            value={value}
-            placeholder={placeholder || locale.placeholder}
-            disabled={disabled || readOnly}
-            maxlength={maxLength}
-            autoFocus={autoFocus}
-            onInput={handleInput}
-            onFocus={handleFocus}
-            onBlur={handleBlur}
-            onClick={onInputClick}
-            onConfirm={onConfirm}
-            {...inputProps}
-          />
-        ) : (
-          <TaroInput
-            className={inputCls}
-            ref={searchInputRef}
-            style={{
-              ...style,
-              ...{ color: `${innerTag ? 'transparent' : '#333'}` },
-            }}
-            value={value}
-            placeholder={placeholder || locale.placeholder}
-            disabled={disabled || readOnly}
-            maxlength={maxLength}
-            focus={autoFocus}
-            onInput={handleInput}
-            onFocus={handleFocus}
-            onBlur={handleBlur}
-            onClick={onInputClick}
-            onConfirm={onConfirm}
-            {...inputProps}
-          />
-        )}
-      </>
+      <TaroInput
+        className={classNames(`${classPrefix}-input`)}
+        ref={searchInputRef}
+        style={{
+          ...style,
+          color: innerTag ? 'transparent' : '#333',
+        }}
+        value={value}
+        placeholder={placeholder || locale.placeholder}
+        disabled={disabled || readOnly}
+        maxlength={maxLength}
+        {...(isWeb ? { autoFocus } : { focus: focused })}
+        onInput={handleInput}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        onClick={onInputClick}
+        onConfirm={onConfirm}
+        {...inputProps}
+      />
     )
   }
 
   const renderValueByTags = useCallback(() => {
-    if (!innerTag) return null
-    if (!value) {
-      setTimeout(() => {
-        forceFocus()
-      }, 0)
-      return null
-    }
+    if (!innerTag || !value) return null
     const list = value.split(',')
     if (!list) return null
     return (
@@ -285,11 +278,13 @@ export const SearchBar: FunctionComponent<
   }, [right])
 
   const renderClear = useCallback(() => {
+    const showClear = !innerTag && Boolean(value) && clearable
     return (
       <View
         className={`${classPrefix}-clear ${classPrefix}-icon`}
         style={{
-          visibility: `${!innerTag && value && clearable ? 'visible' : 'hidden'}`,
+          visibility: `${showClear ? 'visible' : 'hidden'}`,
+          pointerEvents: showClear ? 'auto' : 'none',
         }}
         onClick={clearaVal}
       >
