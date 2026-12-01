@@ -1,6 +1,6 @@
 import React from 'react'
 import Taro from '@tarojs/taro'
-import { View } from '@tarojs/components'
+import { ScrollView, View } from '@tarojs/components'
 import { useTranslate } from '@/sites/assets/locale/taro'
 import './demo.scss'
 import Header from '@/sites/components/header'
@@ -42,7 +42,8 @@ const OverlayDemo = () => {
   return (
     <>
       <Header />
-      <View
+      <ScrollView
+        scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''} demo-overlay`}
       >
         <View className="h2">{translated['84aa6bce']}</View>
@@ -57,7 +58,7 @@ const OverlayDemo = () => {
         <Demo5 />
         <View className="h2">{translated.closeClickLay}</View>
         <Demo6 />
-      </View>
+      </ScrollView>
     </>
   )
 }

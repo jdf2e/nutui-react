@@ -44,7 +44,7 @@ const HoverDemo = () => {
   const [curDemo, setCurDemo] = useState('basic')
 
   return (
-    <View>
+    <>
       <Header />
       <ScrollView
         scrollY
@@ -107,7 +107,7 @@ const HoverDemo = () => {
       {curDemo === 'hasTabbar' && <Demo3 />}
       {curDemo === 'customZIndex' && <Demo4 />}
       {curDemo === 'customSpacing' && <Demo5 />}
-    </View>
+    </>
   )
 }
 
