@@ -1,4 +1,6 @@
 import * as React from 'react'
+import fs from 'fs'
+import path from 'path'
 import { render, fireEvent, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom'
 
@@ -171,4 +173,13 @@ test('render item size 2 and direction is horizontal', async () => {
     </>
   )
   expect(container.innerHTML).toMatchSnapshot()
+})
+
+test('tabbaritem.scss keeps color: inherit for non-harmony so H5 activeColor works', () => {
+  const scss = fs.readFileSync(
+    path.resolve(__dirname, '../../tabbaritem/tabbaritem.scss'),
+    'utf8'
+  )
+  expect(scss).toContain('/* #ifndef harmony dynamic*/')
+  expect(scss).toContain('color: inherit;')
 })

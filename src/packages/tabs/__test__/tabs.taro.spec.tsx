@@ -31,17 +31,17 @@ vi.mock('@tarojs/components', () => ({
   ScrollView: MockScrollView,
 }))
 vi.mock('@tarojs/taro', () => {
-  const query = {
-    in: () => query,
-    select: () => query,
-    selectAll: () => query,
-    boundingClientRect: () => query,
-    scrollOffset: () => query,
-    exec: (cb: (rect: unknown[]) => void) => cb([undefined]),
-  }
+  const createQuery = (isAll = false): any => ({
+    in: () => createQuery(isAll),
+    select: () => createQuery(false),
+    selectAll: () => createQuery(true),
+    boundingClientRect: () => createQuery(isAll),
+    scrollOffset: () => createQuery(isAll),
+    exec: (cb: (rect: unknown[]) => void) => cb([isAll ? [] : undefined]),
+  })
   return {
     default: { getEnv: () => 'WEAPP' },
-    createSelectorQuery: () => query,
+    createSelectorQuery: () => createQuery(),
     nextTick: (cb: () => void) => cb(),
   }
 })

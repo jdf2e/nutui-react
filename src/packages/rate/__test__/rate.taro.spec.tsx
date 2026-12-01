@@ -101,8 +101,8 @@ describe('Rate taro', () => {
     expect(halfIcon.getAttribute('color')).toBe(themeConfig.primaryColor)
   })
 
-  it('自定义 checkedIcon 显式颜色时保持不变', () => {
-    const { container } = render(
+  it('自定义 checkedIcon 显式颜色时保持不变，未选中项覆盖为禁用色或清空由 CSS 取色', () => {
+    const { container, unmount } = render(
       <Rate
         allowHalf
         defaultValue={2.5}
@@ -113,6 +113,29 @@ describe('Rate taro', () => {
     expect((halfItems[2].firstChild as HTMLElement).getAttribute('color')).toBe(
       'green'
     )
+    // Skyline 下未选中项覆盖为禁用色，避免整排都显示 green
+    const uncheckedBase = container
+      .querySelectorAll('.nut-rate-item')[3]
+      .querySelector('.nut-rate-item-icon')?.firstChild as HTMLElement
+    expect(uncheckedBase.getAttribute('color')).toBe(themeConfig.disabledColor)
+    unmount()
+
+    // 非 Skyline 下未选中项清空显式 color，交还 CSS 取禁用色
+    mockedIsSkyline.mockReturnValue(false)
+    const { container: webContainer } = render(
+      <Rate
+        defaultValue={2}
+        checkedIcon={<span data-testid="checked" color="green" />}
+      />
+    )
+    const webChecked = webContainer
+      .querySelectorAll('.nut-rate-item')[0]
+      .querySelector('.nut-rate-item-icon')?.firstChild as HTMLElement
+    const webUnchecked = webContainer
+      .querySelectorAll('.nut-rate-item')[3]
+      .querySelector('.nut-rate-item-icon')?.firstChild as HTMLElement
+    expect(webChecked.getAttribute('color')).toBe('green')
+    expect(webUnchecked.getAttribute('color')).toBeNull()
   })
 
   it('禁用态下半宽覆盖层使用禁用色', () => {

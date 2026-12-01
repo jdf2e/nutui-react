@@ -54,7 +54,14 @@
 
     .nut-tabbar-item-text,
     .nut-icon {
+      /* #ifdef harmony dynamic*/
       color: $tabbar-active-color;
+      /* #endif*/
+      /* #ifndef harmony dynamic*/
+      // H5 / WebView 依赖根节点内联 activeColor 继承取色；
+      // Skyline 下由 TSX 内联注入主题色，无需在此写死
+      color: inherit;
+      /* #endif*/
     }
   }
 }

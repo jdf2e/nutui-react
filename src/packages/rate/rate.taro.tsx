@@ -99,7 +99,14 @@ export const Rate: FunctionComponent<Partial<TaroRateProps>> = (props) => {
       return renderIconWithColor(uncheckedIcon, theme.disabledColor)
     }
     if (checkedIcon) {
-      return renderIconWithColor(checkedIcon, theme.disabledColor)
+      // 仅设置 checkedIcon 时，未选中态沿用该图标但覆盖其显式颜色（与旧实现一致）：
+      // 非 Skyline / 非鸿蒙端 color 为 undefined，交由 CSS 取禁用色；
+      // Skyline / 鸿蒙端直接注入 disabledColor，避免未选中项保留选中色
+      return React.isValidElement(checkedIcon)
+        ? React.cloneElement(checkedIcon as React.ReactElement<any>, {
+            color: theme.disabledColor,
+          })
+        : checkedIcon
     }
     return <StarFill color={theme.disabledColor} />
   }

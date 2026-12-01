@@ -150,4 +150,22 @@ describe('ThemeConfig', () => {
     expect(afterSet).not.toBe(first)
     expect(afterSet.primaryColor).toBe('#10b981')
   })
+
+  it('setTheme 忽略未知键、空串与 undefined，不破坏默认兜底且不通知', () => {
+    const listener = vi.fn()
+    const unsubscribe = subscribeTheme(listener)
+
+    setTheme({
+      primaryColor: undefined,
+      disabledColor: '',
+      unknownKey: '#000',
+    } as any)
+
+    expect(listener).not.toHaveBeenCalled()
+    expect(themeConfig.primaryColor).toBe('#ff0f23')
+    expect(themeConfig.disabledColor).toBe('#c2c4cc')
+    expect((themeConfig as any).unknownKey).toBeUndefined()
+    expect(resolveThemeColors(false).primaryColor).toBeUndefined()
+    unsubscribe()
+  })
 })

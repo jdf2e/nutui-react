@@ -52,20 +52,26 @@ export const subscribeTheme = (listener: ThemeListener) => {
 }
 
 /**
+ * 判断指定主题键是否已被 setTheme 显式覆盖
+ */
+export const hasThemeOverride = (key: keyof ThemeConfig): boolean =>
+  themeOverrides.has(key)
+
+/**
  * 解析组件应注入的内联色值
  *
  * - 被 setTheme 显式设置过的键，所有端都注入内联色值
  * - 未显式设置的键：useDefault 为 true（如 Skyline / 鸿蒙，CSS 无法作用到图标）时
  *   回退到 themeConfig 默认色值；否则返回 undefined，由 CSS 变量取色
  *
- * 优先级：组件 props 显式颜色 > setTheme 设置 > CSS 变量 / themeConfig 默认值
+ * 优先级：组件 props 显式颜色 > setTheme 设置 > ConfigProvider theme（Skyline/鸿蒙） > CSS 变量 / themeConfig 默认值
  */
 export const resolveThemeColors = (useDefault: boolean): ThemeColors => {
   if (useDefault && cachedWithDefault) return cachedWithDefault
   if (!useDefault && cachedWithoutDefault) return cachedWithoutDefault
 
   const colors = {} as ThemeColors
-  ;(Object.keys(themeConfig) as (keyof ThemeConfig)[]).forEach((key) => {
+  ;(Object.keys(defaultTheme) as (keyof ThemeConfig)[]).forEach((key) => {
     colors[key] =
       themeOverrides.has(key) || useDefault ? themeConfig[key] : undefined
   })
@@ -82,20 +88,28 @@ export const resolveThemeColors = (useDefault: boolean): ThemeColors => {
 /**
  * 更新主题配置
  *
- * - 传入的键视为业务显式设置，此后所有端都会注入该键的内联色值
+ * - 传入的合法键视为业务显式设置，此后所有端都会注入该键的内联色值
+ * - 忽略未知键或空/非字符串值，防止破坏默认色兜底
  * - 色值未变且已显式设置过时不做任何通知
  */
 export const setTheme = (custom: Partial<ThemeConfig>) => {
-  const keys = Object.keys(custom) as (keyof ThemeConfig)[]
+  if (!custom || typeof custom !== 'object') return
+  const keys = (Object.keys(custom) as (keyof ThemeConfig)[]).filter(
+    (key) =>
+      Object.prototype.hasOwnProperty.call(defaultTheme, key) &&
+      typeof custom[key] === 'string' &&
+      custom[key] !== ''
+  )
+  if (keys.length === 0) return
   const valueChanged = keys.some((key) => custom[key] !== themeConfig[key])
   // 色值未变但首次被显式设置时，取色方式会从 CSS 变量切换为内联注入，同样需要通知
   const overrideChanged = keys.some((key) => !themeOverrides.has(key))
   if (!valueChanged && !overrideChanged) return
   keys.forEach((key) => {
     themeOverrides.add(key)
+    themeConfig[key] = custom[key] as string
   })
   invalidateThemeCache()
-  Object.assign(themeConfig, custom)
   themeListeners.forEach((listener) => {
     listener(themeConfig)
   })

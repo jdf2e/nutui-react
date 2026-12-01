@@ -35,6 +35,8 @@ vi.mock('@tarojs/taro', () => ({
 // 依赖上方对 @tarojs/components 的 mock，需在 vi.mock 之后引入
 // eslint-disable-next-line import/first
 import { Checkbox } from '../checkbox.taro'
+// eslint-disable-next-line import/first
+import { ConfigProvider } from '@/packages/configprovider/configprovider.taro'
 
 const iconColor = (container: HTMLElement) =>
   container
@@ -96,5 +98,47 @@ describe('Checkbox (Taro) 主题响应', () => {
     mockedHarmony.mockReturnValue(true)
     const { container } = render(<Checkbox checked />)
     expect(iconColor(container)).toBe('#ff0f23')
+  })
+
+  it('禁用态统一渲染内置禁用图标，与 H5 行为保持一致', () => {
+    mockedIsSkyline.mockReturnValue(false)
+    const { container } = render(
+      <Checkbox
+        checked
+        disabled
+        activeIcon={<span data-testid="custom-active" />}
+      />
+    )
+    expect(container.querySelector('[data-testid="custom-active"]')).toBeNull()
+    expect(
+      container.querySelector(
+        '.nut-checkbox-icon-checked.nut-checkbox-icon-disabled'
+      )
+    ).toBeTruthy()
+  })
+
+  it('Skyline 下读取 ConfigProvider theme 兜底，且 setTheme 优先级更高', () => {
+    const { container } = render(
+      <ConfigProvider theme={{ nutuiColorPrimary: '#722ed1' }}>
+        <Checkbox checked />
+      </ConfigProvider>
+    )
+    expect(iconColor(container)).toBe('#722ed1')
+
+    act(() => {
+      setTheme({ primaryColor: '#10b981' })
+    })
+    expect(iconColor(container)).toBe('#10b981')
+  })
+
+  it('父组件在 useLayoutEffect 中调用 setTheme 时子组件也能同步更新', () => {
+    const Parent = () => {
+      React.useLayoutEffect(() => {
+        setTheme({ primaryColor: '#ef4444' })
+      }, [])
+      return <Checkbox checked />
+    }
+    const { container } = render(<Parent />)
+    expect(iconColor(container)).toBe('#ef4444')
   })
 })

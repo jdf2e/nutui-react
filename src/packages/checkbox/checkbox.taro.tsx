@@ -85,24 +85,16 @@ export const Checkbox: FC<
       : theme.primaryColor
     if (innerDisabled) {
       if (innerIndeterminate) {
-        return React.isValidElement(indeterminateIcon) ? (
-          renderIconWithColor(indeterminateIcon, activeColor)
-        ) : (
+        return (
           // @ts-ignore
           <CheckDisabled color={activeColor} className={color()} ariaHidden />
         )
       }
       if (innerChecked) {
-        return React.isValidElement(activeIcon) ? (
-          renderIconWithColor(activeIcon, activeColor)
-        ) : (
-          // @ts-ignore
-          <Checked color={activeColor} className={color()} ariaHidden />
-        )
+        // @ts-ignore
+        return <Checked color={activeColor} className={color()} ariaHidden />
       }
-      return React.isValidElement(icon) ? (
-        renderIconWithColor(icon, theme.disabledColor)
-      ) : (
+      return (
         // @ts-ignore
         <CheckDisabled
           color={theme.disabledColor}
