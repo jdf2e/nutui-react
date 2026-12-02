@@ -16,6 +16,7 @@ import {
   useParams,
 } from '@/hooks/taro/use-custom-event'
 import { useLockScrollTaro } from '@/hooks/taro/use-lock-scoll'
+import { useTheme } from '@/hooks/taro/use-theme'
 import { mergeProps } from '@/utils/merge-props'
 import { harmony } from '@/utils/taro/platform'
 import { useFoldSegment } from './use-fold-segment'
@@ -92,6 +93,7 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
   } = useParams(mergeProps(defaultProps, props))
   const classPrefix = 'nut-dialog'
   const { locale } = useConfig()
+  const theme = useTheme()
   const [loading, setLoading] = useState(false)
   const resolvedSegment = useFoldSegment(segment)
 
@@ -249,7 +251,12 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
       [`${classPrefix}-close`]: true,
       [`${classPrefix}-close-${closeIconPosition}`]: true,
     })
-    const systomIcon = closeIconPosition !== 'bottom' ? <Close /> : <Failure />
+    const systomIcon =
+      closeIconPosition !== 'bottom' ? (
+        <Close />
+      ) : (
+        <Failure color={theme.disabledColor} />
+      )
     return (
       <View
         className={closeClasses}
