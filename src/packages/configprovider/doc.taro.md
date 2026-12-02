@@ -43,6 +43,51 @@ ConfigProvider 组件提供了覆盖 CSS 变量的能力，你需要在根节点
 
 :::
 
+#### Skyline 与鸿蒙端主题色配置（setTheme / resetTheme）
+
+在微信小程序 **Skyline** 与 **鸿蒙** 渲染引擎下，外部 CSS 变量（包含暗黑主题及多主题 SCSS 变量，如 jmapp / jrkf / daojia）无法作用到图标（SVG background-image）。当未显式配置时，图标及部分状态文字会回退到内置默认色值（默认京东红 `#ff0f23`）。
+
+如需在 Skyline / 鸿蒙下使用多主题、暗黑主题或动态换肤，请使用以下两种方式之一：
+
+1. **通过 `ConfigProvider` 的 `theme` 属性配置**：传入具体色值（支持驼峰或 CSS 变量名，如 `nutuiColorPrimary` / `--nutui-color-primary`、`nutuiColorTextDisabled`、`nutuiColorPrimaryDisabledSpecial`、`nutuiColorMask`、`nutuiWhite`、`nutuiColorSuccess` 等；包含 `var(...)` 的值在 Skyline / 鸿蒙下无法解析，会被跳过）。
+2. **调用 `setTheme` / `resetTheme`（仅 `@nutui/nutui-react-taro` 导出）**：
+
+```tsx
+import { setTheme, resetTheme, type ThemeConfig } from '@nutui/nutui-react-taro'
+
+// 更新全局内联主题色（仅传入需要覆盖的字段）
+setTheme({
+  primaryColor: '#10b981',
+  successColor: '#14cc33',
+})
+
+// 恢复默认主题并清除 setTheme 显式设置
+resetTheme()
+```
+
+**颜色优先级**：
+
+`组件 props 显式颜色（如 activeColor、图标自带 color）` > `setTheme 设置` > `ConfigProvider theme（仅 Skyline / 鸿蒙）` > `CSS 变量（WebView / H5）/ 内置默认色（Skyline / 鸿蒙）`
+
+> 说明：`setTheme` 传入过的字段会在**所有 Taro 端**强制以该内联色值覆盖（不再读取 CSS 变量）；未传入的字段在非 Skyline / 非鸿蒙端仍交由 CSS 变量取色。
+
+**`ThemeConfig` 可配置字段及内置默认值**：
+
+| 字段 | 说明 | 默认值 |
+| --- | --- | --- |
+| primaryColor | 主色 / 激活态颜色 | `#ff0f23` |
+| disabledColor | 禁用态 / 未选中图标颜色 | `#c2c4cc` |
+| specialDisabledColor | 选中且禁用态颜色 | `#ffadbe` |
+| maskColor | 遮罩 / 清除图标颜色 | `rgba(0, 0, 0, 0.2)` |
+| whiteColor | 浅色图标（如按钮形态复选框勾选） | `#ffffff` |
+| successColor | 成功态颜色（如 TrendArrow 下降色） | `#14cc33` |
+
+**使用注意事项**：
+
+- **订阅与重渲染开销**：使用主题色的组件实例会订阅 `setTheme` 变更；若页面长列表中包含大量 `Checkbox` / `Radio` 等实例，调用 `setTheme` 会触发这些实例重渲染，建议在应用初始化或主题切换时机调用。
+- **禁止在渲染期调用**：`setTheme` 会触发订阅组件更新，切勿在组件的 render 过程中直接调用，避免触发 React 状态更新警告。
+- **小程序分包隔离**：`setTheme` 与 `resetTheme` 维护模块级状态。若小程序分包各自独立打包了 `@nutui/nutui-react-taro`，`setTheme` 仅对调用方所在的模块副本生效。
+
 #### CSS 变量
 
 NutUI-React 支持的 CSS 变量如下：

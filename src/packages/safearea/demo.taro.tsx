@@ -24,6 +24,7 @@ const SafeAreaDemo = () => {
       <ScrollView
         scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
       >
         <Text className="h2">{translated.basic}</Text>
         <Demo1 />

@@ -50,6 +50,7 @@ const HoverDemo = () => {
         scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
         style={harmony() ? { minHeight: 420 } : {}}
+        showScrollbar={false}
       >
         <View className="h2">{translated.basic}</View>
         <Cell

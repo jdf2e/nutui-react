@@ -69,6 +69,7 @@ const RadioDemo = () => {
       <ScrollView
         scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
       >
         <View className="h2">{translated['74fc5d8a']}</View>
         <Demo1 />

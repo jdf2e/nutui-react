@@ -48,6 +48,7 @@ const CollapseDemo = () => {
       <ScrollView
         scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
       >
         <View className="h2">{translated.header1}</View>
         <Demo1 />

@@ -34,6 +34,7 @@ const TourDemo = () => {
       <ScrollView
         scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''} demo-tour`}
+        showScrollbar={false}
       >
         <View className="h2">{translated.title1}</View>
         <Demo1 />

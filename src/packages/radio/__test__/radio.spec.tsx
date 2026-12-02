@@ -55,6 +55,32 @@ describe('radio', () => {
     )
   })
 
+  test('radio custom icon does not carry builtin dot decoration class', () => {
+    const { container } = render(
+      <Radio
+        icon={<Check className="test-class" />}
+        activeIcon={<Check className="test-active-class" />}
+      >
+        自定义图标
+      </Radio>
+    )
+    expect(container.querySelector('.nut-icon')).toHaveClass(
+      'nut-radio-icon-custom'
+    )
+  })
+
+  test('radio builtin icon keeps dot decoration', () => {
+    const { container } = render(
+      <>
+        <Radio>Test Case</Radio>
+        <Radio checked>Test Case</Radio>
+      </>
+    )
+    const icons = container.querySelectorAll('.nut-icon')
+    expect(icons[0]).not.toHaveClass('nut-radio-icon-custom')
+    expect(icons[1]).not.toHaveClass('nut-radio-icon-custom')
+  })
+
   test('radioGroup onChange toBeCalled', () => {
     const changeFn = vi.fn()
     const RadioGroupLast = () => {

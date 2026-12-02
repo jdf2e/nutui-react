@@ -120,7 +120,7 @@ import { Rate } from '@nutui/nutui-react'
 | min | At least the number of STAR | `number` | `0` |
 | uncheckedIcon | Use icon (unchecked) | `ReactNode` | `star-n` |
 | checkedIcon | Use icon (checked) | `ReactNode` | `star-n` |
-| allowHalf | Half star or not | `boolean` | `false` |
+| allowHalf | Half star or not (in Taro, when both `checkedIcon` and `uncheckedIcon` are set, the active half renders clipped `checkedIcon`) | `boolean` | `false` |
 | readOnly | Read only | `boolean` | `false` |
 | disabled | Disable or not | `boolean` | `false` |
 | touchable | Enable touch to select ｜ `boolean` | `false` |

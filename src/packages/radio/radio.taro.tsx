@@ -83,18 +83,8 @@ export const Radio: FC<
   }
   const renderIcon = () => {
     const { icon, activeIcon } = props
-    // 未选中态自定义图标：保留旧实现的 className 合并，确保 nut-radio-icon /
-    // nut-radio-icon-disabled 基础类（字号、背景等）生效，同时在需要时补齐禁用色
-    const renderUncheckedIcon = (customIcon: React.ReactElement<any>) =>
-      React.cloneElement<any>(customIcon, {
-        ...customIcon.props,
-        className: classNames(customIcon.props.className, color()),
-        color: customIcon.props.color || theme.disabledColor,
-      })
     if (disabled && !checkedStatement) {
-      return React.isValidElement(icon) ? (
-        renderUncheckedIcon(icon)
-      ) : (
+      return (
         // @ts-ignore
         <CheckDisabled
           color={theme.disabledColor}
@@ -128,7 +118,11 @@ export const Radio: FC<
       )
     }
     return React.isValidElement(icon) ? (
-      renderUncheckedIcon(icon)
+      React.cloneElement<any>(icon, {
+        ...icon.props,
+        className: classNames(icon.props.className, color()),
+        color: (icon.props as any)?.color || theme.disabledColor,
+      })
     ) : (
       // @ts-ignore
       <CheckNormal

@@ -60,6 +60,7 @@ const ButtonDemo = () => {
       <ScrollView
         scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
       >
         {!harmony() ? (
           <>

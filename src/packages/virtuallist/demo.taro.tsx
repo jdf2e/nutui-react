@@ -41,6 +41,7 @@ const VirtualListDemo = () => {
       <ScrollView
         scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
       >
         <Cell.Group>
           <Cell>
