@@ -1,5 +1,6 @@
 import React, {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -68,47 +69,82 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
   })
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const isWeb = Taro.getEnv() === 'WEB'
-  const getTextareaStyle = () => {
-    if (isWeb) return undefined
-    if (!theme.primaryColor) return style
-    if (typeof style === 'string') {
-      return `caret-color:${theme.primaryColor};${style}`
+  const canFocus = !disabled && !readOnly
+  const cursorColor =
+    ((rest as Record<string, unknown>).cursorColor as string | undefined) ??
+    theme.primaryColor
+  let textareaStyle: TaroTextAreaProps['style']
+  if (!isWeb) {
+    if (!cursorColor) {
+      textareaStyle = style
+    } else if (typeof style === 'string') {
+      textareaStyle = `caret-color:${cursorColor};${style}`
+    } else {
+      textareaStyle = { caretColor: cursorColor, ...style }
     }
-    return { caretColor: theme.primaryColor, ...style }
   }
-  const textareaStyle = getTextareaStyle()
-  const [focused, setFocused] = useState(Boolean(rest.focus || rest.autoFocus))
-  const focusedRef = useRef(focused)
-  focusedRef.current = focused
+  const [focused, setFocused] = useState(
+    () => canFocus && Boolean(rest.focus || rest.autoFocus)
+  )
+  const focusStateRef = useRef({ focused, canFocus, token: 0 })
+  if (!isWeb) focusStateRef.current.focused = focused
+  focusStateRef.current.canFocus = canFocus
 
-  const setNativeFocus = (nextFocused: boolean) => {
-    if (isWeb) return
-    if (nextFocused) {
-      if (focusedRef.current) {
+  const setNativeFocus = useCallback(
+    (nextFocused: boolean) => {
+      if (isWeb) return
+      const state = focusStateRef.current
+      state.token += 1
+      const { token } = state
+      const target = nextFocused && state.canFocus
+
+      if (!target) {
+        state.focused = false
         setFocused(false)
-        Taro.nextTick(() => {
-          setFocused(true)
-        })
-      } else {
-        setFocused(true)
+        return
       }
-      return
-    }
-    setFocused(false)
-  }
 
-  useEffect(() => {
-    if (isWeb || rest.focus === undefined) return
-    const nextFocused = Boolean(rest.focus)
-    if (nextFocused && focusedRef.current) {
+      if (!state.focused) {
+        state.focused = true
+        setFocused(true)
+        return
+      }
+
+      // 小程序/Skyline 下已处于 focus=true 时需先置 false 再 nextTick 恢复，确保重新唤起键盘
       setFocused(false)
       Taro.nextTick(() => {
+        if (state.token !== token || !state.canFocus) return
+        state.focused = true
         setFocused(true)
       })
+    },
+    [isWeb]
+  )
+
+  const prevFocusPropRef = useRef(rest.focus)
+  useEffect(() => {
+    if (isWeb) return
+    const prevFocusProp = prevFocusPropRef.current
+    prevFocusPropRef.current = rest.focus
+    if (!canFocus) {
+      setNativeFocus(false)
       return
     }
-    setFocused(nextFocused)
-  }, [isWeb, rest.focus])
+    if (
+      rest.focus !== undefined &&
+      (rest.focus !== prevFocusProp ||
+        (Boolean(rest.focus) && !focusStateRef.current.focused))
+    ) {
+      setNativeFocus(Boolean(rest.focus))
+    }
+  }, [canFocus, isWeb, rest.focus, setNativeFocus])
+
+  useEffect(
+    () => () => {
+      focusStateRef.current.token += 1
+    },
+    []
+  )
 
   const handleChange = (event: BaseEventOrig) => {
     const text = event?.detail?.value
@@ -120,35 +156,36 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
     }
   }
 
-  const isDisabled = () => disabled || readOnly
-
   const handleFocus = (event: BaseEventOrig) => {
-    if (isDisabled()) return
+    if (!canFocus) return
     if (!isWeb) {
-      focusedRef.current = true
+      focusStateRef.current.token += 1
+      focusStateRef.current.focused = true
       setFocused(true)
     }
     onFocus?.(event)
   }
 
   const handleBlur = (event: BaseEventOrig) => {
-    if (isDisabled()) return
+    if (!canFocus) return
     if (!isWeb) {
-      focusedRef.current = false
+      focusStateRef.current.token += 1
+      focusStateRef.current.focused = false
       setFocused(false)
     }
     onBlur?.(event)
   }
 
-  useImperativeHandle(ref, () => {
-    return {
+  useImperativeHandle(
+    ref,
+    () => ({
       clear: () => {
         setInnerValue('')
       },
       focus: () => {
         if (isWeb) {
           textareaRef.current?.focus()
-        } else if (!isDisabled()) {
+        } else {
           setNativeFocus(true)
         }
       },
@@ -162,8 +199,9 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
       get nativeElement() {
         return textareaRef.current
       },
-    }
-  })
+    }),
+    [isWeb, setInnerValue, setNativeFocus]
+  )
 
   return (
     <>
@@ -182,21 +220,14 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
           className
         )}
         onClick={(e) => {
-          if (!isWeb && !isDisabled() && e.target === e.currentTarget) {
+          if (!isWeb && canFocus && e?.target && e.target === e.currentTarget) {
             setNativeFocus(true)
           }
         }}
       >
         <Textarea
           {...rest}
-          {...(isWeb
-            ? {}
-            : {
-                focus: focused,
-                cursorColor:
-                  (rest as Record<string, unknown>).cursorColor ??
-                  theme.primaryColor,
-              })}
+          {...(isWeb ? {} : { focus: focused, cursorColor })}
           ref={textareaRef}
           nativeProps={{
             style,
@@ -213,7 +244,7 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
             [`${classPrefix}-textarea-disabled`]: disabled,
           })}
           style={textareaStyle}
-          disabled={Taro.getEnv() === 'WEB' ? disabled : disabled || readOnly}
+          disabled={isWeb ? disabled : !canFocus}
           // @ts-ignore
           value={innerValue}
           onInput={handleChange}
@@ -232,7 +263,7 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
               [`${classPrefix}-limit-disabled`]: disabled,
             })}
           >
-            {innerValue.length}/{maxLength < 0 ? 0 : maxLength}
+            {`${innerValue.length}/${maxLength < 0 ? 0 : maxLength}`}
           </View>
         )}
       </View>

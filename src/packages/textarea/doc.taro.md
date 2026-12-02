@@ -126,7 +126,7 @@ import { TextArea } from '@nutui/nutui-react-taro'
 
 可通过以下任一方式在宿主项目中兼容：
 
-1. 在宿主 Taro 项目的 `config/index`（Webpack5）`mini.webpackChain` 中为 `base.wxml` 的 `<textarea>` 模板补充 `cursor-color` 绑定：
+1. 在宿主 Taro 项目的 `config/index`（Webpack5）`mini.webpackChain` 中为根目录及独立分包生成的 `base.wxml` 中的 `<textarea>` 模板补充 `cursor-color` 绑定：
 
 ```js
 class PatchTextareaCursorColorPlugin {
@@ -145,21 +145,19 @@ class PatchTextareaCursorColorPlugin {
             stage: Compilation.PROCESS_ASSETS_STAGE_REPORT,
           },
           (assets) => {
-            const asset = assets['base.wxml']
-            if (!asset) return
-            const raw = asset.source()
-            const source = Buffer.isBuffer(raw) ? raw.toString('utf8') : raw
-            if (
-              typeof source === 'string' &&
-              source.includes('<textarea ') &&
-              !/<textarea[^>]*cursor-color=/.test(source)
-            ) {
+            Object.keys(assets).forEach((assetName) => {
+              if (!/(^|[\\/])base\.wxml$/.test(assetName)) return
+              const raw = assets[assetName].source()
+              const source = Buffer.isBuffer(raw) ? raw.toString('utf8') : raw
+              if (typeof source !== 'string') return
               const patched = source.replace(
-                /<textarea /g,
-                '<textarea cursor-color="{{i.cursorColor}}" '
+                /<textarea(?=\s)(?![^>]*\bcursor-color=)/g,
+                '<textarea cursor-color="{{i.cursorColor}}"'
               )
-              assets['base.wxml'] = new sources.RawSource(patched)
-            }
+              if (patched !== source) {
+                assets[assetName] = new sources.RawSource(patched)
+              }
+            })
           }
         )
       }

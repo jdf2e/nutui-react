@@ -5,6 +5,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const mockedEnv = vi.hoisted(() => ({ current: 'WEAPP' }))
 const mockedIsSkyline = vi.hoisted(() => vi.fn(() => true))
+const nextTickQueue = vi.hoisted(() => [] as Array<() => void>)
+const flushNextTick = () => {
+  const tasks = nextTickQueue.splice(0, nextTickQueue.length)
+  tasks.forEach((task) => task())
+}
 
 vi.mock('@/utils/taro/is-skyline', () => ({
   default: mockedIsSkyline,
@@ -19,10 +24,14 @@ vi.mock('@/utils/taro/platform', () => ({
 vi.mock('@tarojs/taro', () => ({
   default: {
     getEnv: () => mockedEnv.current,
-    nextTick: (cb: () => void) => cb(),
+    nextTick: (cb: () => void) => {
+      nextTickQueue.push(cb)
+    },
   },
   getEnv: () => mockedEnv.current,
-  nextTick: (cb: () => void) => cb(),
+  nextTick: (cb: () => void) => {
+    nextTickQueue.push(cb)
+  },
 }))
 
 const { MockView, MockTextarea } = vi.hoisted(() => {
@@ -75,6 +84,7 @@ import { TextArea } from '../textarea.taro'
 describe('TextArea (Taro) Skyline 聚焦与失焦兼容', () => {
   afterEach(() => {
     mockedEnv.current = 'WEAPP'
+    nextTickQueue.length = 0
     mockedIsSkyline.mockReturnValue(true)
   })
 
@@ -116,18 +126,149 @@ describe('TextArea (Taro) Skyline 聚焦与失焦兼容', () => {
     expect(textarea.getAttribute('data-focus')).toBe('true')
   })
 
-  it('disabled 或 readOnly 时不会通过 ref.focus() 或点击容器触发聚焦', () => {
+  it('已聚焦时调用 ref.focus() 会先置 false 再在 nextTick 恢复聚焦', () => {
     const ref = React.createRef<any>()
-    const { container } = render(<TextArea ref={ref} readOnly />)
+    const { container } = render(<TextArea ref={ref} />)
+    const textarea = container.querySelector<HTMLTextAreaElement>(
+      '.nut-textarea-textarea'
+    )!
+
+    fireEvent.focus(textarea)
+    expect(textarea.getAttribute('data-focus')).toBe('true')
+
+    act(() => {
+      ref.current?.focus()
+    })
+    expect(textarea.getAttribute('data-focus')).toBe('false')
+    expect(nextTickQueue).toHaveLength(1)
+
+    act(() => {
+      flushNextTick()
+    })
+    expect(textarea.getAttribute('data-focus')).toBe('true')
+  })
+
+  it('已聚焦时同一处理器内依次调用 ref.focus() 和 ref.blur() 不会在 nextTick 后重新聚焦', () => {
+    const ref = React.createRef<any>()
+    const { container } = render(<TextArea ref={ref} />)
+    const textarea = container.querySelector<HTMLTextAreaElement>(
+      '.nut-textarea-textarea'
+    )!
+
+    fireEvent.focus(textarea)
+    expect(textarea.getAttribute('data-focus')).toBe('true')
+
+    act(() => {
+      ref.current?.focus()
+      ref.current?.blur()
+    })
+    expect(textarea.getAttribute('data-focus')).toBe('false')
+    expect(nextTickQueue).toHaveLength(1)
+
+    act(() => {
+      flushNextTick()
+    })
+    expect(textarea.getAttribute('data-focus')).toBe('false')
+  })
+
+  it('受控 focus 属性：挂载不重复排入 nextTick，失焦或更新 focus={false} 会使旧聚焦回调失效', () => {
+    const ref = React.createRef<any>()
+    const { container, rerender } = render(<TextArea ref={ref} focus />)
+    const textarea = container.querySelector<HTMLTextAreaElement>(
+      '.nut-textarea-textarea'
+    )!
+
+    expect(textarea.getAttribute('data-focus')).toBe('true')
+    expect(nextTickQueue).toHaveLength(0)
+
+    rerender(<TextArea ref={ref} focus />)
+    expect(textarea.getAttribute('data-focus')).toBe('true')
+
+    act(() => {
+      ref.current?.focus()
+    })
+    expect(textarea.getAttribute('data-focus')).toBe('false')
+    expect(nextTickQueue).toHaveLength(1)
+
+    rerender(<TextArea ref={ref} focus={false} />)
+    expect(textarea.getAttribute('data-focus')).toBe('false')
+
+    act(() => {
+      flushNextTick()
+    })
+    expect(textarea.getAttribute('data-focus')).toBe('false')
+  })
+
+  it('disabled 或 readOnly 时不会触发聚焦，且可使排队中的聚焦回调失效', () => {
+    const ref = React.createRef<any>()
+    const { container, rerender } = render(<TextArea ref={ref} />)
     const root = container.firstElementChild as HTMLElement
     const textarea = container.querySelector<HTMLTextAreaElement>(
       '.nut-textarea-textarea'
     )!
 
+    fireEvent.focus(textarea)
+    act(() => {
+      ref.current?.focus()
+    })
+    expect(nextTickQueue).toHaveLength(1)
+
+    rerender(<TextArea ref={ref} disabled />)
+    act(() => {
+      flushNextTick()
+    })
+    expect(textarea.getAttribute('data-focus')).toBe('false')
+
+    rerender(<TextArea ref={ref} readOnly />)
     act(() => {
       ref.current?.focus()
     })
     fireEvent.click(root)
     expect(textarea.getAttribute('data-focus')).toBe('false')
+  })
+
+  it('支持自定义 cursorColor 覆盖主题主色，且 Web 端不注入光标属性并调用原生焦点方法', () => {
+    const customProps: Record<string, any> = { cursorColor: '#00aa00' }
+    const { container, unmount } = render(<TextArea {...customProps} />)
+    const textarea = container.querySelector<HTMLTextAreaElement>(
+      '.nut-textarea-textarea'
+    )!
+
+    expect(textarea.getAttribute('data-cursor-color')).toBe('#00aa00')
+    expect(textarea.style.caretColor).toBe('#00aa00')
+    unmount()
+
+    mockedEnv.current = 'WEB'
+    const ref = React.createRef<any>()
+    const webResult = render(<TextArea ref={ref} />)
+    const webTextarea = webResult.container.querySelector<HTMLTextAreaElement>(
+      '.nut-textarea-textarea'
+    )!
+    const focusSpy = vi.spyOn(webTextarea, 'focus')
+    const blurSpy = vi.spyOn(webTextarea, 'blur')
+
+    expect(webTextarea.getAttribute('data-cursor-color')).toBeNull()
+    expect(webTextarea.style.caretColor).toBe('')
+
+    act(() => {
+      ref.current?.focus()
+      ref.current?.blur()
+    })
+    expect(focusSpy).toHaveBeenCalledTimes(1)
+    expect(blurSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('字数统计以单个文本节点渲染，避免 Skyline 下拆成多行显示', () => {
+    const { container, rerender } = render(
+      <TextArea showCount maxLength={20} />
+    )
+    const limit = container.querySelector<HTMLElement>('.nut-textarea-limit')!
+
+    expect(limit.textContent).toBe('0/20')
+    expect(limit.childNodes).toHaveLength(1)
+
+    rerender(<TextArea showCount maxLength={20} value="abcd" />)
+    expect(limit.textContent).toBe('4/20')
+    expect(limit.childNodes).toHaveLength(1)
   })
 })

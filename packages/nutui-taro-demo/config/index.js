@@ -275,21 +275,19 @@ class PatchTextareaCursorColorPlugin {
             stage: Compilation.PROCESS_ASSETS_STAGE_REPORT,
           },
           (assets) => {
-            const asset = assets['base.wxml']
-            if (!asset) return
-            const raw = asset.source()
-            const source = Buffer.isBuffer(raw) ? raw.toString('utf8') : raw
-            if (
-              typeof source === 'string' &&
-              source.includes('<textarea ') &&
-              !/<textarea[^>]*cursor-color=/.test(source)
-            ) {
+            Object.keys(assets).forEach((assetName) => {
+              if (!/(^|[\\/])base\.wxml$/.test(assetName)) return
+              const raw = assets[assetName].source()
+              const source = Buffer.isBuffer(raw) ? raw.toString('utf8') : raw
+              if (typeof source !== 'string') return
               const patched = source.replace(
-                /<textarea /g,
-                '<textarea cursor-color="{{i.cursorColor}}" '
+                /<textarea(?=\s)(?![^>]*\bcursor-color=)/g,
+                '<textarea cursor-color="{{i.cursorColor}}"'
               )
-              assets['base.wxml'] = new sources.RawSource(patched)
-            }
+              if (patched !== source) {
+                assets[assetName] = new sources.RawSource(patched)
+              }
+            })
           }
         )
       }
