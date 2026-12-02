@@ -42,15 +42,39 @@ import { BackTop } from '@nutui/nutui-react-taro'
 
 :::
 
-### 鸿蒙端使用
+### 鸿蒙端与 ScrollView 场景使用
 
-由于不支持 fixed 定位，需配合 ScrollView 进行使用。
+在鸿蒙端、Skyline 或页面使用 `ScrollView` 局部滚动（包括 WebView 模式）时，需配合 `ScrollView` 使用 `scrollRes` 与 `target`（小程序需开启 `enhanced`）。
 
-:::demo
+```tsx
+import React, { useState } from 'react'
+import { ScrollView, View } from '@tarojs/components'
+import { BackTop, Cell } from '@nutui/nutui-react-taro'
 
-<CodeBlock src='taro/demo5.tsx'></CodeBlock>
+const App = () => {
+  const [scrollRes, setScrollRes] = useState<any>(null)
 
-:::
+  return (
+    <>
+      <ScrollView
+        id="backtop-scroll"
+        scrollY
+        enhanced
+        onScroll={(res) => {
+          setScrollRes(res.detail)
+        }}
+        style={{ width: '100%', height: '100%' }}
+      >
+        <View className="h2">基础用法</View>
+        {new Array(24).fill(0).map((_, index) => (
+          <Cell key={index}>我是测试数据{index}</Cell>
+        ))}
+      </ScrollView>
+      <BackTop target="backtop-scroll" scrollRes={scrollRes} />
+    </>
+  )
+}
+```
 
 ## BackTop
 
@@ -58,6 +82,7 @@ import { BackTop } from '@nutui/nutui-react-taro'
 
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
+| target | 获取监听的目标元素 ID（用于 ScrollView 返回顶部） | `string` | `-` |
 | threshold | 页面垂直滚动多高后出现 | `number` | `200` |
 | zIndex | 设置组件页面层级 | `number` | `900` |
 | duration | 设置动画持续时间，为 0 时表示无动画 | `number` | `1000` |
