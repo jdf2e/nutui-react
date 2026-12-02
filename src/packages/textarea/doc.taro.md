@@ -118,4 +118,63 @@ import { TextArea } from '@nutui/nutui-react-taro'
 | \--nutui-textarea-text-color | 文本颜色 | `$color-title` |
 | \--nutui-textarea-text-curror-color | 光标颜色 | `$color-title` |
 
+## FAQ
+
+### 微信小程序 Skyline 下光标仍为默认绿色
+
+`TextArea` 在非 Web 端已默认向底层 `<Textarea>` 透传 `cursorColor`（读取主题主色 `primaryColor`，也可通过 `cursorColor` 属性覆盖）。但部分 Taro 4.x 版本（如 `4.0.12` / `4.1.3`）的 `@tarojs/plugin-platform-weapp` 未在 `<textarea>` 编译模板 `base.wxml` 中声明 `cursor-color` 属性，而 Skyline 渲染引擎下的 `<textarea>` 不识别 CSS `caret-color`，会导致光标仍显示为微信默认绿色。
+
+可通过以下任一方式在宿主项目中兼容：
+
+1. 在宿主 Taro 项目的 `config/index`（Webpack5）`mini.webpackChain` 中为 `base.wxml` 的 `<textarea>` 模板补充 `cursor-color` 绑定：
+
+```js
+class PatchTextareaCursorColorPlugin {
+  constructor(webpack) {
+    this.webpack = webpack
+  }
+
+  apply(compiler) {
+    const { Compilation, sources } = this.webpack
+    compiler.hooks.thisCompilation.tap(
+      'PatchTextareaCursorColorPlugin',
+      (compilation) => {
+        compilation.hooks.processAssets.tap(
+          {
+            name: 'PatchTextareaCursorColorPlugin',
+            stage: Compilation.PROCESS_ASSETS_STAGE_REPORT,
+          },
+          (assets) => {
+            const asset = assets['base.wxml']
+            if (!asset) return
+            const raw = asset.source()
+            const source = Buffer.isBuffer(raw) ? raw.toString('utf8') : raw
+            if (
+              typeof source === 'string' &&
+              source.includes('<textarea ') &&
+              !/<textarea[^>]*cursor-color=/.test(source)
+            ) {
+              const patched = source.replace(
+                /<textarea /g,
+                '<textarea cursor-color="{{i.cursorColor}}" '
+              )
+              assets['base.wxml'] = new sources.RawSource(patched)
+            }
+          }
+        )
+      }
+    )
+  }
+}
+
+// 在 config.mini.webpackChain 中注册：
+if (process.env.TARO_ENV === 'weapp') {
+  chain
+    .plugin('patch-textarea-cursor-color')
+    .use(PatchTextareaCursorColorPlugin, [webpack])
+}
+```
+
+2. 升级已修复 `<textarea>` `cursor-color` 模板的 Taro 版本，或使用 `patch-package` 为 `@tarojs/plugin-platform-weapp` 的 `Textarea` 组件属性表补充 `'cursor-color': ''`。
+
 <Contribution name="TextArea" />

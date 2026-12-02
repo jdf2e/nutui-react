@@ -1,10 +1,17 @@
-import React, { forwardRef, useRef, useImperativeHandle } from 'react'
+import React, {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
 import classNames from 'classnames'
 import Taro from '@tarojs/taro'
 import { BaseEventOrig, Textarea, View } from '@tarojs/components'
 import { useConfig, useRtl } from '@/packages/configprovider/index.taro'
 import { ComponentDefaults } from '@/utils/typings'
 import { usePropsValue } from '@/hooks/use-props-value'
+import { useTheme } from '@/hooks/taro/use-theme'
 import { TaroTextAreaProps } from '@/types'
 
 const defaultProps = {
@@ -44,6 +51,7 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
   const classPrefix = 'nut-textarea'
   const compositionRef = useRef(false)
   const rtl = useRtl()
+  const theme = useTheme()
 
   const format = (value: string) => {
     if (maxLength !== -1 && value.length > maxLength) {
@@ -59,6 +67,48 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
     onChange,
   })
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const isWeb = Taro.getEnv() === 'WEB'
+  const getTextareaStyle = () => {
+    if (isWeb) return undefined
+    if (!theme.primaryColor) return style
+    if (typeof style === 'string') {
+      return `caret-color:${theme.primaryColor};${style}`
+    }
+    return { caretColor: theme.primaryColor, ...style }
+  }
+  const textareaStyle = getTextareaStyle()
+  const [focused, setFocused] = useState(Boolean(rest.focus || rest.autoFocus))
+  const focusedRef = useRef(focused)
+  focusedRef.current = focused
+
+  const setNativeFocus = (nextFocused: boolean) => {
+    if (isWeb) return
+    if (nextFocused) {
+      if (focusedRef.current) {
+        setFocused(false)
+        Taro.nextTick(() => {
+          setFocused(true)
+        })
+      } else {
+        setFocused(true)
+      }
+      return
+    }
+    setFocused(false)
+  }
+
+  useEffect(() => {
+    if (isWeb || rest.focus === undefined) return
+    const nextFocused = Boolean(rest.focus)
+    if (nextFocused && focusedRef.current) {
+      setFocused(false)
+      Taro.nextTick(() => {
+        setFocused(true)
+      })
+      return
+    }
+    setFocused(nextFocused)
+  }, [isWeb, rest.focus])
 
   const handleChange = (event: BaseEventOrig) => {
     const text = event?.detail?.value
@@ -74,11 +124,19 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
 
   const handleFocus = (event: BaseEventOrig) => {
     if (isDisabled()) return
+    if (!isWeb) {
+      focusedRef.current = true
+      setFocused(true)
+    }
     onFocus?.(event)
   }
 
   const handleBlur = (event: BaseEventOrig) => {
     if (isDisabled()) return
+    if (!isWeb) {
+      focusedRef.current = false
+      setFocused(false)
+    }
     onBlur?.(event)
   }
 
@@ -87,8 +145,20 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
       clear: () => {
         setInnerValue('')
       },
-      focus: () => textareaRef.current?.focus(),
-      blur: () => textareaRef.current?.blur(),
+      focus: () => {
+        if (isWeb) {
+          textareaRef.current?.focus()
+        } else if (!isDisabled()) {
+          setNativeFocus(true)
+        }
+      },
+      blur: () => {
+        if (isWeb) {
+          textareaRef.current?.blur()
+        } else {
+          setNativeFocus(false)
+        }
+      },
       get nativeElement() {
         return textareaRef.current
       },
@@ -111,9 +181,22 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
           },
           className
         )}
+        onClick={(e) => {
+          if (!isWeb && !isDisabled() && e.target === e.currentTarget) {
+            setNativeFocus(true)
+          }
+        }}
       >
         <Textarea
           {...rest}
+          {...(isWeb
+            ? {}
+            : {
+                focus: focused,
+                cursorColor:
+                  (rest as Record<string, unknown>).cursorColor ??
+                  theme.primaryColor,
+              })}
           ref={textareaRef}
           nativeProps={{
             style,
@@ -129,7 +212,7 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
           className={classNames(`${classPrefix}-textarea`, {
             [`${classPrefix}-textarea-disabled`]: disabled,
           })}
-          style={Taro.getEnv() === 'WEB' ? undefined : style}
+          style={textareaStyle}
           disabled={Taro.getEnv() === 'WEB' ? disabled : disabled || readOnly}
           // @ts-ignore
           value={innerValue}
