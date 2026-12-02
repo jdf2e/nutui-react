@@ -19,13 +19,6 @@
     position: fixed;
     max-height: 100%;
     background-color: $dialog-background;
-    /* #ifndef dynamic*/
-    transition:
-      left 0.3s ease,
-      transform 0.3s ease,
-      -webkit-transform 0.3s ease,
-      max-width 0.3s ease;
-    /* #endif */
     -webkit-overflow-scrolling: touch;
     top: 50%;
     left: 50%;
@@ -36,9 +29,21 @@
         32px
     );
     border-radius: $dialog-border-radius;
+    animation-name: nut-fade-in;
     animation-duration: 0.3s;
+    animation-fill-mode: both;
 
     /* iPhone Duo：segment 驱动分区展示 */
+    &-segment-left,
+    &-segment-right,
+    &-segment-center {
+      /* #ifndef dynamic*/
+      transition:
+        left 0.3s ease,
+        max-width 0.3s ease;
+      /* #endif */
+    }
+
     &-segment-left {
       right: auto;
       left: 25vw;
@@ -147,7 +152,9 @@
       flex-direction: column;
 
       .nut-button {
+        width: 100%;
         min-width: 100%;
+        max-width: 100%;
       }
 
       .nut-dialog-footer-cancel {
@@ -162,6 +169,7 @@
     }
 
     .nut-button {
+      display: flex;
       min-width: $dialog-footer-button-min-width;
       border-radius: $dialog-footer-button-border;
       padding: var(--nutui-button-large-padding, 0 12px);
@@ -209,7 +217,9 @@
 
     &-block {
       &.nut-button {
+        width: 100%;
         min-width: 100%;
+        max-width: 100%;
       }
     }
 
