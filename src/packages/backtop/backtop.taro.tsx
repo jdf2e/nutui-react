@@ -28,6 +28,22 @@ const defaultProps = {
   duration: 1000,
 } as TaroBackTopProps
 
+const hasScrollableArea = (el: HTMLElement | null): el is HTMLElement => {
+  if (!el || typeof el.scrollTo !== 'function') return false
+  const hasVerticalOverflow = el.scrollHeight > el.clientHeight
+  if (!hasVerticalOverflow && el.scrollTop <= 0) return false
+  if (typeof window === 'undefined' || !window.getComputedStyle) {
+    return true
+  }
+  const { overflowY } = window.getComputedStyle(el)
+  return (
+    el.scrollTop > 0 ||
+    overflowY === 'auto' ||
+    overflowY === 'scroll' ||
+    overflowY === 'overlay'
+  )
+}
+
 export const BackTop: FunctionComponent<
   Partial<TaroBackTopProps> &
     Omit<React.HTMLAttributes<HTMLDivElement>, 'onClick'>
@@ -94,14 +110,15 @@ export const BackTop: FunctionComponent<
       }
 
       if (getEnv() === 'WEB') {
+        const targetId = target.startsWith('#') ? target.slice(1) : target
         const el =
           typeof document !== 'undefined'
-            ? document.getElementById(target)
+            ? document.getElementById(targetId)
             : null
-        if (el?.scrollTo) {
+        if (hasScrollableArea(el)) {
           el.scrollTo({
             top: 0,
-            behavior: scrollDuration > 0 ? 'smooth' : 'auto',
+            behavior: scrollDuration > 0 ? 'smooth' : 'instant',
           })
           return
         }

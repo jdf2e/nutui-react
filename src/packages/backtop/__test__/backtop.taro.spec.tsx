@@ -157,13 +157,48 @@ describe('BackTop (Taro)', () => {
     })
   })
 
-  test('WEB 端传入 target 时点击滚动对应 DOM 元素回到顶部', () => {
-    mockGetEnv.mockReturnValue('WEB')
+  const createTargetElement = (
+    id: string,
+    {
+      overflowY = '',
+      scrollHeight = 200,
+      clientHeight = 200,
+      scrollTop = 0,
+    }: {
+      overflowY?: string
+      scrollHeight?: number
+      clientHeight?: number
+      scrollTop?: number
+    }
+  ) => {
     const el = document.createElement('div')
-    el.id = 'backtop-scroll'
+    el.id = id
+    if (overflowY) {
+      el.style.overflowY = overflowY
+    }
+    Object.defineProperty(el, 'scrollHeight', {
+      value: scrollHeight,
+      configurable: true,
+    })
+    Object.defineProperty(el, 'clientHeight', {
+      value: clientHeight,
+      configurable: true,
+    })
+    el.scrollTop = scrollTop
     const domScrollTo = vi.fn()
     el.scrollTo = domScrollTo
     document.body.appendChild(el)
+    return { el, domScrollTo }
+  }
+
+  test('WEB 端传入 target 时点击滚动对应可滚动 DOM 元素回到顶部', () => {
+    mockGetEnv.mockReturnValue('WEB')
+    const { el, domScrollTo } = createTargetElement('backtop-scroll', {
+      overflowY: 'auto',
+      scrollHeight: 800,
+      clientHeight: 400,
+      scrollTop: 260,
+    })
 
     const { container } = render(
       <BackTop
@@ -182,6 +217,61 @@ describe('BackTop (Taro)', () => {
       behavior: 'smooth',
     })
     expect(mockPageScrollTo).not.toHaveBeenCalled()
+    document.body.removeChild(el)
+  })
+
+  test('WEB 端传入 duration=0 时对可滚动 target 使用 instant 即时滚动', () => {
+    mockGetEnv.mockReturnValue('WEB')
+    const { el, domScrollTo } = createTargetElement('backtop-scroll', {
+      overflowY: 'scroll',
+      scrollHeight: 800,
+      clientHeight: 400,
+    })
+
+    const { container } = render(
+      <BackTop
+        target="backtop-scroll"
+        duration={0}
+        scrollRes={{ scrollTop: 260 }}
+      />
+    )
+
+    fireEvent.click(
+      container.querySelector('.nut-hoverbutton-item-container') as HTMLElement
+    )
+
+    expect(domScrollTo).toHaveBeenCalledWith({
+      top: 0,
+      behavior: 'instant',
+    })
+    expect(mockPageScrollTo).not.toHaveBeenCalled()
+    document.body.removeChild(el)
+  })
+
+  test('WEB 端 target 指向不可滚动元素时回退到 pageScrollTo', () => {
+    mockGetEnv.mockReturnValue('WEB')
+    const { el, domScrollTo } = createTargetElement('backtop-non-scroll', {
+      scrollHeight: 200,
+      clientHeight: 200,
+    })
+
+    const { container } = render(
+      <BackTop
+        target="backtop-non-scroll"
+        duration={0}
+        scrollRes={{ scrollTop: 260 }}
+      />
+    )
+
+    fireEvent.click(
+      container.querySelector('.nut-hoverbutton-item-container') as HTMLElement
+    )
+
+    expect(domScrollTo).not.toHaveBeenCalled()
+    expect(mockPageScrollTo).toHaveBeenCalledWith({
+      scrollTop: 0,
+      duration: 0,
+    })
     document.body.removeChild(el)
   })
 })
