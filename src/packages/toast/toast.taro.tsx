@@ -12,9 +12,11 @@ import {
   useParams,
 } from '@/hooks/taro/use-custom-event'
 import { usePropsValue } from '@/hooks/use-props-value'
+import { useTheme } from '@/hooks/taro/use-theme'
 import { useRtl } from '@/packages/configprovider/index.taro'
 import { harmony, td } from '@/utils/taro/platform'
 import { mergeProps } from '@/utils/merge-props'
+import { renderIconWithColor } from '@/utils/theme'
 import { TaroToastProps } from '@/types'
 
 const defaultProps: TaroToastProps = {
@@ -68,6 +70,7 @@ export const Toast: FunctionComponent<
   const classPrefix = 'nut-toast'
   const timer = useRef(-1)
   const rtl = useRtl()
+  const theme = useTheme()
 
   const [innerVisible, setInnerVisible] = usePropsValue({
     value: visible,
@@ -129,11 +132,18 @@ export const Toast: FunctionComponent<
     let iconNode = icon
     if (typeof icon === 'string') {
       iconNode = {
-        success: <Success />,
-        fail: <Failure />,
-        warn: <Tips />,
-        loading: <Loading className="nut-icon-loading" />,
+        success: <Success color={theme.whiteColor} />,
+        fail: <Failure color={theme.whiteColor} />,
+        warn: <Tips color={theme.whiteColor} />,
+        loading: (
+          <Loading color={theme.whiteColor} className="nut-icon-loading" />
+        ),
       }[icon]
+    } else if (
+      React.isValidElement(icon) &&
+      !(icon.props as any)?.style?.color
+    ) {
+      iconNode = renderIconWithColor(icon, theme.whiteColor)
     }
     return (
       iconNode && (
