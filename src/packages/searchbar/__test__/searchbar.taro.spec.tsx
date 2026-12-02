@@ -1,7 +1,7 @@
 /* eslint-disable global-require */
 import * as React from 'react'
 import { act, fireEvent, render } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setTheme, resetTheme } from '@/utils/theme'
 
 // 默认按 Skyline 环境断言；非 Skyline 用例会单独切换为 false
@@ -41,14 +41,23 @@ const { MockView, MockInput } = vi.hoisted(() => {
   }
 })
 
+const mockedEnv = vi.hoisted(() => ({ current: 'WEAPP' }))
+const nextTickQueue = vi.hoisted(() => [] as Array<() => void>)
+const flushNextTick = () => {
+  const tasks = nextTickQueue.splice(0, nextTickQueue.length)
+  tasks.forEach((task) => task())
+}
+
 vi.mock('@tarojs/components', () => ({
   View: MockView,
   Input: MockInput,
 }))
 vi.mock('@tarojs/taro', () => ({
-  default: { getEnv: () => 'WEAPP' },
-  getEnv: () => 'WEAPP',
-  nextTick: (cb: () => void) => cb(),
+  default: { getEnv: () => mockedEnv.current },
+  getEnv: () => mockedEnv.current,
+  nextTick: (cb: () => void) => {
+    nextTickQueue.push(cb)
+  },
 }))
 vi.mock('@/utils/taro/px-transform', () => ({
   pxTransform: (v: unknown) => v,
@@ -64,6 +73,8 @@ import { SearchBar } from '../searchbar.taro'
 
 describe('SearchBar (Taro) 主题响应', () => {
   afterEach(() => {
+    mockedEnv.current = 'WEAPP'
+    nextTickQueue.length = 0
     mockedIsSkyline.mockReturnValue(true)
     act(() => {
       resetTheme()
@@ -101,31 +112,69 @@ describe('SearchBar (Taro) 主题响应', () => {
     })
     expect(icon()?.getAttribute('color')).toBe('#10b981')
   })
+
+  it('挂载时固定所属页面的 Skyline 判定，setTheme 重渲染不会因当前页面切换而丢失 Skyline 类名', () => {
+    mockedIsSkyline.mockReturnValue(true)
+    const { container } = render(
+      <SearchBar leftIn={<i className="nut-icon mock-leftin" />} />
+    )
+    const icon = () => container.querySelector<HTMLElement>('.mock-leftin')
+    const input = container.querySelector<HTMLInputElement>(
+      '.nut-searchbar-input'
+    )!
+
+    expect(container.firstElementChild?.className).toContain(
+      'nut-searchbar-skyline'
+    )
+    expect(icon()?.getAttribute('color')).toBe('#ff0f23')
+
+    // 模拟 Skyline 页面留在栈中，进入 WebView 页面后触发 setTheme
+    mockedIsSkyline.mockReturnValue(false)
+    act(() => {
+      setTheme({ primaryColor: '#10b981' })
+    })
+
+    expect(container.firstElementChild?.className).toContain(
+      'nut-searchbar-skyline'
+    )
+    expect(icon()?.getAttribute('color')).toBe('#10b981')
+    expect(input.getAttribute('data-cursor-color')).toBe('#10b981')
+  })
 })
 
 describe('SearchBar (Taro) Skyline 聚焦与失焦', () => {
+  const setupSearchBar = (
+    props: React.ComponentProps<typeof SearchBar> = {}
+  ) => {
+    const utils = render(<SearchBar {...props} />)
+    const input = utils.container.querySelector<HTMLInputElement>(
+      '.nut-searchbar-input'
+    )!
+    const clearBtn = utils.container.querySelector<HTMLElement>(
+      '.nut-searchbar-clear'
+    )!
+    return { ...utils, input, clearBtn }
+  }
+
   afterEach(() => {
+    mockedEnv.current = 'WEAPP'
+    nextTickQueue.length = 0
     mockedIsSkyline.mockReturnValue(true)
+    act(() => {
+      resetTheme()
+    })
   })
 
   it('聚焦与失焦同步 focus 状态，点击清除后可重新聚焦', () => {
     const onFocus = vi.fn()
     const onBlur = vi.fn()
     const onClear = vi.fn()
-    const { container } = render(
-      <SearchBar
-        defaultValue="奶茶"
-        onFocus={onFocus}
-        onBlur={onBlur}
-        onClear={onClear}
-      />
-    )
-    const input = container.querySelector<HTMLInputElement>(
-      '.nut-searchbar-input'
-    )!
-    const clearBtn = container.querySelector<HTMLElement>(
-      '.nut-searchbar-clear'
-    )!
+    const { container, input, clearBtn } = setupSearchBar({
+      defaultValue: '奶茶',
+      onFocus,
+      onBlur,
+      onClear,
+    })
 
     expect(container.firstElementChild?.className).toContain(
       'nut-searchbar-skyline'
@@ -149,13 +198,10 @@ describe('SearchBar (Taro) Skyline 聚焦与失焦', () => {
   })
 
   it('disabled 或 readOnly 时点击清除不会触发聚焦', () => {
-    const { container } = render(<SearchBar defaultValue="奶茶" readOnly />)
-    const input = container.querySelector<HTMLInputElement>(
-      '.nut-searchbar-input'
-    )!
-    const clearBtn = container.querySelector<HTMLElement>(
-      '.nut-searchbar-clear'
-    )!
+    const { input, clearBtn } = setupSearchBar({
+      defaultValue: '奶茶',
+      readOnly: true,
+    })
 
     fireEvent.click(clearBtn)
     expect(input.value).toBe('奶茶')
@@ -163,10 +209,7 @@ describe('SearchBar (Taro) Skyline 聚焦与失焦', () => {
   })
 
   it('autoFocus 为 true 时初始即处于聚焦态，失焦后可正常同步', () => {
-    const { container } = render(<SearchBar autoFocus />)
-    const input = container.querySelector<HTMLInputElement>(
-      '.nut-searchbar-input'
-    )!
+    const { input } = setupSearchBar({ autoFocus: true })
 
     expect(input.getAttribute('data-focus')).toBe('true')
 
@@ -175,13 +218,111 @@ describe('SearchBar (Taro) Skyline 聚焦与失焦', () => {
   })
 
   it('Skyline 默认透传主题色 cursorColor，且支持通过 inputProps 覆盖', () => {
-    const { container, rerender } = render(<SearchBar />)
-    const input = container.querySelector<HTMLInputElement>(
-      '.nut-searchbar-input'
-    )!
+    const { input, rerender } = setupSearchBar()
     expect(input.getAttribute('data-cursor-color')).toBe('#ff0f23')
 
     rerender(<SearchBar inputProps={{ cursorColor: '#123456' }} />)
     expect(input.getAttribute('data-cursor-color')).toBe('#123456')
+  })
+
+  it('已聚焦时点击清除先重置再在 nextTick 恢复聚焦', () => {
+    const { input, clearBtn } = setupSearchBar({ defaultValue: '奶茶' })
+
+    fireEvent.focus(input)
+    expect(input.getAttribute('data-focus')).toBe('true')
+
+    fireEvent.click(clearBtn)
+    expect(input.getAttribute('data-focus')).toBe('false')
+    expect(nextTickQueue).toHaveLength(1)
+
+    act(() => {
+      flushNextTick()
+    })
+    expect(input.getAttribute('data-focus')).toBe('true')
+  })
+
+  it('延迟聚焦执行前发生失焦时不会回弹聚焦', () => {
+    const { input, clearBtn } = setupSearchBar({ defaultValue: '奶茶' })
+
+    fireEvent.focus(input)
+    fireEvent.click(clearBtn)
+    fireEvent.blur(input)
+
+    act(() => {
+      flushNextTick()
+    })
+    expect(input.getAttribute('data-focus')).toBe('false')
+  })
+
+  it('延迟聚焦执行前切换为 disabled 或 readOnly 时不会触发聚焦', () => {
+    ;([{ disabled: true }, { readOnly: true }] as const).forEach(
+      (nextProps) => {
+        const { input, clearBtn, rerender, unmount } = setupSearchBar({
+          defaultValue: '奶茶',
+        })
+        const focusSpy = vi.spyOn(input, 'focus')
+
+        fireEvent.focus(input)
+        fireEvent.click(clearBtn)
+        expect(nextTickQueue).toHaveLength(1)
+
+        rerender(<SearchBar defaultValue="奶茶" {...nextProps} />)
+        act(() => {
+          flushNextTick()
+        })
+        expect(input.getAttribute('data-focus')).toBe('false')
+        expect(focusSpy).not.toHaveBeenCalled()
+        unmount()
+      }
+    )
+  })
+
+  it('延迟聚焦执行前组件卸载时不会触发原生聚焦', () => {
+    const { input, clearBtn, unmount } = setupSearchBar({
+      defaultValue: '奶茶',
+    })
+    const focusSpy = vi.spyOn(input, 'focus')
+
+    fireEvent.focus(input)
+    fireEvent.click(clearBtn)
+    unmount()
+
+    act(() => {
+      flushNextTick()
+    })
+    expect(focusSpy).not.toHaveBeenCalled()
+  })
+
+  it('disabled 或 readOnly 时即使传入 autoFocus 初始也不聚焦', () => {
+    ;([{ disabled: true }, { readOnly: true }] as const).forEach(
+      (extraProps) => {
+        const { input, unmount } = setupSearchBar({
+          autoFocus: true,
+          ...extraProps,
+        })
+        expect(input.getAttribute('data-focus')).toBe('false')
+        unmount()
+      }
+    )
+  })
+
+  it('Web 端通过原生 focus 处理聚焦，不入队 nextTick 且不透传 cursorColor', () => {
+    mockedEnv.current = 'WEB'
+    const onBlur = vi.fn()
+    const { input, clearBtn } = setupSearchBar({
+      defaultValue: '奶茶',
+      onBlur,
+    })
+    const focusSpy = vi.spyOn(input, 'focus')
+
+    expect(input.getAttribute('data-cursor-color')).toBeNull()
+
+    fireEvent.click(clearBtn)
+    expect(focusSpy).toHaveBeenCalledTimes(1)
+    expect(nextTickQueue).toHaveLength(0)
+
+    fireEvent.blur(input)
+    expect(onBlur).toHaveBeenCalledTimes(1)
+    expect(nextTickQueue).toHaveLength(0)
   })
 })

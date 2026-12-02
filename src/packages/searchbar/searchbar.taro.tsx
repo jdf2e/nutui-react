@@ -3,9 +3,9 @@ import React, {
   FunctionComponent,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
-  useMemo,
 } from 'react'
 import {
   Input as TaroInput,
@@ -89,145 +89,162 @@ export const SearchBar: FunctionComponent<
   })
 
   const [innerTag, setInnerTag] = useState(tag)
-  const [focused, setFocused] = useState(Boolean(autoFocus))
   const isWeb = Taro.getEnv() === 'WEB'
+  const canFocus = !disabled && !readOnly
+  const [focused, setFocused] = useState(() => canFocus && Boolean(autoFocus))
+  const focusedRef = useRef(focused)
+  const focusTokenRef = useRef(0)
+  const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // 挂载时固定所属页面渲染器，避免页面栈切换后因 setTheme 重渲染误判 Skyline
+  const skyline = useMemo(() => isSkyline(), [])
+
+  const clearBlurTimer = () => {
+    if (blurTimerRef.current) {
+      clearTimeout(blurTimerRef.current)
+      blurTimerRef.current = null
+    }
+  }
+
+  const updateFocused = useCallback(
+    (next: boolean) => {
+      focusedRef.current = next
+      if (!isWeb) setFocused(next)
+    },
+    [isWeb]
+  )
 
   const forceFocus = useCallback(() => {
-    if (disabled || readOnly) return
+    if (!canFocus) return
+    focusTokenRef.current += 1
+    const token = focusTokenRef.current
     if (isWeb) {
       searchInputRef.current?.focus()
       return
     }
-    setFocused(false)
+    const focusNative = () => {
+      updateFocused(true)
+      searchInputRef.current?.focus?.()
+    }
+    if (!focusedRef.current) {
+      focusNative()
+      return
+    }
+    // 小程序/Skyline 下 Input 已处于 focus=true 时直接传 true 不会再次唤起键盘，
+    // 需先置为 false 并在 nextTick 恢复为 true
+    updateFocused(false)
     nextTick(() => {
-      setFocused(true)
-      searchInputRef.current?.focus()
+      if (focusTokenRef.current !== token) return
+      focusNative()
     })
-  }, [disabled, readOnly, isWeb])
+  }, [canFocus, isWeb, updateFocused])
 
-  const handleInput = useCallback(
-    (event: BaseEventOrig<InputProps.inputEventDetail>) => {
-      const eventValue = event.detail?.value
-      if (value === eventValue) return
-      onChange && onChange(eventValue, event)
-      setValue(eventValue)
-      if (eventValue === '' && isWeb) {
-        forceFocus()
-      }
-    },
-    [onChange, setValue, forceFocus, value, isWeb]
-  )
-
-  const handleFocus = useCallback(
-    (event: BaseEventOrig<InputProps.inputForceEventDetail>) => {
-      setFocused(true)
-      onFocus && onFocus(event.detail?.value, event)
-      if (tag) setInnerTag(false)
-    },
-    [onFocus, tag]
-  )
-
-  const [blurTimer, setBlurTimer] = useState<NodeJS.Timeout | null>(null)
-
-  const handleBlur = useCallback(
-    (event: BaseEventOrig<InputProps.inputValueEventDetail> | any) => {
-      setFocused(false)
-      if (isWeb) {
-        searchInputRef.current?.blur()
-      }
-      onBlur && onBlur(event.detail?.value, event)
-      if (tag) {
-        const timer = setTimeout(() => {
-          setInnerTag(isWeb && !event.target?.value ? false : tag)
-        }, 200)
-        setBlurTimer(timer)
-      }
-    },
-    [onBlur, tag, isWeb]
-  )
-
-  useEffect(() => {
-    return () => {
-      if (blurTimer) clearTimeout(blurTimer)
-    }
-  }, [blurTimer])
-
-  const clearaVal = useCallback(
-    (event: ITouchEvent) => {
-      if (disabled || readOnly) return
-      setValue('')
-      forceFocus()
-      onChange && onChange('')
-      onClear && onClear(event)
-    },
-    [disabled, readOnly, onChange, onClear, setValue, forceFocus]
-  )
-
-  const skyline = isSkyline()
-
-  const cls = useMemo(
-    () =>
-      classNames(
-        classPrefix,
-        {
-          [`${classPrefix}-disabled`]: disabled,
-          [`${classPrefix}-focus`]: left || backable,
-          [`${classPrefix}-skyline`]: skyline,
-        },
-        className
-      ),
-    [disabled, backable, left, skyline, className]
-  )
-
-  useEffect(() => {
-    if (autoFocus) {
-      if (isWeb) {
-        forceFocus()
-      } else {
-        setFocused(true)
-      }
-    }
-  }, [autoFocus, forceFocus, isWeb])
-
-  useEffect(() => {
-    if (innerTag && !value && !focused) {
+  const handleInput = (event: BaseEventOrig<InputProps.inputEventDetail>) => {
+    const eventValue = event.detail?.value
+    if (value === eventValue) return
+    onChange?.(eventValue, event)
+    setValue(eventValue)
+    if (eventValue === '' && isWeb) {
       forceFocus()
     }
-  }, [innerTag, value, focused, forceFocus])
-
-  const renderField = () => {
-    return (
-      <TaroInput
-        className={classNames(`${classPrefix}-input`)}
-        ref={searchInputRef}
-        style={{
-          ...style,
-          color: innerTag ? 'transparent' : '#333',
-        }}
-        value={value}
-        placeholder={placeholder || locale.placeholder}
-        disabled={disabled || readOnly}
-        maxlength={maxLength}
-        {...(isWeb
-          ? { autoFocus }
-          : { focus: focused, cursorColor: theme.primaryColor })}
-        onInput={handleInput}
-        onFocus={handleFocus}
-        onBlur={handleBlur}
-        onClick={onInputClick}
-        onConfirm={onConfirm}
-        {...inputProps}
-      />
-    )
   }
 
-  const renderValueByTags = useCallback(() => {
+  const handleFocus = (
+    event: BaseEventOrig<InputProps.inputForceEventDetail>
+  ) => {
+    clearBlurTimer()
+    updateFocused(true)
+    onFocus?.(event.detail?.value, event)
+    if (tag) setInnerTag(false)
+  }
+
+  const handleBlur = (
+    event: BaseEventOrig<InputProps.inputValueEventDetail> | any
+  ) => {
+    focusTokenRef.current += 1
+    updateFocused(false)
+    onBlur?.(event.detail?.value, event)
+    if (tag) {
+      const blurValue = isWeb
+        ? event.target?.value
+        : (event.detail?.value ?? event.target?.value ?? value)
+      clearBlurTimer()
+      blurTimerRef.current = setTimeout(() => {
+        setInnerTag(blurValue ? tag : false)
+      }, 200)
+    }
+  }
+
+  useEffect(() => clearBlurTimer, [])
+
+  const handleClear = (event: ITouchEvent) => {
+    if (!canFocus) return
+    setValue('')
+    forceFocus()
+    onChange?.('')
+    onClear?.(event)
+  }
+
+  const handleConfirm = () => {
+    onSearch?.(value as string)
+  }
+
+  useEffect(() => {
+    if (!canFocus) {
+      focusTokenRef.current += 1
+      updateFocused(false)
+    } else if (autoFocus && (isWeb || !focusedRef.current)) {
+      forceFocus()
+    }
+    return () => {
+      focusTokenRef.current += 1
+    }
+  }, [autoFocus, canFocus, isWeb, forceFocus, updateFocused])
+
+  useEffect(() => {
+    if (innerTag && !value && !focusedRef.current) {
+      forceFocus()
+    }
+  }, [innerTag, value, forceFocus])
+
+  const cls = classNames(
+    classPrefix,
+    {
+      [`${classPrefix}-disabled`]: disabled,
+      [`${classPrefix}-focus`]: left || backable,
+      [`${classPrefix}-skyline`]: skyline,
+    },
+    className
+  )
+
+  const renderInput = () => (
+    <TaroInput
+      className={`${classPrefix}-input`}
+      ref={searchInputRef}
+      style={{
+        ...style,
+        color: innerTag ? 'transparent' : '#333',
+      }}
+      value={value}
+      placeholder={placeholder || locale.placeholder}
+      disabled={!canFocus}
+      maxlength={maxLength}
+      {...(isWeb
+        ? { autoFocus }
+        : { focus: focused, cursorColor: theme.primaryColor })}
+      onInput={handleInput}
+      onFocus={handleFocus}
+      onBlur={handleBlur}
+      onClick={onInputClick}
+      onConfirm={handleConfirm}
+      {...inputProps}
+    />
+  )
+
+  const renderTags = () => {
     if (!innerTag || !value) return null
-    const list = value.split(',')
-    if (!list) return null
     return (
       <View className="nut-searchbar-values">
-        {list.map((item, index) => (
+        {value.split(',').map((item, index) => (
           <View
             key={`def-${index}`}
             className="nut-searchbar-value"
@@ -239,81 +256,55 @@ export const SearchBar: FunctionComponent<
         ))}
       </View>
     )
-  }, [value, onItemClick, innerTag, theme.disabledColor])
+  }
 
-  const renderLeftIn = useCallback(() => {
-    if (!leftIn) return null
-    return (
-      <View className={`${classPrefix}-leftin ${classPrefix}-icon`}>
-        {renderIconWithColor(leftIn, theme.primaryColor)}
-      </View>
-    )
-  }, [leftIn, theme.primaryColor])
-
-  const renderLeft = useCallback(() => {
-    if (!backable && !left) return null
-    return (
-      <View className={`${classPrefix}-left`}>
-        {backable ? <ArrowLeft /> : left}
-      </View>
-    )
-  }, [backable, left])
-
-  const renderRightIn = useCallback(() => {
-    if (!rightIn) return null
-    return (
-      <>
-        {React.isValidElement(rightIn) ? (
-          <View className={`${classPrefix}-rightin ${classPrefix}-icon`}>
-            {rightIn}
-          </View>
-        ) : (
-          <View className={`${classPrefix}-rightin`}>{rightIn}</View>
-        )}
-      </>
-    )
-  }, [rightIn])
-
-  const renderRight = useCallback(() => {
-    if (!right) return null
-    return <View className={`${classPrefix}-right`}>{right}</View>
-  }, [right])
-
-  const renderClear = useCallback(() => {
+  const renderClear = () => {
     const showClear = !innerTag && Boolean(value) && clearable
     return (
       <View
         className={`${classPrefix}-clear ${classPrefix}-icon`}
         style={{
-          visibility: `${showClear ? 'visible' : 'hidden'}`,
+          visibility: showClear ? 'visible' : 'hidden',
           pointerEvents: showClear ? 'auto' : 'none',
         }}
-        onClick={clearaVal}
+        onClick={handleClear}
       >
         <MaskClose color={theme.maskColor} />
       </View>
     )
-  }, [value, clearable, clearaVal, innerTag, theme.maskColor])
-
-  const onConfirm = () => {
-    onSearch && onSearch(value as string)
   }
 
   return (
     <View className={cls} style={style}>
-      {renderLeft()}
+      {(backable || left) && (
+        <View className={`${classPrefix}-left`}>
+          {backable ? <ArrowLeft /> : left}
+        </View>
+      )}
       <View
         className={classNames(`${classPrefix}-content`, {
           [`${classPrefix}-round`]: shape === 'round',
         })}
       >
-        {renderLeftIn()}
-        <View className="nut-searchbar-input-box">{renderField()}</View>
-        {renderValueByTags()}
+        {leftIn && (
+          <View className={`${classPrefix}-leftin ${classPrefix}-icon`}>
+            {renderIconWithColor(leftIn, theme.primaryColor)}
+          </View>
+        )}
+        <View className="nut-searchbar-input-box">{renderInput()}</View>
+        {renderTags()}
         {renderClear()}
-        {renderRightIn()}
+        {rightIn && (
+          <View
+            className={classNames(`${classPrefix}-rightin`, {
+              [`${classPrefix}-icon`]: React.isValidElement(rightIn),
+            })}
+          >
+            {rightIn}
+          </View>
+        )}
       </View>
-      {renderRight()}
+      {right && <View className={`${classPrefix}-right`}>{right}</View>}
     </View>
   )
 }
