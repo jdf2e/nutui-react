@@ -90,17 +90,18 @@ describe('Radio (Taro) 主题响应', () => {
     expect(iconColor(container)).toBe('#10b981')
   })
 
-  it('未选中态自定义 icon 保留 nut-radio-icon 基础类与禁用类，不带选中阴影类', () => {
+  it('未选中态自定义 icon 保留 nut-radio-icon 基础类，禁用未选中态统一渲染内置禁用图标', () => {
     const { container, rerender } = render(
       <Radio icon={<span data-testid="custom-icon" className="biz-icon" />} />
     )
-    const el = () =>
-      container.querySelector<HTMLElement>('[data-testid="custom-icon"]')!
+    const customEl = container.querySelector<HTMLElement>(
+      '[data-testid="custom-icon"]'
+    )!
 
-    expect(el().className).toContain('biz-icon')
-    expect(el().className).toContain('nut-radio-icon')
-    expect(el().className).not.toContain('nut-radio-icon-checked')
-    expect(el().getAttribute('color')).toBe('#c2c4cc')
+    expect(customEl.className).toContain('biz-icon')
+    expect(customEl.className).toContain('nut-radio-icon')
+    expect(customEl.className).not.toContain('nut-radio-icon-checked')
+    expect(customEl.getAttribute('color')).toBe('#c2c4cc')
 
     rerender(
       <Radio
@@ -108,9 +109,10 @@ describe('Radio (Taro) 主题响应', () => {
         icon={<span data-testid="custom-icon" className="biz-icon" />}
       />
     )
-    expect(el().className).toContain('nut-radio-icon')
-    expect(el().className).toContain('nut-radio-icon-disabled')
-    expect(el().className).not.toContain('nut-radio-icon-checked')
+    expect(container.querySelector('[data-testid="custom-icon"]')).toBeNull()
+    const disabledIcon = container.querySelector<HTMLElement>('.nut-icon')!
+    expect(disabledIcon.className).toContain('nut-radio-icon-disabled')
+    expect(disabledIcon.getAttribute('color')).toBe('#c2c4cc')
   })
 
   it('选中态自定义 activeIcon：Skyline 跳过圆点阴影类，非 Skyline 保留选中与禁用类', () => {

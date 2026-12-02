@@ -62,6 +62,7 @@ const GridDemo = () => {
         scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
         style={{ paddingBottom: '100px' }}
+        showScrollbar={false}
       >
         <View className="h2">{translated.basic}</View>
         <Demo1 />

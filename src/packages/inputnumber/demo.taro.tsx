@@ -70,6 +70,7 @@ const InputNumberDemo = () => {
       <ScrollView
         scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
       >
         <View className="h2">{translated['84aa6bce']}</View>
         <Demo1 />

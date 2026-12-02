@@ -91,8 +91,8 @@ import { Tabbar } from '@nutui/nutui-react-taro'
 | defaultValue | 默认选中的标签的索引值 | `number` | `0` |
 | value | 选中的标签的索引值 | `number` | `-` |
 | fixed | 是否固定在页面底部，为 true 时默认开启 safeArea | `boolean` | `false` |
-| activeColor | icon激活的颜色 | `string` | `#0073ff` |
-| inactiveColor | icon未激活的颜色 | `string` | `#7d7e80` |
+| activeColor | icon激活的颜色（Taro 端优先级：`activeColor` > 图标自身 `color` > 默认主题色） | `string` | `#0073ff` |
+| inactiveColor | icon未激活的颜色（Taro 端未传入时将保留图标自身 `color`） | `string` | `#7d7e80` |
 | safeArea | 是否开启iphone系列全面屏底部安全区适配 | `boolean` | `false` |
 | onSwitch | 切换页签时触发事件 | `(value) => void` | `-` |
 

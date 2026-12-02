@@ -79,6 +79,7 @@ const CalendarDemo = () => {
       <ScrollView
         scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
       >
         <View className="h2">{translated.single}</View>
         <Demo1 />

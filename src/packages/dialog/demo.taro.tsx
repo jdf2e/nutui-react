@@ -45,6 +45,7 @@ const DialogDemo = () => {
       <ScrollView
         scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
       >
         <View className="h2">{translated.funUse}</View>
         <Demo1 />

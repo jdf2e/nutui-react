@@ -26,6 +26,7 @@ const BackTopDemo = () => {
         id="backtop-scroll"
         scrollY
         enhanced
+        showScrollbar={false}
         onScroll={(res) => {
           setScrollRes(res.detail)
         }}

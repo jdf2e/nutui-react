@@ -16,6 +16,7 @@ const FixedNavDemo = () => {
       <ScrollView
         scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
       >
         <Demo1 />
         <Demo2 />

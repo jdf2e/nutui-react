@@ -89,6 +89,7 @@ const TabsDemo = () => {
       <ScrollView
         scrollY
         className={`demo full ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
       >
         <View className="h2">{translated.basic}</View>
         <Demo1 />

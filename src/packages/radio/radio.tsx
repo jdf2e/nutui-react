@@ -70,6 +70,8 @@ export const Radio: FunctionComponent<
       [`${classPrefix}-icon-checked`]: checkedStatement,
     }
   }
+  // 自定义图标只继承选中/未选中的颜色，不带入内置圆点的投影等装饰（见 radio.scss）
+  const customIconCls = `${classPrefix}-icon-custom`
   const renderIcon = () => {
     const { icon, activeIcon } = props
     if (disabled && !checkedStatement) {
@@ -79,7 +81,11 @@ export const Radio: FunctionComponent<
       return React.isValidElement(activeIcon) ? (
         React.cloneElement<any>(activeIcon, {
           ...activeIcon.props,
-          className: classNames(activeIcon.props.className, color()),
+          className: classNames(
+            activeIcon.props.className,
+            color(),
+            customIconCls
+          ),
         })
       ) : (
         <CheckChecked className={classNames(color())} />
@@ -88,7 +94,7 @@ export const Radio: FunctionComponent<
     return React.isValidElement(icon) ? (
       React.cloneElement<any>(icon, {
         ...icon.props,
-        className: classNames(icon.props.className, color()),
+        className: classNames(icon.props.className, color(), customIconCls),
       })
     ) : (
       <CheckNormal className={classNames(color())} />
