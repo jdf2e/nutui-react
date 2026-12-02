@@ -86,6 +86,7 @@ async function buildES(p) {
       'src/packages/**/types.ts',
       'src/packages/**/context.ts',
       'src/packages/**/utils.ts',
+      'src/packages/**/use-*.ts',
       'src/utils/**/*.{ts,tsx}',
       'src/hooks/**/*.{ts,tsx}',
       'src/types/**/*.{ts,tsx}',
@@ -131,7 +132,10 @@ async function buildES(p) {
     await dest(join(`${dist}/es`, writePath.replace('../src/', '')), code.code)
   }
 
-  const files = await glob([`${dist}/es/packages/**/*.js`])
+  const files = await glob([
+    `${dist}/es/packages/**/*.js`,
+    `${dist}/es/hooks/**/*.js`,
+  ])
   for (const file of files) {
     const result = transform(
       {
@@ -180,6 +184,7 @@ async function buildDeclaration() {
     `${dist}/types/src/packages/**/types.d.ts`,
     `${dist}/types/src/packages/**/context.d.ts`,
     `${dist}/types/src/packages/**/utils.d.ts`,
+    `${dist}/types/src/packages/**/use-*.d.ts`,
     `${dist}/types/src/locales/*.d.ts`,
     `${dist}/types/src/utils/**/*.d.ts`,
     `${dist}/types/src/hooks/**/*.d.ts`,
