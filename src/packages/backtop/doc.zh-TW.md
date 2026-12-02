@@ -50,15 +50,39 @@ import { BackTop } from '@nutui/nutui-react'
 
 :::
 
-### 鴻蒙端使用
+### 鴻蒙端與 ScrollView 場景使用
 
-由於不支援固定定位，需配合 ScrollView 進行使用。
+在鴻蒙端、Skyline 或頁面使用 `ScrollView` 局部滾動（包括 WebView 模式）時，需配合 `ScrollView` 使用 `scrollRes` 與 `target`（小程序需開啟 `enhanced`）。
 
-:::demo
+```tsx
+import React, { useState } from 'react'
+import { ScrollView, View } from '@tarojs/components'
+import { BackTop, Cell } from '@nutui/nutui-react-taro'
 
-<CodeBlock src='taro/demo5.tsx'></CodeBlock>
+const App = () => {
+  const [scrollRes, setScrollRes] = useState<any>(null)
 
-:::
+  return (
+    <>
+      <ScrollView
+        id="backtop-scroll"
+        scrollY
+        enhanced
+        onScroll={(res) => {
+          setScrollRes(res.detail)
+        }}
+        style={{ width: '100%', height: '100%' }}
+      >
+        <View className="h2">基礎用法</View>
+        {new Array(24).fill(0).map((_, index) => (
+          <Cell key={index}>我是測試數據{index}</Cell>
+        ))}
+      </ScrollView>
+      <BackTop target="backtop-scroll" scrollRes={scrollRes} />
+    </>
+  )
+}
+```
 
 ## BackTop
 

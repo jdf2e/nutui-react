@@ -39,12 +39,11 @@
   }
 
   &-input {
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    display: block;
     width: $inputnumber-input-width;
     font-size: $inputnumber-input-font-size;
     height: $inputnumber-input-height;
+    line-height: $inputnumber-input-height;
     text-align: center;
     outline: none;
     border: $inputnumber-input-border;
@@ -52,6 +51,7 @@
     margin-right: $inputnumber-input-margin;
     color: $color-text;
     background-color: $inputnumber-input-background-color;
+    caret-color: $color-primary;
     &-disabled {
       color: $color-text-disabled;
     }

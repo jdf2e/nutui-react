@@ -50,15 +50,39 @@ import { BackTop } from '@nutui/nutui-react'
 
 :::
 
-### HarmonyOS version usage
+### HarmonyOS & ScrollView usage
 
-Due to the lack of support for fixed positioning, it needs to be used in conjunction with ScrollView.
+When using `ScrollView` local scrolling (including HarmonyOS, Skyline, and WebView), use `scrollRes` together with `target` (enable `enhanced` on mini-program `ScrollView`).
 
-:::demo
+```tsx
+import React, { useState } from 'react'
+import { ScrollView, View } from '@tarojs/components'
+import { BackTop, Cell } from '@nutui/nutui-react-taro'
 
-<CodeBlock src='taro/demo5.tsx'></CodeBlock>
+const App = () => {
+  const [scrollRes, setScrollRes] = useState<any>(null)
 
-:::
+  return (
+    <>
+      <ScrollView
+        id="backtop-scroll"
+        scrollY
+        enhanced
+        onScroll={(res) => {
+          setScrollRes(res.detail)
+        }}
+        style={{ width: '100%', height: '100%' }}
+      >
+        <View className="h2">Basic Usage</View>
+        {new Array(24).fill(0).map((_, index) => (
+          <Cell key={index}>Test Data {index}</Cell>
+        ))}
+      </ScrollView>
+      <BackTop target="backtop-scroll" scrollRes={scrollRes} />
+    </>
+  )
+}
+```
 
 ## BackTop
 
