@@ -100,6 +100,18 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
   )
   const focusedRef = useRef(focused)
   focusedRef.current = focused
+  const focusRequestIdRef = useRef(0)
+  const canFocusRef = useRef(!disabled && !readOnly)
+  canFocusRef.current = !disabled && !readOnly
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      focusRequestIdRef.current += 1
+    }
+  }, [])
 
   // 兼容H5和小程序获取原生input标签
   const getNativeInput = useCallback(() => {
@@ -112,6 +124,8 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
 
   const setNativeFocus = useCallback(
     (nextFocused: boolean) => {
+      focusRequestIdRef.current += 1
+      const requestId = focusRequestIdRef.current
       const targetFocused = nextFocused && !disabled && !readOnly
       if (isWeb) {
         const nativeInput = getNativeInput()
@@ -136,6 +150,13 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
       }
       setFocused(false)
       nextTick(() => {
+        if (
+          !mountedRef.current ||
+          !canFocusRef.current ||
+          focusRequestIdRef.current !== requestId
+        ) {
+          return
+        }
         focusedRef.current = true
         setFocused(true)
         getNativeInput()?.focus?.()
@@ -146,14 +167,20 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
 
   useEffect(() => {
     if (disabled || readOnly) {
+      focusRequestIdRef.current += 1
+      focusedRef.current = false
       setFocused(false)
       return
     }
     const propFocus = focus ?? (autoFocus ? true : undefined)
-    if (propFocus !== undefined) {
-      setNativeFocus(propFocus)
+    if (propFocus === undefined) {
+      return
     }
-  }, [focus, autoFocus, disabled, readOnly, setNativeFocus])
+    if (!isWeb && propFocus && focusedRef.current) {
+      return
+    }
+    setNativeFocus(propFocus)
+  }, [focus, autoFocus, disabled, readOnly, isWeb, setNativeFocus])
 
   useImperativeHandle(ref, () => {
     return {
