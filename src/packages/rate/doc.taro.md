@@ -120,7 +120,7 @@ import { Rate } from '@nutui/nutui-react-taro'
 | min | 最少选中star数量 | `number` | `0` |
 | uncheckedIcon | 使用图标(未选中) | `ReactNode` | `star-n` |
 | checkedIcon | 使用图标(选中) | `ReactNode` | `star-n` |
-| allowHalf | 是否半星 | `boolean` | `false` |
+| allowHalf | 是否半星（Taro 端同时传入 `checkedIcon` 与 `uncheckedIcon` 时，半星激活部分将裁切渲染 `checkedIcon`） | `boolean` | `false` |
 | readOnly | 是否只读 | `boolean` | `false` |
 | disabled | 是否禁用 | `boolean` | `false` |
 | touchable | 是否允许滑动选择 ｜ `boolean` | `false` |

@@ -43,6 +43,29 @@ ConfigProvider 元件提供了覆蓋 CSS 變數的能力，你需要在根節點
 
 :::
 
+#### Taro Skyline 與鴻蒙端主題色配置（setTheme / resetTheme）
+
+在微信小程式 **Skyline** 與 **鴻蒙** 渲染引擎下，CSS 變數（含暗黑主題與多主題 SCSS 變數）無法作用到圖標（SVG background-image），未顯式配置時會回退到內置預設色值（如主色 `#ff0f23`）。
+
+在 `@nutui/nutui-react-taro` 中（僅 Taro 端提供；H5 端直接透過 CSS 變數取色），可透過以下方式配置：
+
+1. **透過 `ConfigProvider` 的 `theme` 屬性**：傳入具體色值（支援駝峰或 CSS 變數名，如 `nutuiColorPrimary` / `--nutui-color-primary`；包含 `var(...)` 的值在 Skyline / 鴻蒙下會被跳過）。
+2. **呼叫 `setTheme` / `resetTheme`（僅 `@nutui/nutui-react-taro` 匯出，型別 `ThemeConfig`）**：
+
+```tsx
+import { setTheme, resetTheme, type ThemeConfig } from '@nutui/nutui-react-taro'
+
+setTheme({
+  primaryColor: '#10b981',
+})
+
+resetTheme()
+```
+
+- **優先順序**：`元件 props 顯式顏色 > setTheme 設定 > ConfigProvider theme（僅 Skyline / 鴻蒙） > CSS 變數（WebView / H5）/ 內置預設色（Skyline / 鴻蒙）`。
+- **`ThemeConfig` 欄位**：`primaryColor`（`#ff0f23`）、`disabledColor`（`#c2c4cc`）、`specialDisabledColor`（`#ffadbe`）、`maskColor`（`rgba(0, 0, 0, 0.2)`）、`whiteColor`（`#ffffff`）、`successColor`（`#14cc33`）。
+- **注意事項**：`setTheme` 會觸發訂閱元件重渲染，切勿在元件 render 期間呼叫；狀態為模組級變數，若小程式分包各自獨立打包則僅對所屬模組副本生效。
+
 #### CSS 變數
 
 NutUI-React 支援的 CSS 變數如下：
