@@ -116,6 +116,7 @@ describe('TextArea (Taro) Skyline 聚焦与失焦兼容', () => {
       ref.current?.focus()
     })
     expect(textarea.getAttribute('data-focus')).toBe('true')
+    expect(nextTickQueue).toHaveLength(0)
 
     act(() => {
       ref.current?.blur()
@@ -123,6 +124,28 @@ describe('TextArea (Taro) Skyline 聚焦与失焦兼容', () => {
     expect(textarea.getAttribute('data-focus')).toBe('false')
 
     fireEvent.click(root)
+    expect(textarea.getAttribute('data-focus')).toBe('true')
+  })
+
+  it('onBlur 内同步调用 ref.focus() 时先提交 false 再在 nextTick 恢复聚焦', () => {
+    const ref = React.createRef<any>()
+    const { container } = render(
+      <TextArea ref={ref} onBlur={() => ref.current?.focus()} />
+    )
+    const textarea = container.querySelector<HTMLTextAreaElement>(
+      '.nut-textarea-textarea'
+    )!
+
+    fireEvent.focus(textarea)
+    expect(textarea.getAttribute('data-focus')).toBe('true')
+
+    fireEvent.blur(textarea)
+    expect(textarea.getAttribute('data-focus')).toBe('false')
+    expect(nextTickQueue).toHaveLength(1)
+
+    act(() => {
+      flushNextTick()
+    })
     expect(textarea.getAttribute('data-focus')).toBe('true')
   })
 

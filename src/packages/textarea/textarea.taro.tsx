@@ -15,6 +15,19 @@ import { usePropsValue } from '@/hooks/use-props-value'
 import { useTheme } from '@/hooks/taro/use-theme'
 import { TaroTextAreaProps } from '@/types'
 
+const classPrefix = 'nut-textarea'
+
+const resolveTextareaStyle = (
+  style: TaroTextAreaProps['style'],
+  cursorColor?: string
+): TaroTextAreaProps['style'] => {
+  if (!cursorColor) return style
+  if (typeof style === 'string') {
+    return `caret-color:${cursorColor};${style}`
+  }
+  return { caretColor: cursorColor, ...style }
+}
+
 const defaultProps = {
   ...ComponentDefaults,
   defaultValue: '',
@@ -49,7 +62,6 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
     ...rest
   } = { ...defaultProps, ...props }
 
-  const classPrefix = 'nut-textarea'
   const compositionRef = useRef(false)
   const rtl = useRtl()
   const theme = useTheme()
@@ -73,78 +85,67 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
   const cursorColor =
     ((rest as Record<string, unknown>).cursorColor as string | undefined) ??
     theme.primaryColor
-  let textareaStyle: TaroTextAreaProps['style']
-  if (!isWeb) {
-    if (!cursorColor) {
-      textareaStyle = style
-    } else if (typeof style === 'string') {
-      textareaStyle = `caret-color:${cursorColor};${style}`
-    } else {
-      textareaStyle = { caretColor: cursorColor, ...style }
-    }
-  }
+  const textareaStyle = isWeb
+    ? undefined
+    : resolveTextareaStyle(style, cursorColor)
   const [focused, setFocused] = useState(
     () => canFocus && Boolean(rest.focus || rest.autoFocus)
   )
-  const focusStateRef = useRef({ focused, canFocus, token: 0 })
-  if (!isWeb) focusStateRef.current.focused = focused
-  focusStateRef.current.canFocus = canFocus
+  // committed 仅随已渲染提交的 focus 同步，确保 onBlur 内同步 ref.focus() 时先提交 false 再 nextTick 恢复 true
+  const focusRef = useRef({
+    committed: focused,
+    canFocus,
+    propFocus: rest.focus,
+    token: 0,
+  })
+  focusRef.current.committed = focused
+  focusRef.current.canFocus = canFocus
 
   const setNativeFocus = useCallback(
     (nextFocused: boolean) => {
       if (isWeb) return
-      const state = focusStateRef.current
+      const state = focusRef.current
       state.token += 1
       const { token } = state
-      const target = nextFocused && state.canFocus
 
-      if (!target) {
-        state.focused = false
+      if (!nextFocused || !state.canFocus) {
         setFocused(false)
         return
       }
 
-      if (!state.focused) {
-        state.focused = true
+      if (!state.committed) {
         setFocused(true)
         return
       }
 
-      // 小程序/Skyline 下已处于 focus=true 时需先置 false 再 nextTick 恢复，确保重新唤起键盘
+      // 小程序/Skyline 下已提交 focus=true 时需先置 false 再 nextTick 恢复，确保重新唤起键盘
       setFocused(false)
       Taro.nextTick(() => {
-        if (state.token !== token || !state.canFocus) return
-        state.focused = true
-        setFocused(true)
+        if (state.token === token && state.canFocus) {
+          setFocused(true)
+        }
       })
     },
     [isWeb]
   )
 
-  const prevFocusPropRef = useRef(rest.focus)
   useEffect(() => {
     if (isWeb) return
-    const prevFocusProp = prevFocusPropRef.current
-    prevFocusPropRef.current = rest.focus
+    const state = focusRef.current
+    const prevPropFocus = state.propFocus
+    state.propFocus = rest.focus
     if (!canFocus) {
       setNativeFocus(false)
-      return
-    }
-    if (
+    } else if (
       rest.focus !== undefined &&
-      (rest.focus !== prevFocusProp ||
-        (Boolean(rest.focus) && !focusStateRef.current.focused))
+      (rest.focus !== prevPropFocus || (rest.focus && !state.committed))
     ) {
       setNativeFocus(Boolean(rest.focus))
     }
+    return () => {
+      state.token += 1
+    }
   }, [canFocus, isWeb, rest.focus, setNativeFocus])
-
-  useEffect(
-    () => () => {
-      focusStateRef.current.token += 1
-    },
-    []
-  )
 
   const handleChange = (event: BaseEventOrig) => {
     const text = event?.detail?.value
@@ -159,8 +160,7 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
   const handleFocus = (event: BaseEventOrig) => {
     if (!canFocus) return
     if (!isWeb) {
-      focusStateRef.current.token += 1
-      focusStateRef.current.focused = true
+      focusRef.current.token += 1
       setFocused(true)
     }
     onFocus?.(event)
@@ -169,8 +169,7 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
   const handleBlur = (event: BaseEventOrig) => {
     if (!canFocus) return
     if (!isWeb) {
-      focusStateRef.current.token += 1
-      focusStateRef.current.focused = false
+      focusRef.current.token += 1
       setFocused(false)
     }
     onBlur?.(event)
@@ -204,70 +203,68 @@ export const TextArea = forwardRef((props: Partial<TaroTextAreaProps>, ref) => {
   )
 
   return (
-    <>
-      <View
-        id={viewId}
-        className={classNames(
-          classPrefix,
-          {
-            [`${classPrefix}-disabled`]: disabled,
-            [`${classPrefix}-readonly`]: readOnly,
-            [`${classPrefix}-rtl`]: rtl,
-            [`${classPrefix}-plain`]: plain,
-            [`${classPrefix}-container`]: !plain,
-            [`${classPrefix}-${status}`]: status,
+    <View
+      id={viewId}
+      className={classNames(
+        classPrefix,
+        {
+          [`${classPrefix}-disabled`]: disabled,
+          [`${classPrefix}-readonly`]: readOnly,
+          [`${classPrefix}-rtl`]: rtl,
+          [`${classPrefix}-plain`]: plain,
+          [`${classPrefix}-container`]: !plain,
+          [`${classPrefix}-${status}`]: status,
+        },
+        className
+      )}
+      onClick={(e) => {
+        if (!isWeb && canFocus && e?.target && e.target === e.currentTarget) {
+          setNativeFocus(true)
+        }
+      }}
+    >
+      <Textarea
+        {...rest}
+        {...(isWeb ? {} : { focus: focused, cursorColor })}
+        ref={textareaRef}
+        nativeProps={{
+          style,
+          readOnly,
+          rows,
+          onCompositionStart: () => {
+            compositionRef.current = true
           },
-          className
-        )}
-        onClick={(e) => {
-          if (!isWeb && canFocus && e?.target && e.target === e.currentTarget) {
-            setNativeFocus(true)
-          }
+          onCompositionEnd: () => {
+            compositionRef.current = false
+          },
         }}
-      >
-        <Textarea
-          {...rest}
-          {...(isWeb ? {} : { focus: focused, cursorColor })}
-          ref={textareaRef}
-          nativeProps={{
-            style,
-            readOnly,
-            rows,
-            onCompositionStart: () => {
-              compositionRef.current = true
-            },
-            onCompositionEnd: () => {
-              compositionRef.current = false
-            },
-          }}
-          className={classNames(`${classPrefix}-textarea`, {
-            [`${classPrefix}-textarea-disabled`]: disabled,
+        className={classNames(`${classPrefix}-textarea`, {
+          [`${classPrefix}-textarea-disabled`]: disabled,
+        })}
+        style={textareaStyle}
+        disabled={isWeb ? disabled : !canFocus}
+        // @ts-ignore
+        value={innerValue}
+        onInput={handleChange}
+        onBlur={handleBlur}
+        onFocus={handleFocus}
+        autoHeight={autoSize}
+        maxlength={maxLength}
+        placeholder={
+          placeholder !== undefined ? placeholder : locale.placeholder
+        }
+        showCount={showCount}
+      />
+      {showCount && (
+        <View
+          className={classNames(`${classPrefix}-limit`, {
+            [`${classPrefix}-limit-disabled`]: disabled,
           })}
-          style={textareaStyle}
-          disabled={isWeb ? disabled : !canFocus}
-          // @ts-ignore
-          value={innerValue}
-          onInput={handleChange}
-          onBlur={handleBlur}
-          onFocus={handleFocus}
-          autoHeight={autoSize}
-          maxlength={maxLength}
-          placeholder={
-            placeholder !== undefined ? placeholder : locale.placeholder
-          }
-          showCount={showCount}
-        />
-        {showCount && (
-          <View
-            className={classNames(`${classPrefix}-limit`, {
-              [`${classPrefix}-limit-disabled`]: disabled,
-            })}
-          >
-            {`${innerValue.length}/${maxLength < 0 ? 0 : maxLength}`}
-          </View>
-        )}
-      </View>
-    </>
+        >
+          {`${innerValue.length}/${maxLength < 0 ? 0 : maxLength}`}
+        </View>
+      )}
+    </View>
   )
 })
 
