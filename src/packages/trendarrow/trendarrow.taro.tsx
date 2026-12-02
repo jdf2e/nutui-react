@@ -2,7 +2,8 @@ import React, { FunctionComponent, useRef } from 'react'
 import { TriangleDown, TriangleUp } from '@nutui/icons-react-taro'
 import { Text, View } from '@tarojs/components'
 import { ComponentDefaults } from '@/utils/typings'
-import { harmony } from '@/utils/taro/platform'
+import { renderIconWithColor } from '@/utils/theme'
+import { useTheme } from '@/hooks/taro/use-theme'
 import { TaroTrendArrowProps } from '@/types'
 
 const defaultProps = {
@@ -14,8 +15,6 @@ const defaultProps = {
   left: false,
   sync: true,
   color: '#333',
-  riseColor: harmony() ? '#ff0f23' : 'var(--nutui-brand-6)',
-  dropColor: harmony() ? '#14cc33' : 'var(--nutui-secondary-1)',
   riseIcon: null,
   dropIcon: null,
 } as TaroTrendArrowProps
@@ -23,6 +22,7 @@ const defaultProps = {
 export const TrendArrow: FunctionComponent<
   Partial<TaroTrendArrowProps> & React.HTMLAttributes<HTMLDivElement>
 > = (props) => {
+  const theme = useTheme()
   const {
     value,
     digits,
@@ -31,8 +31,9 @@ export const TrendArrow: FunctionComponent<
     left,
     sync,
     color,
-    riseColor,
-    dropColor,
+    // 非 Skyline / 非鸿蒙端未显式设置主题色时，沿用 CSS 变量取色
+    riseColor = theme.primaryColor ?? 'var(--nutui-brand-6)',
+    dropColor = theme.successColor ?? 'var(--nutui-secondary-1)',
     riseIcon,
     dropIcon,
     className,
@@ -104,9 +105,17 @@ export const TrendArrow: FunctionComponent<
       {Number(value) !== 0 && (
         <>
           {rateTrend.current ? (
-            <>{riseIcon || <TriangleUp color={calcIconProps.color} />}</>
+            <>
+              {renderIconWithColor(riseIcon, calcIconProps.color) || (
+                <TriangleUp color={calcIconProps.color} />
+              )}
+            </>
           ) : (
-            <>{dropIcon || <TriangleDown color={calcIconProps.color} />}</>
+            <>
+              {renderIconWithColor(dropIcon, calcIconProps.color) || (
+                <TriangleDown color={calcIconProps.color} />
+              )}
+            </>
           )}
         </>
       )}

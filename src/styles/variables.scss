@@ -2301,7 +2301,7 @@ $grid-item-content-padding: var(
 ) !default;
 $grid-item-content-bg-color: var(
   --nutui-grid-item-content-bg-color,
-  var(--nutui-gray-1)
+  var(--nutui-gray-1, #ffffff)
 ) !default;
 $grid-item-text-margin: var(--nutui-grid-item-text-margin, scale-px(8px)) !default;
 $grid-item-text-color: var(--nutui-grid-item-text-color, $color-title) !default;

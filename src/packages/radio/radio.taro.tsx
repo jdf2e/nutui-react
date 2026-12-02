@@ -1,4 +1,4 @@
-import React, { FC, useContext } from 'react'
+import React, { FC, useContext, useMemo } from 'react'
 import {
   CheckChecked,
   CheckDisabled,
@@ -8,7 +8,10 @@ import classNames, { Mapping } from 'classnames'
 import { ITouchEvent, View } from '@tarojs/components'
 import RadioContext from '../radiogroup/context'
 import { ComponentDefaults } from '@/utils/typings'
+import { renderIconWithColor } from '@/utils/theme'
+import isSkyline from '@/utils/taro/is-skyline'
 import { usePropsValue } from '@/hooks/use-props-value'
+import { useTheme } from '@/hooks/taro/use-theme'
 import { TaroRadioProps, RadioShape } from '@/types'
 
 const defaultProps = {
@@ -26,6 +29,8 @@ export const Radio: FC<
     Omit<React.HTMLAttributes<HTMLDivElement>, 'onChange'>
 > = (props) => {
   const classPrefix = 'nut-radio'
+  const theme = useTheme()
+  const skyline = useMemo(() => isSkyline(), [])
   const {
     children,
     className,
@@ -79,28 +84,52 @@ export const Radio: FC<
   const renderIcon = () => {
     const { icon, activeIcon } = props
     if (disabled && !checkedStatement) {
-      // @ts-ignore
-      return <CheckDisabled className={classNames(color())} ariaHidden />
+      return (
+        // @ts-ignore
+        <CheckDisabled
+          color={theme.disabledColor}
+          className={classNames(color())}
+          ariaHidden
+        />
+      )
     }
     if (checkedStatement) {
-      return React.isValidElement(activeIcon) ? (
-        React.cloneElement<any>(activeIcon, {
-          ...activeIcon.props,
-          className: classNames(activeIcon.props.className, color()),
-        })
-      ) : (
+      const activeColor = disabled
+        ? theme.specialDisabledColor
+        : theme.primaryColor
+      if (React.isValidElement(activeIcon)) {
+        // Skyline 下图标为无 mask 的背景图层，不合并 nut-radio-icon-checked 以免引入原生圆点的粉红投影；
+        // 非 Skyline 端保留原有 className 合并，确保未调用 setTheme 时仍由 CSS 变量赋予选中色与禁用色
+        return skyline
+          ? renderIconWithColor(activeIcon, activeColor)
+          : React.cloneElement<any>(activeIcon, {
+              ...activeIcon.props,
+              className: classNames(activeIcon.props.className, color()),
+              color: (activeIcon.props as any)?.color || activeColor,
+            })
+      }
+      return (
         // @ts-ignore
-        <CheckChecked className={classNames(color())} ariaHidden />
+        <CheckChecked
+          color={activeColor}
+          className={classNames(color())}
+          ariaHidden
+        />
       )
     }
     return React.isValidElement(icon) ? (
       React.cloneElement<any>(icon, {
         ...icon.props,
         className: classNames(icon.props.className, color()),
+        color: (icon.props as any)?.color || theme.disabledColor,
       })
     ) : (
       // @ts-ignore
-      <CheckNormal className={classNames(color())} ariaHidden />
+      <CheckNormal
+        color={theme.disabledColor}
+        className={classNames(color())}
+        ariaHidden
+      />
     )
   }
   const renderLabel = () => {

@@ -1,6 +1,5 @@
 import React, {
   FunctionComponent,
-  ReactElement,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -11,7 +10,9 @@ import classNames from 'classnames'
 import { StarFill } from '@nutui/icons-react-taro'
 import { ITouchEvent, Text, View } from '@tarojs/components'
 import { ComponentDefaults } from '@/utils/typings'
+import { renderIconWithColor } from '@/utils/theme'
 import { usePropsValue } from '@/hooks/use-props-value'
+import { useTheme } from '@/hooks/taro/use-theme'
 import { getRectInMultiPlatform } from '@/utils/taro/get-rect'
 import { useRefs } from '@/hooks/use-refs'
 import { TaroRateProps } from '@/types'
@@ -53,6 +54,7 @@ export const Rate: FunctionComponent<Partial<TaroRateProps>> = (props) => {
   }
 
   const classPrefix = 'nut-rate'
+  const theme = useTheme()
 
   const [countArray, setCountArray] = useState([1, 2, 3, 4, 5])
 
@@ -80,17 +82,33 @@ export const Rate: FunctionComponent<Partial<TaroRateProps>> = (props) => {
     setCountArray(tmp)
   }, [count])
 
+  const renderActiveIcon = () => {
+    const activeColor = disabled ? theme.disabledColor : theme.primaryColor
+    return (
+      renderIconWithColor(checkedIcon, activeColor) || (
+        <StarFill color={activeColor} />
+      )
+    )
+  }
+
   const renderIcon = (n: number) => {
-    return n <= score
-      ? checkedIcon || <StarFill />
-      : uncheckedIcon ||
-          (checkedIcon ? (
-            React.cloneElement(checkedIcon as ReactElement, {
-              color: undefined,
-            })
-          ) : (
-            <StarFill />
-          ))
+    if (n <= score) {
+      return renderActiveIcon()
+    }
+    if (uncheckedIcon) {
+      return renderIconWithColor(uncheckedIcon, theme.disabledColor)
+    }
+    if (checkedIcon) {
+      // 仅设置 checkedIcon 时，未选中态沿用该图标但覆盖其显式颜色（与旧实现一致）：
+      // 非 Skyline / 非鸿蒙端 color 为 undefined，交由 CSS 取禁用色；
+      // Skyline / 鸿蒙端直接注入 disabledColor，避免未选中项保留选中色
+      return React.isValidElement(checkedIcon)
+        ? React.cloneElement(checkedIcon as React.ReactElement<any>, {
+            color: theme.disabledColor,
+          })
+        : checkedIcon
+    }
+    return <StarFill color={theme.disabledColor} />
   }
 
   const onClick = (
@@ -228,7 +246,7 @@ export const Rate: FunctionComponent<Partial<TaroRateProps>> = (props) => {
                 )}
                 onClick={(event) => onHalfClick(event, n)}
               >
-                {renderIcon(n)}
+                {renderActiveIcon()}
               </View>
             )}
           </View>

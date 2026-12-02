@@ -252,9 +252,28 @@ const config = {
   isWatch: true,
 }
 
+const addResolveModules = (chain) => {
+  chain.resolve.modules
+    .add('node_modules')
+    .add(path.resolve(__dirname, '../node_modules'))
+    .add(path.resolve(__dirname, '../../../node_modules'))
+}
+
 module.exports = function (merge) {
-  if (process.env.NODE_ENV === 'development') {
-    return merge({}, config, require('./dev'))
+  const envConfig =
+    process.env.NODE_ENV === 'development'
+      ? require('./dev')
+      : require('./prod')
+  const merged = merge({}, config, envConfig)
+  const originalMiniWebpackChain = merged.mini?.webpackChain
+  merged.mini = {
+    ...merged.mini,
+    webpackChain(chain, webpack) {
+      addResolveModules(chain)
+      if (typeof originalMiniWebpackChain === 'function') {
+        originalMiniWebpackChain(chain, webpack)
+      }
+    },
   }
-  return merge({}, config, require('./prod'))
+  return merged
 }

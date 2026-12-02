@@ -120,7 +120,7 @@ import { Rate } from '@nutui/nutui-react'
 | min | 最少選中star數量 | `number` | `0` |
 | uncheckedIcon | 使用圖標(未選中) | `ReactNode` | `star-n` |
 | checkedIcon | 使用圖標(選中) | `ReactNode` | `star-n` |
-| allowHalf | 是否半星 | `boolean` | `false` |
+| allowHalf | 是否半星（Taro 端同時傳入 `checkedIcon` 與 `uncheckedIcon` 時，半星激活部分將裁切渲染 `checkedIcon`） | `boolean` | `false` |
 | readOnly | 是否只讀 | `boolean` | `false` |
 | disabled | 是否禁用 | `boolean` | `false` |
 | touchable | 是否允許滑動選擇 ｜ `boolean` | `false` |

@@ -43,6 +43,31 @@ The ConfigProvider component provides the ability to override CSS variables, and
 
 :::
 
+#### Taro Skyline & HarmonyOS Theme Configuration (`setTheme` / `resetTheme`)
+
+Under WeChat Mini Program **Skyline** and **HarmonyOS**, CSS variables (including dark themes and multi-theme SCSS presets such as jmapp / jrkf / daojia) cannot pierce icon SVG background-images. Without explicit configuration, icons fall back to built-in default colors (such as primary `#ff0f23`).
+
+In `@nutui/nutui-react-taro` (Taro only; H5 uses CSS variables directly), you can configure theme colors via:
+
+1. **`ConfigProvider` `theme` prop**: Pass explicit color strings (camelCase or CSS variable keys, e.g. `nutuiColorPrimary` / `--nutui-color-primary`; values containing `var(...)` are skipped under Skyline / HarmonyOS).
+2. **`setTheme` / `resetTheme` API** (exported from `@nutui/nutui-react-taro`, type `ThemeConfig`):
+
+```tsx
+import { setTheme, resetTheme, type ThemeConfig } from '@nutui/nutui-react-taro'
+
+setTheme({
+  primaryColor: '#10b981',
+})
+
+resetTheme()
+```
+
+- **Priority**: `Component explicit color props > setTheme > ConfigProvider theme (Skyline / HarmonyOS) > CSS variables (WebView / H5) / Built-in defaults (Skyline / HarmonyOS)`.
+- **Fields (`ThemeConfig`)**: `primaryColor` (`#ff0f23`), `disabledColor` (`#c2c4cc`), `specialDisabledColor` (`#ffadbe`), `maskColor` (`rgba(0, 0, 0, 0.2)`), `whiteColor` (`#ffffff`), `successColor` (`#14cc33`).
+- **Caveats**:
+  - Calling `setTheme` re-renders subscribed component instances; avoid calling it during render (will trigger React warnings), and invoke at app initialization or theme-switch time.
+  - State is module-scoped: if mini-program subpackages bundle separate copies of `@nutui/nutui-react-taro`, `setTheme` only affects the bundle copy where it is called.
+
 #### CSS variables
 
 NutUI-React supports the following CSS variables:

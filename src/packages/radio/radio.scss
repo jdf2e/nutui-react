@@ -53,6 +53,13 @@
     }
   }
 
+  // 自定义 icon / activeIcon：仅复用上面的颜色，去掉内置圆点专用的白色底、圆角与投影
+  &-icon-custom {
+    background-color: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
   &-button {
     /* #ifdef dynamic*/
     display: flex;
