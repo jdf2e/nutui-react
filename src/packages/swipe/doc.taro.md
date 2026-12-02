@@ -59,7 +59,7 @@ const divNode = (text: string, style: any) => {
         ...style,
       }}
     >
-      <Del style={{ marginBottom: '8px' }} />
+      <Del color={style.color} style={{ marginBottom: '8px' }} />
       <>{text}</>
     </div>
   )
@@ -86,15 +86,15 @@ const App = () => {
               })}
               {divNode('移入收藏', {
                 background: '#ffcc00',
-                color: '#FFF',
+                color: '#ffffff',
               })}
               {divNode('看相似', {
                 background: '#FF860D',
-                color: '#FFF',
+                color: '#ffffff',
               })}
               {divNode('删除', {
                 background: '#FF0F23',
-                color: '#FFF',
+                color: '#ffffff',
               })}
             </>
           </div>

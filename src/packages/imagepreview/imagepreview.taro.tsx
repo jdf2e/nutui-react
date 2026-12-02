@@ -275,9 +275,7 @@ export const ImagePreview: FunctionComponent<Partial<TaroImagePreviewProps>> = (
         </Swiper>
       </View>
       {pagination && (
-        <View className={`${classPrefix}-index`}>
-          {active}/{maxNo}
-        </View>
+        <View className={`${classPrefix}-index`}>{`${active}/${maxNo}`}</View>
       )}
       {closeIcon !== false && (
         <View
