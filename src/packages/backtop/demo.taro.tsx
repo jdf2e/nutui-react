@@ -34,6 +34,7 @@ const BackTopDemo = () => {
           scrollY
           className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
           style={demoStyle}
+          showScrollbar={false}
         >
           <View className="h2">{translated.title}</View>
           <Demo1 />

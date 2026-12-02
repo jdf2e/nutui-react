@@ -52,6 +52,7 @@ const IconDemo = () => {
       <ScrollView
         scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
       >
         <Toast
           content={state.msg}

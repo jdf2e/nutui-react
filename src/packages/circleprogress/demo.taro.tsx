@@ -48,6 +48,7 @@ const CircleProgressDemo = () => {
         className={`demo ${
           Taro.getEnv() === 'WEB' ? 'web' : ''
         } demo-circleprogress`}
+        showScrollbar={false}
       >
         <View className="h2">{translated['84aa6bce']}</View>
         <Cell style={{ justifyContent: 'center' }}>
