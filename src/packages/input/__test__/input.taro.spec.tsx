@@ -232,53 +232,56 @@ describe('Input (Taro) 聚焦与失焦兼容', () => {
   })
 
   it('聚焦任务排队后改为 disabled 或 readOnly 时，延迟聚焦回调不会生效', () => {
-    const ref1 = React.createRef<any>()
-    const { container: c1, rerender: rerender1 } = render(<Input ref={ref1} />)
-    const input1 = c1.querySelector<HTMLInputElement>('.nut-input-native')!
-    const focusSpy1 = vi.spyOn(input1, 'focus')
+    ;([{ disabled: true }, { readOnly: true }] as const).forEach(
+      (nextProps) => {
+        const ref = React.createRef<any>()
+        const { container, rerender, unmount } = render(<Input ref={ref} />)
+        const input =
+          container.querySelector<HTMLInputElement>('.nut-input-native')!
+        const focusSpy = vi.spyOn(input, 'focus')
+
+        act(() => {
+          ref.current?.focus()
+        })
+        expect(input.getAttribute('data-focus')).toBe('true')
+
+        act(() => {
+          ref.current?.focus()
+        })
+        expect(nextTickQueue).toHaveLength(1)
+
+        rerender(<Input ref={ref} {...nextProps} />)
+        expect(input.getAttribute('data-focus')).toBe('false')
+
+        act(() => {
+          flushNextTick()
+        })
+        expect(input.getAttribute('data-focus')).toBe('false')
+        expect(focusSpy).toHaveBeenCalledTimes(1)
+        unmount()
+      }
+    )
+  })
+
+  it('Web 端通过原生 focus/blur 聚焦与失焦，不入队 nextTick', () => {
+    mockedEnv.current = 'WEB'
+    const ref = React.createRef<any>()
+    const { container } = render(<Input ref={ref} />)
+    const input =
+      container.querySelector<HTMLInputElement>('.nut-input-native')!
+    const focusSpy = vi.spyOn(input, 'focus')
+    const blurSpy = vi.spyOn(input, 'blur')
 
     act(() => {
-      ref1.current?.focus()
+      ref.current?.focus()
     })
-    expect(input1.getAttribute('data-focus')).toBe('true')
-
     act(() => {
-      ref1.current?.focus()
+      ref.current?.blur()
     })
-    expect(nextTickQueue).toHaveLength(1)
 
-    rerender1(<Input ref={ref1} disabled />)
-    expect(input1.getAttribute('data-focus')).toBe('false')
-
-    act(() => {
-      flushNextTick()
-    })
-    expect(input1.getAttribute('data-focus')).toBe('false')
-    expect(focusSpy1).toHaveBeenCalledTimes(1)
-
-    const ref2 = React.createRef<any>()
-    const { container: c2, rerender: rerender2 } = render(<Input ref={ref2} />)
-    const input2 = c2.querySelector<HTMLInputElement>('.nut-input-native')!
-    const focusSpy2 = vi.spyOn(input2, 'focus')
-
-    act(() => {
-      ref2.current?.focus()
-    })
-    expect(input2.getAttribute('data-focus')).toBe('true')
-
-    act(() => {
-      ref2.current?.focus()
-    })
-    expect(nextTickQueue).toHaveLength(1)
-
-    rerender2(<Input ref={ref2} readOnly />)
-    expect(input2.getAttribute('data-focus')).toBe('false')
-
-    act(() => {
-      flushNextTick()
-    })
-    expect(input2.getAttribute('data-focus')).toBe('false')
-    expect(focusSpy2).toHaveBeenCalledTimes(1)
+    expect(focusSpy).toHaveBeenCalledTimes(1)
+    expect(blurSpy).toHaveBeenCalledTimes(1)
+    expect(nextTickQueue).toHaveLength(0)
   })
 
   it('聚焦任务排队后组件卸载时，延迟聚焦回调不会触发原生聚焦', () => {
