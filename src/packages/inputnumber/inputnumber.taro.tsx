@@ -1,10 +1,12 @@
 import React, { FunctionComponent, useEffect, useRef, useState } from 'react'
 import { Minus, Plus } from '@nutui/icons-react-taro'
 import classNames from 'classnames'
+import Taro from '@tarojs/taro'
 import { ITouchEvent, View } from '@tarojs/components'
 import { usePropsValue } from '@/hooks/use-props-value'
 import { ComponentDefaults } from '@/utils/typings'
 import { bound } from '@/utils/bound'
+import { useTheme } from '@/hooks/taro/use-theme'
 import { TaroInputNumberProps } from '@/types'
 
 const defaultProps = {
@@ -53,6 +55,8 @@ export const InputNumber: FunctionComponent<
     ...defaultProps,
     ...props,
   }
+  const theme = useTheme()
+  const isWeb = Taro.getEnv() === 'WEB'
   const classes = classNames(classPrefix, className, {
     [`${classPrefix}-disabled`]: disabled,
   })
@@ -200,12 +204,15 @@ export const InputNumber: FunctionComponent<
         type={formatter ? 'text' : type}
         ref={inputRef}
         inputMode={type === 'digit' ? 'decimal' : 'numeric'}
-        disabled={disabled}
+        disabled={isWeb ? disabled : disabled || readOnly}
         readOnly={readOnly}
         value={inputValue}
         onInput={handleInputChange}
         onBlur={handleBlur}
         onFocus={handleFocus}
+        {...(isWeb
+          ? {}
+          : ({ cursorColor: theme.primaryColor } as Record<string, unknown>))}
       />
 
       <View className={`${classPrefix}-add`} onClick={handlePlus}>
