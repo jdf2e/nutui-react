@@ -1,6 +1,7 @@
 // ----------------------------------------------------
 // 缩放系数
-:root,
+// Skyline 不支持 :root 伪类，与 page 合并会导致整条规则被丢弃，使用 html, page 兼容 H5 与小程序（含 Skyline）
+html,
 page {
   --nut-scale-f: 1;
   --nut-scale-font: var(--nut-scale-f, 1);
