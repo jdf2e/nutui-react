@@ -16,7 +16,9 @@ const ViewNode = (text: string, style: any) => {
         ...style,
       }}
     >
-      {!harmony() ? <Del style={{ marginBottom: pxTransform(8) }} /> : null}
+      {!harmony() ? (
+        <Del color={style.color} style={{ marginBottom: pxTransform(8) }} />
+      ) : null}
       <Text style={{ fontSize: pxTransform(12), color: style.color }}>
         {text}
       </Text>
@@ -48,15 +50,15 @@ const App = () => {
               })}
               {ViewNode('收藏', {
                 background: '#ffbf00',
-                color: '#FFF',
+                color: '#ffffff',
               })}
               {ViewNode('看相似', {
                 background: '#ff791a',
-                color: '#FFF',
+                color: '#ffffff',
               })}
               {ViewNode('删除', {
                 background: '#ff0f23',
-                color: '#FFF',
+                color: '#ffffff',
               })}
             </>
           </View>

@@ -52,9 +52,10 @@ export const CircleProgress: FunctionComponent<
   const refRandomId = Math.random().toString(36).slice(-8)
   const animateIdRef = useRef(0)
 
+  const diameter = Number(radius) * 2
   const styles: React.CSSProperties = {
-    height: `${Number(radius) * 2}px`,
-    width: `${Number(radius) * 2}px`,
+    height: `${diameter}px`,
+    width: `${diameter}px`,
     ...style,
   }
 
@@ -133,8 +134,15 @@ export const CircleProgress: FunctionComponent<
     const path1 = `%3Cpath d='${d}' stroke-width='${strokeWidth}' stroke-dasharray='${offset},${perimeter}' stroke-linecap='round' stroke='${transColor(
       realColor
     )}' fill='none'/%3E`
+    const svgSizeAttrs =
+      Number.isFinite(diameter) && diameter > 0
+        ? ` width='${diameter}' height='${diameter}'`
+        : ''
     return {
-      background: `url("data:image/svg+xml,%3Csvg viewBox='0 0 100 100'  xmlns='http://www.w3.org/2000/svg'%3E${pa}${path}${path1}%3C/svg%3E")`,
+      backgroundImage: `url("data:image/svg+xml,%3Csvg${svgSizeAttrs} viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E${pa}${path}${path1}%3C/svg%3E")`,
+      backgroundRepeat: 'no-repeat',
+      backgroundPosition: 'center',
+      backgroundSize: '100% 100%',
       width: '100%',
       height: '100%',
     }
