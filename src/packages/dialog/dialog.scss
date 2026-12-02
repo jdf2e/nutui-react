@@ -19,6 +19,11 @@
     position: fixed;
     max-height: 100%;
     background-color: $dialog-background;
+    /* #ifndef dynamic*/
+    transition:
+      left 0.3s ease,
+      max-width 0.3s ease;
+    /* #endif */
     -webkit-overflow-scrolling: touch;
     top: 50%;
     left: 50%;
@@ -31,19 +36,9 @@
     border-radius: $dialog-border-radius;
     animation-name: nut-fade-in;
     animation-duration: 0.3s;
-    animation-fill-mode: both;
+    animation-fill-mode: backwards;
 
     /* iPhone Duo：segment 驱动分区展示 */
-    &-segment-left,
-    &-segment-right,
-    &-segment-center {
-      /* #ifndef dynamic*/
-      transition:
-        left 0.3s ease,
-        max-width 0.3s ease;
-      /* #endif */
-    }
-
     &-segment-left {
       right: auto;
       left: 25vw;

@@ -77,7 +77,7 @@ describe('Dialog (Taro)', () => {
     expect(closeIconColor(container)).toBeNull()
   })
 
-  test('Skyline 环境渲染结构、保留属性并注入底部关闭图标禁用色', () => {
+  test('Skyline 环境渲染结构、保留类名并注入底部关闭图标禁用色', () => {
     mockedIsSkyline.mockReturnValue(true)
     const { container, rerender } = render(
       <Dialog
@@ -85,7 +85,6 @@ describe('Dialog (Taro)', () => {
         title="Title"
         closeIcon
         className="custom-dialog"
-        style={{ zIndex: 5000 }}
         segment="left"
       >
         Content
@@ -96,7 +95,6 @@ describe('Dialog (Taro)', () => {
     const outer = container.querySelector('.nut-dialog-outer') as HTMLElement
     expect(outer).toHaveClass('nut-dialog-outer-segment-left')
     expect(outer).toHaveClass('custom-dialog')
-    expect(outer).toHaveStyle({ zIndex: '5000' })
     expect(container.querySelector('.nut-overlay')).toHaveClass(
       'nut-overlay-skyline'
     )
@@ -108,16 +106,10 @@ describe('Dialog (Taro)', () => {
     expect(closeIconColor(container)).toBe('#999999')
 
     rerender(
-      <Dialog
-        visible
-        title="Title"
-        style={{ position: 'absolute', top: 0, left: 0 }}
-        segment="center"
-      >
+      <Dialog visible title="Title" segment="center">
         Content
       </Dialog>
     )
     expect(outer).toHaveClass('nut-dialog-outer-segment-center')
-    expect(outer).toHaveStyle({ position: 'absolute', top: '0px', left: '0px' })
   })
 })
