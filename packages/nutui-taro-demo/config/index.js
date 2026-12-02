@@ -259,6 +259,42 @@ const addResolveModules = (chain) => {
     .add(path.resolve(__dirname, '../../../node_modules'))
 }
 
+class PatchTextareaCursorColorPlugin {
+  constructor(webpack) {
+    this.webpack = webpack
+  }
+
+  apply(compiler) {
+    const { Compilation, sources } = this.webpack
+    compiler.hooks.thisCompilation.tap(
+      'PatchTextareaCursorColorPlugin',
+      (compilation) => {
+        compilation.hooks.processAssets.tap(
+          {
+            name: 'PatchTextareaCursorColorPlugin',
+            stage: Compilation.PROCESS_ASSETS_STAGE_REPORT,
+          },
+          (assets) => {
+            Object.keys(assets).forEach((assetName) => {
+              if (!/(^|[\\/])base\.wxml$/.test(assetName)) return
+              const raw = assets[assetName].source()
+              const source = Buffer.isBuffer(raw) ? raw.toString('utf8') : raw
+              if (typeof source !== 'string') return
+              const patched = source.replace(
+                /<textarea(?=\s)(?![^>]*\bcursor-color=)/g,
+                '<textarea cursor-color="{{i.cursorColor}}"'
+              )
+              if (patched !== source) {
+                assets[assetName] = new sources.RawSource(patched)
+              }
+            })
+          }
+        )
+      }
+    )
+  }
+}
+
 module.exports = function (merge) {
   const envConfig =
     process.env.NODE_ENV === 'development'
@@ -270,6 +306,11 @@ module.exports = function (merge) {
     ...merged.mini,
     webpackChain(chain, webpack) {
       addResolveModules(chain)
+      if (process.env.TARO_ENV === 'weapp') {
+        chain
+          .plugin('patch-textarea-cursor-color')
+          .use(PatchTextareaCursorColorPlugin, [webpack])
+      }
       if (typeof originalMiniWebpackChain === 'function') {
         originalMiniWebpackChain(chain, webpack)
       }
