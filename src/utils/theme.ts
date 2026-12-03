@@ -141,7 +141,13 @@ export const renderIconWithColor = (
   fallbackColor?: string
 ): React.ReactNode => {
   if (!React.isValidElement(icon)) return icon
-  if (!fallbackColor || (icon.props as any)?.color) return icon
+  if (
+    !fallbackColor ||
+    (icon.props as any)?.color ||
+    (icon.props as any)?.style?.color
+  ) {
+    return icon
+  }
   return React.cloneElement(icon as React.ReactElement<any>, {
     color: fallbackColor,
   })
