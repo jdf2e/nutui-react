@@ -1,3 +1,22 @@
+# v3.2.0-beta.1
+
+`2026-12-03`
+
+- :sparkles: feat(taro): 增加 Skyline 编译开关与环境判断 (#3613)
+- :sparkles: feat(taro): Popup 使用固定定位容器适配 Skyline 弹层 (#3617)
+- :sparkles: feat(taro): Demo 使用自定义导航栏 Header (#3614)
+- :sparkles: feat(Dialog): 适配 iPhone Duo 折叠屏 (#3560)
+- :bug: fix(taro): 适配 Avatar、AvatarGroup、NoticeBar 在 Skyline 下的图标主题着色与选择器，新增 useThemeColor 并更新 ConfigProvider 文档 (#3634)
+- :bug: fix(taro): 适配 Ellipsis 在 Skyline 下的测量与断行展示，并将全局主题变量选择器 `:root` 替换为 `html` 以兼容 Skyline (#3633)
+- :bug: fix(dialog): 适配 Dialog 在 Skyline 下的展示与交互 (#3632)
+- :bug: fix(taro): 适配 CircleProgress、ImagePreview、Swipe 在 Skyline 下的展示问题 (#3631)
+- :bug: fix(taro): 适配 TextArea 在 Skyline 下的聚焦与光标兼容 (#3629)
+- :bug: fix(taro): 适配 Input、InputNumber、SearchBar 在 Skyline 下的聚焦、光标颜色与布局兼容 (#3627, #3626, #3625)
+- :bug: fix(taro): 修复 Toast、BackTop 及其他组件在 Skyline 模式下图标与文字状态色丢失问题 (#3628, #3624, #3619)
+- :bug: fix(taro): Calendar 适配 Skyline 排版与滚动，解决 Demo 页面 scroll-view 无法上下滑动及启动配置问题 (#3616, #3611)
+- :bug: fix(build): 补充 Taro 打包对组件内 `use-*` hook 及 hooks 路径改写的支持 (#3630)
+- :bug: fix(icon): 按需引入 `style_icon_animate` 动画样式并修正 Uploader Taro Demo 图标导入源
+
 # v3.1.0
 
 `2026-07-07`
