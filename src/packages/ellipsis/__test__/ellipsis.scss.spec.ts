@@ -34,7 +34,8 @@ describe('ellipsis.scss', () => {
     const varIdx = textDecl.indexOf('color: var(')
     expect(literalIdx).toBeGreaterThanOrEqual(0)
     expect(varIdx).toBeGreaterThan(literalIdx)
-    expect(textDecl).toContain('display: inline')
+    expect(textDecl).toMatch(/display:\s*inline;/)
+    expect(textDecl).not.toContain('inline-block')
   })
 
   test('RTL 模式下保留 display: inline-block', () => {
@@ -43,6 +44,11 @@ describe('ellipsis.scss', () => {
       '.nut-ellipsis.nut-ellipsis-rtl .nut-ellipsis-text'
     )
     expect(rtlTextDecl).toContain('display: inline-block')
+  })
+
+  test('断行规则 .nut-ellipsis-wordbreak 定义在顶层，使副本与正文共享 word-break: break-all', () => {
+    const wordbreakDecl = declarations(css, '.nut-ellipsis-wordbreak')
+    expect(wordbreakDecl).toContain('word-break: break-all')
   })
 
   test('测量容器留在视口内透明不可见，避免 Skyline 视口外裁剪', () => {

@@ -36,6 +36,13 @@ const flushNextTick = async () => {
   }
 }
 
+const advanceAndFlush = async (ms: number) => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms)
+  })
+  await flushNextTick()
+}
+
 vi.mock('@/utils/taro/get-rect', () => ({
   getRectInMultiPlatformWithoutCache: vi.fn(
     async (el: any, harmonyId?: string) => rectHandler.current(el, harmonyId)
@@ -109,6 +116,20 @@ import { Ellipsis } from '../ellipsis.taro'
 const sampleContent =
   'NutUI3.0上线后我们研发团队也在不断的优化、测试、使用、迭代 Vue3 的相关组件，但是在跨端小程序的开发过程中，发现没有合适的组件库可以支持多端开发。为了填补这一空白，同时为了优化开发者体验，让 NutUI 能够为更多的开发者带来便利，我们决定在 NutUI 中增加小程序多端适配的能力。'
 
+const hasLoneSurrogate = (text: string) => {
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i)
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = text.charCodeAt(i + 1)
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return true
+      i++
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return true
+    }
+  }
+  return false
+}
+
 describe('Ellipsis (Taro)', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -122,18 +143,38 @@ describe('Ellipsis (Taro)', () => {
     vi.useRealTimers()
   })
 
-  it('仅渲染单个隐藏测量节点 rootContain，数字 width 同步到根节点与测量节点', () => {
-    const { container } = render(<Ellipsis content="短文本" width={100} />)
+  it('保留调用方 id，仅渲染单个隐藏测量节点 rootContain，数字 width 同步到根节点与测量节点', async () => {
+    selectorExecResults.current.push(() => [{ width: 100, height: 20 }])
+    rectHandler.current = () => ({ width: 100, height: 120 })
+
+    const { container } = render(
+      <Ellipsis id="description" content={sampleContent} width={100} />
+    )
     const root = container.querySelector('.nut-ellipsis') as HTMLElement
     const copies = container.querySelectorAll('.nut-ellipsis-copy')
 
+    expect(root.id).toBe('description')
     expect(root.style.width).toBe('100px')
     expect(copies).toHaveLength(1)
     expect((copies[0] as HTMLElement).style.width).toBe('100px')
     expect(copies[0].id).toMatch(/^rootContain/)
+    expect(copies[0]).toHaveClass('nut-ellipsis-wordbreak')
+
+    await flushNextTick()
+    expect(selectorQueries[0].selectors[0]).toMatch(/^#content/)
+
+    await advanceAndFlush(100)
+    rectHandler.current = () => ({ width: 100, height: 20 })
+    await advanceAndFlush(50)
+
+    const display = container.querySelector(
+      '.nut-ellipsis [data-taro-tag="text"]'
+    ) as HTMLElement
+    expect(display.textContent).toContain('...')
+    expect(display.textContent!.length).toBeLessThan(sampleContent.length)
   })
 
-  it('SelectorQuery 使用 size: true 与 kebab-case computedStyle，缺失 computedStyle 时同步宽度并完成多方向截断', async () => {
+  it('查询正文内容容器可用宽度且不将根节点垂直内边距计入 maxH，支持多方向截断', async () => {
     for (const cfg of [
       { direction: 'end' as const, rows: 1 },
       { direction: 'start' as const, rows: 1 },
@@ -141,11 +182,14 @@ describe('Ellipsis (Taro)', () => {
       { direction: 'start' as const, rows: 3 },
     ]) {
       selectorQueries.length = 0
-      selectorExecResults.current = [() => [{ width: 280, height: 20 }]]
-      rectHandler.current = (el: any) => ({
-        width: 280,
-        height: el?.style?.width === '280px' ? 160 : 20,
-      })
+      selectorExecResults.current = [() => [{ width: 200, height: 20 }]]
+      let callCount = 0
+      rectHandler.current = (el: any) => {
+        callCount += 1
+        if (el?.style?.width !== '200px') return { width: 0, height: 20 }
+        // 超过 rows=1 (maxH=30) 或 rows=3 (maxH=70) 后在验证轮返回适配高度
+        return { width: 200, height: callCount === 1 ? 80 : 20 }
+      }
 
       const { container, unmount } = render(
         <Ellipsis
@@ -158,18 +202,15 @@ describe('Ellipsis (Taro)', () => {
 
       expect(selectorQueries[0].fieldsArgs[0]).toEqual({
         size: true,
-        computedStyle: [
-          'line-height',
-          'padding-top',
-          'padding-bottom',
-          'font-size',
-        ],
+        computedStyle: ['line-height', 'font-size'],
       })
 
       const rootContain = container.querySelector(
         '[id^="rootContain"]'
       ) as HTMLElement
-      expect(rootContain.style.width).toBe('280px')
+      expect(rootContain.style.width).toBe('200px')
+
+      await advanceAndFlush(50)
 
       const display = container.querySelector(
         '.nut-ellipsis [data-taro-tag="text"]'
@@ -192,16 +233,19 @@ describe('Ellipsis (Taro)', () => {
     const { container } = render(<Ellipsis content="这是一段短文本" />)
     await flushNextTick()
 
-    const box = container.querySelector(
-      '.nut-ellipsis .nut-ellipsis-wordbreak'
-    ) as HTMLElement
+    const box = container.querySelector('[id^="content"]') as HTMLElement
     expect(box.style.height).toBe('auto')
     expect(box.textContent).toBe('这是一段短文本')
   })
 
-  it('逐字微调直到高度满足要求，并在字符耗尽时安全停止', async () => {
+  it('验证期间仅在隐藏副本微调，确认适配后再一次性更新可见正文，并在字符耗尽时保留至少一个省略号', async () => {
     selectorExecResults.current.push(() => [
-      { width: 100, height: 20, 'line-height': '20px', 'font-size': '14px' },
+      {
+        width: 100,
+        height: 20,
+        'line-height': '20px',
+        'font-size': '14px',
+      },
     ])
 
     let callCount = 0
@@ -210,37 +254,67 @@ describe('Ellipsis (Taro)', () => {
       return { width: 100, height: callCount <= 3 ? 60 : 20 }
     }
 
+    const longWord = 'supercalifragilisticexpialidocious1234567890'
     const { container } = render(
-      <Ellipsis content="一二三四五六七八九十甲乙丙丁" direction="end" />
+      <Ellipsis content={longWord} direction="end" />
     )
     await flushNextTick()
 
-    const initialText =
-      container.querySelector('.nut-ellipsis [data-taro-tag="text"]')
-        ?.textContent || ''
+    // 未完成验证前可见节点保持限高 20px 且不提前露出未验证的省略文本
+    const contentBox = container.querySelector('[id^="content"]') as HTMLElement
+    expect(contentBox.style.height).toBe('20px')
+    expect(contentBox.textContent).toBe(longWord)
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(200)
-    })
+    const copyEl = container.querySelector('[id^="rootContain"]') as HTMLElement
+    const firstCandidate = copyEl.textContent || ''
+    expect(firstCandidate).toContain('...')
 
-    const trimmedText =
-      container.querySelector('.nut-ellipsis [data-taro-tag="text"]')
-        ?.textContent || ''
-    expect(trimmedText.length).toBeLessThan(initialText.length)
+    await advanceAndFlush(150)
 
-    // 极端情况：高度一直超限也不会死循环
+    expect(contentBox.style.height).not.toBe('20px')
+    expect(contentBox.textContent).toContain('...')
+    expect(contentBox.textContent!.length).toBeLessThan(firstCandidate.length)
+
+    // 极端窄宽度导致正文字段全部耗尽时仍保留一个 symbol
     selectorExecResults.current = [
       () => [
-        { width: 50, height: 20, 'line-height': '20px', 'font-size': '14px' },
+        { width: 20, height: 20, 'line-height': '20px', 'font-size': '14px' },
       ],
     ]
-    rectHandler.current = () => ({ width: 50, height: 100 })
-    const { unmount } = render(<Ellipsis content="甲乙丙" direction="end" />)
+    rectHandler.current = () => ({ width: 20, height: 100 })
+    const narrow = render(<Ellipsis content="甲乙丙" direction="end" />)
     await flushNextTick()
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(1000)
-    })
-    unmount()
+    await advanceAndFlush(500)
+
+    const narrowDisplay = narrow.container.querySelector(
+      '.nut-ellipsis [data-taro-tag="text"]'
+    ) as HTMLElement
+    expect(narrowDisplay.textContent).toBe('...')
+    narrow.unmount()
+  })
+
+  it('按 Unicode 码点截断与微调 emoji 代理对，不产生残缺代理字符', async () => {
+    const emojis = '😀😀😀😀😀'
+    selectorExecResults.current.push(() => [
+      { width: 26, height: 20, 'line-height': '20px', 'font-size': '14px' },
+    ])
+    let calls = 0
+    rectHandler.current = () => {
+      calls += 1
+      return { width: 26, height: calls <= 2 ? 40 : 20 }
+    }
+
+    const { container } = render(
+      <Ellipsis content={emojis} symbol="…" direction="end" />
+    )
+    await flushNextTick()
+    await advanceAndFlush(150)
+
+    const display = container.querySelector(
+      '.nut-ellipsis [data-taro-tag="text"]'
+    ) as HTMLElement
+    expect(hasLoneSurrogate(display.textContent || '')).toBe(false)
+    expect(display.textContent).toContain('…')
   })
 
   it('展开/收起按钮使用嵌套 Text，点击触发 onChange 且阻止冒泡到 onClick', async () => {
@@ -249,7 +323,11 @@ describe('Ellipsis (Taro)', () => {
     selectorExecResults.current.push(() => [
       { width: 240, height: 20, 'line-height': '20px', 'font-size': '14px' },
     ])
-    rectHandler.current = () => ({ width: 240, height: 120 })
+    let calls = 0
+    rectHandler.current = () => {
+      calls += 1
+      return { width: 240, height: calls === 1 ? 120 : 20 }
+    }
 
     const { container } = render(
       <Ellipsis
@@ -262,6 +340,7 @@ describe('Ellipsis (Taro)', () => {
       />
     )
     await flushNextTick()
+    await advanceAndFlush(50)
 
     const action = container.querySelector('.nut-ellipsis-text') as HTMLElement
     expect(action).toBeInTheDocument()

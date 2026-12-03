@@ -35,7 +35,7 @@ const pxToNumber = (value?: string | number | null) => {
 }
 
 const getCharWidth = (ch: string, fontSize: number) => {
-  if (chineseReg.test(ch)) return fontSize
+  if (ch.length > 1 || chineseReg.test(ch)) return fontSize
   if (letterUpperReg.test(ch)) return fontSize * 0.72
   if (letterLowerReg.test(ch)) return fontSize * 0.53
   if (digitReg.test(ch)) return fontSize * 0.4
@@ -44,38 +44,38 @@ const getCharWidth = (ch: string, fontSize: number) => {
 
 const estimateWidth = (text: string, fontSize: number) => {
   let total = 0
-  for (let i = 0; i < text.length; i++) {
-    total += getCharWidth(text[i], fontSize)
+  for (const ch of text) {
+    total += getCharWidth(ch, fontSize)
   }
   return total
 }
 
 const sliceByWidth = (
-  text: string,
+  chars: string[],
   targetWidth: number,
   fontSize: number,
   fromEnd: boolean
 ) => {
-  if (targetWidth <= 0 || !text.length) return ''
+  if (targetWidth <= 0 || !chars.length) return []
   let acc = 0
   if (!fromEnd) {
     let i = 0
-    while (i < text.length) {
-      const next = acc + getCharWidth(text[i], fontSize)
+    while (i < chars.length) {
+      const next = acc + getCharWidth(chars[i], fontSize)
       if (next > targetWidth) break
       acc = next
       i++
     }
-    return text.slice(0, i)
+    return chars.slice(0, i)
   }
-  let i = text.length
+  let i = chars.length
   while (i > 0) {
-    const next = acc + getCharWidth(text[i - 1], fontSize)
+    const next = acc + getCharWidth(chars[i - 1], fontSize)
     if (next > targetWidth) break
     acc = next
     i--
   }
-  return text.slice(i)
+  return chars.slice(i)
 }
 
 const parseLineHeight = (
@@ -102,13 +102,29 @@ const parseLineHeight = (
   return fallback || Math.ceil(fontSize * 1.4) || 20
 }
 
+const getSymbolFlags = (
+  leading: string,
+  tailing: string,
+  direction: string
+) => ({
+  showLeadingSymbol: Boolean(leading) || (!tailing && direction !== 'start'),
+  showTailingSymbol: Boolean(tailing) || (!leading && direction === 'start'),
+})
+
 const formatEllipsisText = (
   leading: string,
   tailing: string,
   symbol: string,
-  expandText: string
-) =>
-  `${leading}${leading ? symbol : ''}${expandText}${tailing ? symbol : ''}${tailing}`
+  expandText: string,
+  direction: string
+) => {
+  const { showLeadingSymbol, showTailingSymbol } = getSymbolFlags(
+    leading,
+    tailing,
+    direction
+  )
+  return `${leading}${showLeadingSymbol ? symbol : ''}${expandText}${showTailingSymbol ? symbol : ''}${tailing}`
+}
 
 export const Ellipsis: FunctionComponent<
   Partial<TaroEllipsisProps> &
@@ -135,6 +151,7 @@ export const Ellipsis: FunctionComponent<
     width !== undefined && width !== '' ? Number(width) : Number.NaN
   const hasNumericWidth = !Number.isNaN(numericWidth) && numericWidth > 0
   const widthStyle = hasNumericWidth ? `${numericWidth}px` : 'auto'
+  const innerWidthStyle = hasNumericWidth ? widthStyle : '100%'
   const styleFontSize = style?.fontSize
   const styleLineHeight = style?.lineHeight
 
@@ -153,7 +170,7 @@ export const Ellipsis: FunctionComponent<
     style: { width: widthStyle },
   })
 
-  const rootRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   const copyRef = useRef<HTMLDivElement>(null)
   const uidRef = useRef(Math.random().toString(36).slice(-8))
 
@@ -178,22 +195,17 @@ export const Ellipsis: FunctionComponent<
         }
       })
 
-    const queryRoot = () =>
+    const queryContent = () =>
       new Promise<any>((resolve) => {
-        const scope = (rootRef.current as any)?._scope
+        const scope = (contentRef.current as any)?._scope
         const query = scope
           ? createSelectorQuery().in(scope)
           : createSelectorQuery()
         query
-          .select(`#root${uidRef.current}`)
+          .select(`#content${uidRef.current}`)
           .fields({
             size: true,
-            computedStyle: [
-              'line-height',
-              'padding-top',
-              'padding-bottom',
-              'font-size',
-            ],
+            computedStyle: ['line-height', 'font-size'],
           })
           .exec(([res] = []) => resolve(res))
       })
@@ -218,39 +230,35 @@ export const Ellipsis: FunctionComponent<
       await wait()
       if (cancelled) return
 
-      // 1. 获取容器实际宽度与文本计算样式
-      let rootRes: any = null
+      // 1. 获取正文容器可用宽度与文本计算样式
+      let contentRes: any = null
       let containerWidth = 0
       for (let i = 0; i < 4; i++) {
-        rootRes = await queryRoot()
+        contentRes = await queryContent()
         if (cancelled) return
-        containerWidth = hasNumericWidth
-          ? numericWidth
-          : pxToNumber(rootRes?.width)
-        if (rootRes && containerWidth > 0) break
+        containerWidth =
+          pxToNumber(contentRes?.width) || (hasNumericWidth ? numericWidth : 0)
+        if (contentRes && containerWidth > 0) break
         await wait(50)
         if (cancelled) return
       }
 
-      if (!rootRes || containerWidth <= 0) {
+      if (!contentRes || containerWidth <= 0) {
         setState({ exceeded: false, ready: true, leading: '', tailing: '' })
         return
       }
 
-      const rawFontSize = rootRes['font-size'] ?? rootRes.fontSize
+      const rawFontSize = contentRes['font-size'] ?? contentRes.fontSize
       const parsedFontSize = pxToNumber(rawFontSize)
       const fontSize = parsedFontSize > 0 ? parsedFontSize : 14
-      const rawLineHeight = rootRes['line-height'] ?? rootRes.lineHeight
+      const rawLineHeight = contentRes['line-height'] ?? contentRes.lineHeight
       const resolvedLineH = parseLineHeight(
         rawLineHeight,
         fontSize,
         pxToNumber(lineHeight)
       )
-      const paddingV =
-        pxToNumber(rootRes['padding-top'] ?? rootRes.paddingTop) +
-        pxToNumber(rootRes['padding-bottom'] ?? rootRes.paddingBottom)
       const rowCount = Math.max(1, Number(rows) || 1)
-      const maxH = Math.floor(resolvedLineH * (rowCount + 0.5) + paddingV)
+      const maxH = Math.floor(resolvedLineH * (rowCount + 0.5))
 
       const hasComputedLineH =
         rawLineHeight !== undefined &&
@@ -288,7 +296,8 @@ export const Ellipsis: FunctionComponent<
         return
       }
 
-      // 3. 估算初始截断文本
+      // 3. 按 Unicode 码点估算初始截断文本，仅更新测量副本验证
+      const chars = Array.from(content)
       const symbolStr =
         direction === 'middle'
           ? `${symbol}${expandText}${symbol}`
@@ -298,25 +307,30 @@ export const Ellipsis: FunctionComponent<
         containerWidth * rowCount -
           Math.ceil(estimateWidth(symbolStr, fontSize))
       )
-      let leading = ''
-      let tailing = ''
+      let leadingChars: string[] = []
+      let tailingChars: string[] = []
       if (direction === 'middle') {
-        leading = sliceByWidth(content, contentWidth / 2, fontSize, false)
-        tailing = sliceByWidth(content, contentWidth / 2, fontSize, true)
+        leadingChars = sliceByWidth(chars, contentWidth / 2, fontSize, false)
+        tailingChars = sliceByWidth(chars, contentWidth / 2, fontSize, true)
       } else if (direction === 'end') {
-        leading = sliceByWidth(content, contentWidth, fontSize, false)
+        leadingChars = sliceByWidth(chars, contentWidth, fontSize, false)
       } else {
-        tailing = sliceByWidth(content, contentWidth, fontSize, true)
+        tailingChars = sliceByWidth(chars, contentWidth, fontSize, true)
       }
 
-      setState({ exceeded: true, ready: false, leading, tailing })
       setMeasure({
-        text: formatEllipsisText(leading, tailing, symbol, expandText),
+        text: formatEllipsisText(
+          leadingChars.join(''),
+          tailingChars.join(''),
+          symbol,
+          expandText,
+          direction
+        ),
         style: copyStyle,
       })
 
-      // 4. 逐字微调直到高度满足 maxH
-      for (let step = 0; step < content.length; step++) {
+      // 4. 在副本中逐字微调直到高度满足 maxH，再一次性提交可见态
+      for (let step = 0; step < chars.length; step++) {
         await wait(50)
         if (cancelled) return
         const currentHeight = await measureCopyHeight()
@@ -324,29 +338,39 @@ export const Ellipsis: FunctionComponent<
         if (!currentHeight || currentHeight <= maxH) break
 
         if (direction === 'end') {
-          if (!leading) break
-          leading = leading.slice(0, -1)
+          if (!leadingChars.length) break
+          leadingChars.pop()
         } else if (direction === 'start') {
-          if (!tailing) break
-          tailing = tailing.slice(1)
+          if (!tailingChars.length) break
+          tailingChars.shift()
         } else {
-          if (!leading && !tailing) break
-          if ((step % 2 === 0 && tailing) || !leading) {
-            tailing = tailing.slice(1)
+          if (!leadingChars.length && !tailingChars.length) break
+          if ((step % 2 === 0 && tailingChars.length) || !leadingChars.length) {
+            tailingChars.shift()
           } else {
-            leading = leading.slice(0, -1)
+            leadingChars.pop()
           }
         }
 
-        setState({ exceeded: true, ready: false, leading, tailing })
         setMeasure({
-          text: formatEllipsisText(leading, tailing, symbol, expandText),
+          text: formatEllipsisText(
+            leadingChars.join(''),
+            tailingChars.join(''),
+            symbol,
+            expandText,
+            direction
+          ),
           style: copyStyle,
         })
       }
 
       if (!cancelled) {
-        setState((prev) => ({ ...prev, ready: true }))
+        setState({
+          exceeded: true,
+          ready: true,
+          leading: leadingChars.join(''),
+          tailing: tailingChars.join(''),
+        })
       }
     }
 
@@ -396,12 +420,17 @@ export const Ellipsis: FunctionComponent<
         </Text>
       )
     }
+    const { showLeadingSymbol, showTailingSymbol } = getSymbolFlags(
+      state.leading,
+      state.tailing,
+      direction
+    )
     return (
       <Text className="nut-ellipsis-wordbreak">
         {state.leading}
-        {state.leading && symbol}
+        {showLeadingSymbol ? symbol : null}
         {expandText ? renderAction(expandText, true) : null}
-        {state.tailing && symbol}
+        {showTailingSymbol ? symbol : null}
         {state.tailing}
       </Text>
     )
@@ -417,14 +446,14 @@ export const Ellipsis: FunctionComponent<
         className={classes}
         style={rootStyle}
         onClick={() => onClick?.()}
-        ref={rootRef}
-        id={`root${uidRef.current}`}
         {...(rest as any)}
       >
         <View
+          ref={contentRef}
+          id={`content${uidRef.current}`}
           className="nut-ellipsis-wordbreak"
           style={{
-            width: widthStyle,
+            width: innerWidthStyle,
             ...(!state.exceeded
               ? {
                   minHeight: '20px',
