@@ -1,4 +1,12 @@
-import React, { FunctionComponent, useState, MouseEvent } from 'react'
+import React, {
+  ForwardRefExoticComponent,
+  ForwardRefRenderFunction,
+  MouseEvent,
+  PropsWithChildren,
+  RefAttributes,
+  forwardRef,
+  useState,
+} from 'react'
 import classNames from 'classnames'
 import { View, ITouchEvent } from '@tarojs/components'
 import { Failure, Close } from '@nutui/icons-react-taro'
@@ -58,10 +66,17 @@ const defaultProps = {
   duoOverlayScope: 'window',
 } as TaroDialogProps
 
-export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
+export type TaroDialogComponent = ForwardRefExoticComponent<
+  PropsWithChildren<Partial<TaroDialogProps>> & RefAttributes<any>
+> & {
   open: typeof open
   close: typeof close
-} = (props) => {
+}
+
+const InternalDialog: ForwardRefRenderFunction<
+  any,
+  Partial<TaroDialogProps>
+> = (props, ref) => {
   const {
     params: {
       id,
@@ -322,6 +337,7 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
     const contentZIndex = (Number(zIndex) || 1200) + 1
     return (
       <Content
+        ref={ref}
         className={className}
         style={{
           zIndex: contentZIndex,
@@ -378,6 +394,11 @@ export function close(selector: string) {
   const path = useCustomEventsPath(selector)
   customEvents.trigger(path, { status: false })
 }
+
+export const BaseDialog: TaroDialogComponent = forwardRef<
+  any,
+  Partial<TaroDialogProps>
+>(InternalDialog) as TaroDialogComponent
 
 BaseDialog.displayName = 'NutDialog'
 BaseDialog.open = open
