@@ -296,12 +296,12 @@ describe('Ellipsis (Taro)', () => {
   it('按 Unicode 码点截断与微调 emoji 代理对，不产生残缺代理字符', async () => {
     const emojis = '😀😀😀😀😀'
     selectorExecResults.current.push(() => [
-      { width: 26, height: 20, 'line-height': '20px', 'font-size': '14px' },
+      { width: 40, height: 20, 'line-height': '20px', 'font-size': '14px' },
     ])
     let calls = 0
     rectHandler.current = () => {
       calls += 1
-      return { width: 26, height: calls <= 2 ? 40 : 20 }
+      return { width: 40, height: calls <= 2 ? 40 : 20 }
     }
 
     const { container } = render(
@@ -314,7 +314,73 @@ describe('Ellipsis (Taro)', () => {
       '.nut-ellipsis [data-taro-tag="text"]'
     ) as HTMLElement
     expect(hasLoneSurrogate(display.textContent || '')).toBe(false)
-    expect(display.textContent).toContain('…')
+    expect(display.textContent).toBe('😀…')
+  })
+
+  it('已展开状态下更新 content 时保留展开正文与收起按钮，不闪烁回退至 20px', async () => {
+    selectorExecResults.current.push(
+      () => [
+        { width: 240, height: 20, 'line-height': '20px', 'font-size': '14px' },
+      ],
+      () => [
+        { width: 240, height: 20, 'line-height': '20px', 'font-size': '14px' },
+      ]
+    )
+    let calls = 0
+    rectHandler.current = () => {
+      calls += 1
+      return { width: 240, height: calls % 2 === 1 ? 120 : 20 }
+    }
+
+    const { container, rerender } = render(
+      <Ellipsis
+        content={sampleContent}
+        direction="end"
+        expandText="展开"
+        collapseText="收起"
+      />
+    )
+    await flushNextTick()
+    await advanceAndFlush(50)
+
+    const expandBtn = container.querySelector(
+      '.nut-ellipsis-text'
+    ) as HTMLElement
+    await act(async () => {
+      fireEvent.click(expandBtn)
+    })
+
+    const nextContent = `更新后的长文本：${sampleContent}`
+    rerender(
+      <Ellipsis
+        content={nextContent}
+        direction="end"
+        expandText="展开"
+        collapseText="收起"
+      />
+    )
+
+    // 重新测量期间仍保持完整展开正文与“收起”按钮，不被限高到 20px
+    const contentBox = container.querySelector('[id^="content"]') as HTMLElement
+    expect(contentBox.style.height).not.toBe('20px')
+    expect(contentBox.textContent).toContain(nextContent)
+    expect(container.querySelector('.nut-ellipsis-text')).toHaveTextContent(
+      '收起'
+    )
+
+    await flushNextTick()
+    await advanceAndFlush(50)
+
+    const collapseBtn = container.querySelector(
+      '.nut-ellipsis-text'
+    ) as HTMLElement
+    await act(async () => {
+      fireEvent.click(collapseBtn)
+    })
+
+    expect(contentBox.textContent).toContain('...')
+    expect(contentBox.textContent).toContain('更新后的长文本')
+    expect(contentBox.textContent!.length).toBeLessThan(nextContent.length)
   })
 
   it('展开/收起按钮使用嵌套 Text，点击触发 onChange 且阻止冒泡到 onClick', async () => {

@@ -156,6 +156,8 @@ export const Ellipsis: FunctionComponent<
   const styleLineHeight = style?.lineHeight
 
   const [expanded, setExpanded] = useState(false)
+  const expandedRef = useRef(expanded)
+  expandedRef.current = expanded
   const [state, setState] = useState({
     exceeded: false,
     ready: false,
@@ -219,7 +221,9 @@ export const Ellipsis: FunctionComponent<
     }
 
     const run = async () => {
-      setState({ exceeded: false, ready: false, leading: '', tailing: '' })
+      if (!expandedRef.current) {
+        setState({ exceeded: false, ready: false, leading: '', tailing: '' })
+      }
       setMeasure({ text: content, style: { width: widthStyle } })
 
       if (!content) {
