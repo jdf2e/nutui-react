@@ -3,18 +3,29 @@
 
   .nut-ellipsis-text {
     cursor: pointer;
+    color: #0073ff;
     color: $ellipsis-expand-collapse-color;
-    display: inline-block;
+    display: inline;
   }
 
-  .nut-ellipsis-wordbreak {
-    word-break: break-all;
+  &.nut-ellipsis-rtl {
+    .nut-ellipsis-text {
+      display: inline-block;
+    }
   }
 }
 
+.nut-ellipsis-wordbreak {
+  word-break: break-all;
+}
+
 .nut-ellipsis-copy {
-  position: absolute;
-  top: -999999px;
+  position: fixed;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -9999;
 }
 
 .nut-ellipsis-width {
