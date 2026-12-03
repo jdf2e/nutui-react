@@ -78,3 +78,7 @@ pr-review-status.json
 .playwright-cli/
 
 .cursor/
+
+# local publish skill (personal, not for commit)
+.agents/skills/publish_nutui/
+.agents/skills/release-cli/

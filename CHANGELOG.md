@@ -1,3 +1,19 @@
+# v4.0.0-beta.15
+
+`2026-12-03`
+
+- 🏡 chore(ci): add github-copilot-hub patrol tool and upgrade CI quality gate (#3605)
+- 🤖 ci(release): 发布时直接创建 GitHub Release，移除 realease-tag.yml
+- 🤖 ci(workflow): 对齐 Release 与 Release Beta 的分支门禁发布流程
+- :sparkles: feat(cli): 增加内部使用统计 (#3618)
+- :sparkles: feat(navbar): support liquid-glass material and themed skinning (#3610)
+- :sparkles: Feat/agent ready cli (#3609)
+- :sparkles: feat(cli): 支持 --dense 极简模式、init 初始化命令与 demo intent 意图搜索，并同步更新 Agent 文档 (#3606)
+- :bug: fix(input): native height auto for taro h5 global css conflict (#3622)
+- :bug: fix(range): keep rounded release values within current bounds (#3612)
+- :bug: fix(navbar): optimize demo title layout and capsule shrink behavior
+- :bug: fix(calendar): pass previous year for December padding days in January (#3580) (#3604)
+
 # v4.0.0
 
 `2026-11-20`
