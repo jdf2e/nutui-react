@@ -2,8 +2,8 @@ name: Release CLI
 
 on:
   push:
-    tags:
-      - 'cli-v*'
+    branches:
+      - feat_v4.x
   workflow_dispatch:
     inputs:
       packages:
@@ -27,6 +27,10 @@ on:
 
 jobs:
   release-cli:
+    # 仅 workflow_dispatch，或提交信息以 "chore(cli): release" 开头的推送才会运行，其他提交整个 job 跳过
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.event.head_commit.message, 'chore(cli): release')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -38,24 +42,51 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Resolve whether to publish
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "ABORT=false" >> "$GITHUB_ENV"
+            echo "Manual dispatch: will publish CLI packages"
+            exit 0
+          fi
+          H5_VER=$(node -p "require('./packages/nutui-react-cli/package.json').version")
+          TARO_VER=$(node -p "require('./packages/nutui-react-taro-cli/package.json').version")
+          COMMIT_MESSAGE=$(git log --format=%s -n 1)
+          # 两个包版本需一致，且提交信息需包含该版本号；否则跳过发布但不标红
+          if [ "${H5_VER}" != "${TARO_VER}" ] || [[ "${COMMIT_MESSAGE}" != *"${H5_VER}"* ]]; then
+            echo "::warning::commit (${COMMIT_MESSAGE}) does not match CLI versions (h5=${H5_VER}, taro=${TARO_VER}); skip publish"
+            echo "ABORT=true" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "ABORT=false" >> "$GITHUB_ENV"
+          echo "Release commit detected: will publish ${H5_VER}"
+
+      # CI 没有 SSH 私钥：prepare-data 里写死的 git@github.com 地址改写为 HTTPS（公开仓库匿名可读）
+      - name: Rewrite SSH git URLs to HTTPS
+        run: git config --global url."https://github.com/".insteadOf "git@github.com:"
+
       - name: Install pnpm
+        if: env.ABORT != 'true'
         run: npm i -g pnpm@10
 
       # Do NOT set registry-url: empty NODE_AUTH_TOKEN would bypass OIDC and cause E404.
       - uses: actions/setup-node@v7
+        if: env.ABORT != 'true'
         with:
           # npm 12 requires Node ^22.22.2 || ^24.15.0 || >=26
           node-version: '22'
           cache: 'pnpm'
 
       - name: Upgrade npm for Trusted Publishing
+        if: env.ABORT != 'true'
         run: npm i -g npm@12
 
       - name: Install dependencies
+        if: env.ABORT != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Build & Publish @nutui/nutui-react-cli
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.packages == 'both' || inputs.packages == 'h5' }}
+        if: ${{ env.ABORT != 'true' && (github.event_name != 'workflow_dispatch' || inputs.packages == 'both' || inputs.packages == 'h5') }}
         working-directory: ./packages/nutui-react-cli
         run: |
           PKG=$(node -p "require('./package.json').name")
@@ -82,7 +113,7 @@ jobs:
           npm publish --tag "${DIST_TAG}" --access public --provenance --ignore-scripts
 
       - name: Build & Publish @nutui/nutui-react-taro-cli
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.packages == 'both' || inputs.packages == 'taro' }}
+        if: ${{ env.ABORT != 'true' && (github.event_name != 'workflow_dispatch' || inputs.packages == 'both' || inputs.packages == 'taro') }}
         working-directory: ./packages/nutui-react-taro-cli
         run: |
           PKG=$(node -p "require('./package.json').name")
