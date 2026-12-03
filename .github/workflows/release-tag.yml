@@ -1,0 +1,58 @@
+name: Create GitHub Release
+
+# 推送 v* tag 时创建 GitHub Release（只建 Release，不发 npm）
+# 正常发布时 release.yml / release-beta.yml 已经会建 Release，这里遇到已存在的会直接跳过
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release-tag:
+    if: github.repository == 'jdf2e/nutui-react'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve tag
+        id: resolve
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          PRE_FLAG=""
+          if [[ "${TAG}" == *-beta* ]]; then
+            PRE_FLAG="--prerelease"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "pre_flag=${PRE_FLAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Install pnpm
+        run: npm i -g pnpm@10
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.resolve.outputs.tag }}
+          PRE_FLAG: ${{ steps.resolve.outputs.pre_flag }}
+        run: |
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "GitHub Release ${TAG} already exists, skip"
+            exit 0
+          fi
+          rm -f .github/changelog.md
+          pnpm changelog || true
+          if [ -s ".github/changelog.md" ]; then
+            gh release create "${TAG}" --title "${TAG}" ${PRE_FLAG} --notes-file ".github/changelog.md"
+          else
+            gh release create "${TAG}" --title "${TAG}" ${PRE_FLAG} --generate-notes
+          fi

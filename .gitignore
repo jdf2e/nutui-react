@@ -76,3 +76,5 @@ pr-review-report.md
 pr-review-status.json
 
 .playwright-cli/
+
+.cursor/

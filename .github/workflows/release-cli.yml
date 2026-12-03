@@ -1,0 +1,109 @@
+name: Release CLI
+
+on:
+  push:
+    tags:
+      - 'cli-v*'
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: '选择要发布的 CLI 包'
+        required: true
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - h5
+          - taro
+      dist_tag:
+        description: 'npm dist-tag（auto 按版本号自动判断：含 - 发 beta，否则 latest）'
+        required: true
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - latest
+          - beta
+
+jobs:
+  release-cli:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Required for npm Trusted Publishing (OIDC)
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Install pnpm
+        run: npm i -g pnpm@10
+
+      # Do NOT set registry-url: empty NODE_AUTH_TOKEN would bypass OIDC and cause E404.
+      - uses: actions/setup-node@v7
+        with:
+          # npm 12 requires Node ^22.22.2 || ^24.15.0 || >=26
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Upgrade npm for Trusted Publishing
+        run: npm i -g npm@12
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build & Publish @nutui/nutui-react-cli
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.packages == 'both' || inputs.packages == 'h5' }}
+        working-directory: ./packages/nutui-react-cli
+        run: |
+          PKG=$(node -p "require('./package.json').name")
+          VER=$(node -p "require('./package.json').version")
+          if npm view "${PKG}@${VER}" version --registry https://registry.npmjs.org/ >/dev/null 2>&1; then
+            echo "${PKG}@${VER} already on npm, skip"
+            exit 0
+          fi
+
+          pnpm run build
+
+          INPUT_TAG="${{ inputs.dist_tag || 'auto' }}"
+          if [ "${INPUT_TAG}" = "auto" ]; then
+            if [[ "${VER}" == *-* ]]; then
+              DIST_TAG="beta"
+            else
+              DIST_TAG="latest"
+            fi
+          else
+            DIST_TAG="${INPUT_TAG}"
+          fi
+
+          echo "Publishing ${PKG}@${VER} with dist-tag: ${DIST_TAG}"
+          npm publish --tag "${DIST_TAG}" --access public --provenance --ignore-scripts
+
+      - name: Build & Publish @nutui/nutui-react-taro-cli
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.packages == 'both' || inputs.packages == 'taro' }}
+        working-directory: ./packages/nutui-react-taro-cli
+        run: |
+          PKG=$(node -p "require('./package.json').name")
+          VER=$(node -p "require('./package.json').version")
+          if npm view "${PKG}@${VER}" version --registry https://registry.npmjs.org/ >/dev/null 2>&1; then
+            echo "${PKG}@${VER} already on npm, skip"
+            exit 0
+          fi
+
+          pnpm run build
+
+          INPUT_TAG="${{ inputs.dist_tag || 'auto' }}"
+          if [ "${INPUT_TAG}" = "auto" ]; then
+            if [[ "${VER}" == *-* ]]; then
+              DIST_TAG="beta"
+            else
+              DIST_TAG="latest"
+            fi
+          else
+            DIST_TAG="${INPUT_TAG}"
+          fi
+
+          echo "Publishing ${PKG}@${VER} with dist-tag: ${DIST_TAG}"
+          npm publish --tag "${DIST_TAG}" --access public --provenance --ignore-scripts

@@ -22,9 +22,14 @@ jobs:
 
       - name: Resolve whether to publish
         run: |
+          VERSION=$(node -p "require('./package.json').version")
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [[ "${VERSION}" == *-beta* ]]; then
+              echo "Error: package.json version (${VERSION}) is a beta version; use Release Beta workflow instead."
+              exit 1
+            fi
             echo "ABORT=false" >> "$GITHUB_ENV"
-            echo "Manual dispatch: will publish"
+            echo "Manual dispatch: will publish stable version ${VERSION}"
             exit 0
           fi
           COMMIT_MESSAGE=$(git log --format=%s -n 1)
@@ -34,8 +39,14 @@ jobs:
           echo "Commit message: ${FILTERED_MESSAGE}"
           # Stable release only: chore(release):* and NOT a beta version
           if [[ "${FILTERED_MESSAGE}" == chore\(release\):* && "${FILTERED_MESSAGE}" != *-beta* ]]; then
+            if [[ "${VERSION}" == *-beta* ]]; then
+              # 提交信息与版本不一致：跳过发布但不标红，给出告警
+              echo "::warning::commit says stable release but package.json version (${VERSION}) is beta; skip publish"
+              echo "ABORT=true" >> "$GITHUB_ENV"
+              exit 0
+            fi
             echo "ABORT=false" >> "$GITHUB_ENV"
-            echo "Release commit detected: will publish"
+            echo "Release commit detected: will publish ${VERSION}"
           else
             echo "ABORT=true" >> "$GITHUB_ENV"
             echo "Not a stable release commit: skip publish"
@@ -112,4 +123,22 @@ jobs:
             git tag "${TAG}"
             git push origin "${TAG}"
             echo "Pushed tag ${TAG}"
+          fi
+
+      - name: Create GitHub Release
+        if: env.ABORT != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v${VERSION}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "GitHub Release ${TAG} already exists, skip"
+            exit 0
+          fi
+          pnpm changelog || true
+          if [ -s ".github/changelog.md" ]; then
+            gh release create "${TAG}" --title "${TAG}" --notes-file ".github/changelog.md"
+          else
+            gh release create "${TAG}" --title "${TAG}" --generate-notes
           fi
