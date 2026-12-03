@@ -1,0 +1,37 @@
+.github/workflows/release.yml
+  s_6a3687d372e43d::t_f839d0612373f7 127-144
+  s_6a3687d372e43d::t_b31879000ceddd 25,27-30,32,42,47,49
+  s_6a3687d372e43d::t_6ee4e99ea1a587 43-46
+.github/workflows/release-tag.yml
+  s_6a3687d372e43d::t_b785db868c986b 1-58
+.github/workflows/release-cli.yml
+  s_cb13065058c8af::t_f7954cc3381948 1-109
+.github/workflows/release-beta.yml
+  s_6a3687d372e43d::t_937670d06acbea 25,27-30,32,41,46,48
+  s_6a3687d372e43d::t_ae81a6c284bc52 42-45
+  s_6a3687d372e43d::t_d59dcab073f3a2 126-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "0394a45b5d29cbfc537633c62132970000ab2374",
+  "prompts": {},
+  "sessions": {
+    "s_6a3687d372e43d": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "e3cb53f0-0b4f-4b40-ae8d-15f18d6b32e9",
+        "model": "default"
+      },
+      "human_author": "songchenglin3 <353833373@qq.com>"
+    },
+    "s_cb13065058c8af": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "1cfc2122-41fd-47e5-b6b5-8e489e1cea28",
+        "model": "default"
+      },
+      "human_author": "songchenglin3 <353833373@qq.com>"
+    }
+  }
+}
