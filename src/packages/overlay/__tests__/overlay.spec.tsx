@@ -11,6 +11,7 @@ test('should change z-index when using z-index prop', () => {
   // @ts-ignore
   expect(getByTestId('overlay-zindex')).toMatchInlineSnapshot(`
     <div
+      arialabel="蒙层"
       class="nut-overlay"
       data-testid="overlay-zindex"
       style="z-index: 99;"
@@ -55,4 +56,26 @@ test('content test', () => {
     </Overlay>
   )
   expect(container).toMatchSnapshot()
+})
+
+test('should sync css animation duration with duration prop', () => {
+  const { getByTestId } = render(
+    <Overlay data-testid="overlay-duration" visible duration={1000} />
+  )
+  expect(
+    getByTestId('overlay-duration').style.getPropertyValue(
+      '--nutui-overlay-animation-duration'
+    )
+  ).toBe('1000ms')
+})
+
+test('should not set css animation duration when using default duration', () => {
+  const { getByTestId } = render(
+    <Overlay data-testid="overlay-default-duration" visible />
+  )
+  expect(
+    getByTestId('overlay-default-duration').style.getPropertyValue(
+      '--nutui-overlay-animation-duration'
+    )
+  ).toBe('')
 })

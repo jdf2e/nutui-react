@@ -61,7 +61,6 @@ export const Swipe = forwardRef<
     offset: 0,
     dragging: false,
   })
-
   const [actionWidth, updateState] = useRefState({
     left: 0,
     right: 0,
@@ -133,32 +132,31 @@ export const Swipe = forwardRef<
   }
 
   const onTouchMove = (event: BaseEventOrig<HTMLDivElement>) => {
-    if (props.disabled) {
-      return
-    }
-
+    if (props.disabled) return
     touch.move(event)
     props.onTouchMove?.(event)
     if (touch.isHorizontal()) {
       lockClick.current = true
-      const newState = { ...state, dragging: true }
       const isEdge = !opened || touch.deltaX.current * startOffset.current < 0
       if (isEdge) {
         preventDefault(event, true)
       }
-
-      newState.offset = rangeCalculation(
+      const offset = rangeCalculation(
         touch.deltaX.current + startOffset.current,
         -actionWidth.current.right || 0,
         actionWidth.current.left || 0
       )
-      setState(newState)
+      setState((prevState) => ({
+        ...prevState,
+        dragging: true,
+        offset: Number(offset) || 0,
+      }))
     }
   }
 
   const onTouchEnd = (event: BaseEventOrig<HTMLDivElement>) => {
     if (state.dragging) {
-      setState((v) => ({ ...v, dragging: false }))
+      setState((prevState) => ({ ...prevState, dragging: false }))
       toggle(state.offset > 0 ? 'left' : 'right')
       setTimeout(() => {
         lockClick.current = false
@@ -185,19 +183,29 @@ export const Swipe = forwardRef<
       side === 'left' ? actionWidth.current.left : -actionWidth.current.right
     const name = props.name as number | string
     props.onOpen?.({ name, position: side })
-    setState((v) => ({ ...v, offset: Number(offset) || 0 }))
+
+    setState((prevState) => ({
+      ...prevState,
+      offset: Number(offset) || 0,
+    }))
   }
 
-  const close = (position?: PositionX) => {
-    if (opened.current) {
-      opened.current = false
-      props.onClose?.({
-        name: props.name as number | string,
-        position: position || 'left',
-      })
-    }
-    setState((v) => ({ ...v, offset: 0 }))
-  }
+  const close = useCallback(
+    (position?: PositionX) => {
+      if (opened.current) {
+        opened.current = false
+        props.onClose?.({
+          name: props.name as number | string,
+          position: position || 'left',
+        })
+      }
+      setState((prevState) => ({
+        ...prevState,
+        offset: 0,
+      }))
+    },
+    [props]
+  )
 
   const rangeCalculation = (
     num: number | string,
@@ -240,8 +248,12 @@ export const Swipe = forwardRef<
   }))
 
   useEffect(() => {
-    if (harmony()) return
-
+    if (
+      typeof document === 'undefined' ||
+      typeof document.addEventListener !== 'function'
+    )
+      return
+    // 并没有生效
     const handler: any = (event: { target: Node | null }) => {
       const targets = [root]
       if (
@@ -256,11 +268,10 @@ export const Swipe = forwardRef<
     }
 
     document.addEventListener('touchstart', handler)
-
     return () => {
       document.removeEventListener('touchstart', handler)
     }
-  }, [])
+  }, [close])
 
   return (
     <View
