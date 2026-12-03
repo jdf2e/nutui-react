@@ -52,6 +52,13 @@ describe('ThemeConfig', () => {
     expect(result.props.color).toBe('green')
   })
 
+  it('should preserve existing style.color on icon element without injecting color', () => {
+    const icon = React.createElement('div', { style: { color: '#00ff00' } })
+    const result = renderIconWithColor(icon, '#ff0f23') as React.ReactElement
+    expect(result.props.color).toBeUndefined()
+    expect(result.props.style.color).toBe('#00ff00')
+  })
+
   it('setTheme 更新色值时通知订阅者，并可取消订阅', () => {
     const listener = vi.fn()
     const unsubscribe = subscribeTheme(listener)

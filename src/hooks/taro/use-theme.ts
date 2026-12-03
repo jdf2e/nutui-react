@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { CSSProperties, useEffect, useMemo } from 'react'
 import {
   hasThemeOverride,
   resolveThemeColors,
@@ -39,7 +39,7 @@ const PROVIDER_TOKEN_MAP: Record<keyof ThemeConfig, string[]> = {
 }
 
 const pickProviderColor = (
-  providerTheme: Record<string, string>,
+  providerTheme: Record<string, any>,
   candidates: string[]
 ): string | undefined => {
   for (let i = 0; i < candidates.length; i++) {
@@ -96,4 +96,22 @@ export function useTheme(): ThemeColors {
     )
     return merged || baseColors
   }, [baseColors, useDefault, providerTheme])
+}
+
+/**
+ * 获取组件自定义 CSS 变量对应的内联色值（仅 Skyline / 鸿蒙端生效）
+ */
+export function useThemeColor(
+  defaultColor: string,
+  tokens?: string[],
+  style?: CSSProperties
+): string | undefined {
+  const { theme: providerTheme } = useConfig()
+  const useDefault = useMemo(() => isSkyline() || harmony(), [])
+  if (!useDefault) return undefined
+  return (
+    (tokens && style && pickProviderColor(style, tokens)) ||
+    (tokens && providerTheme && pickProviderColor(providerTheme, tokens)) ||
+    defaultColor
+  )
 }
