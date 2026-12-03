@@ -18,11 +18,12 @@ NutUI-React 可以通过 [CSS 变量](https://developer.mozilla.org/zh-CN/docs/W
 
 你可以直接在代码中覆盖这些 CSS 变量，Button 组件的样式会随之发生改变：
 
-> 小程序不存在 `:root` 元素，只能在 page 根元素里覆盖 CSS 变量。
+> 小程序不存在 `:root` 元素，只能在 `page` 根元素里覆盖 CSS 变量；在微信小程序 **Skyline** 模式下 `:root` 属于非法伪类，若写成 `:root, page` 会导致整条规则被丢弃，需统一使用 `html, page`（纯小程序端可直接使用 `page`）。
 
 ```css
 /* 添加这段样式后，Primary Button 会变成绿色 */
-:root {
+html,
+page {
   --nutui-color-primary: green;
   --nutui-color-primary-stop-1: green;
   --nutui-color-primary-stop-2: green;
@@ -93,7 +94,7 @@ resetTheme()
 NutUI-React 支持的 CSS 变量如下：
 
 ```css
-:root,
+html,
 page {
   --nutui-color-primary: #FF0F23;
   // 主要内容用色，常用语常规标题内容、细文浏览、常规按钮文字以及图表引导。
