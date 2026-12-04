@@ -89,6 +89,7 @@ import { Popup } from '@nutui/nutui-react'
 | closeIcon | Custom Icon | `ReactNode` | `close` |
 | resizable | Enable vertical resizing of the popup | `boolean` | `false` |
 | minHeight | Minimum height of the popup | `string` | `26%` |
+| closeAriaLabel | The `aria-label` of the close icon | `string` | `-` |
 | left | The left of title | `ReactNode` | `-` |
 | title | The center of title | `ReactNode` | `-` |
 | top | The top of popup | `ReactNode` | `-` |

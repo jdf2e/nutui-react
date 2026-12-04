@@ -1,18 +1,21 @@
 import React, {
   forwardRef,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useRef,
   useState,
 } from 'react'
 import { Input as TaroInput, View } from '@tarojs/components'
 import { MaskClose } from '@nutui/icons-react-taro'
-import Taro, { getEnv } from '@tarojs/taro'
+import Taro, { nextTick } from '@tarojs/taro'
+import classNames from 'classnames'
 import { BaseEventOrig } from '@tarojs/components/types/common'
 import { formatNumber } from './utils'
 import { useConfig, useRtl } from '@/packages/configprovider/index.taro'
 import { ComponentDefaults } from '@/utils/typings'
 import { usePropsValue } from '@/hooks/use-props-value'
+import { useTheme } from '@/hooks/taro/use-theme'
 import { InputFormatTrigger, TaroInputProps } from '@/types'
 
 const ENV_TYPE = {
@@ -50,6 +53,7 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
   const classPrefix = 'nut-input'
 
   const rtl = useRtl()
+  const theme = useTheme()
   const { locale } = useConfig()
   const {
     focus,
@@ -90,46 +94,92 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
   })
   const inputRef = useRef<HTMLInputElement>(null)
   const [active, setActive] = useState(false)
+  const isWeb = Taro.getEnv() === 'WEB'
+  const canFocus = !disabled && !readOnly
+  const [focused, setFocused] = useState(
+    () => canFocus && Boolean(focus ?? autoFocus)
+  )
+  const focusStateRef = useRef({ focused, canFocus, version: 0 })
+  if (!isWeb) focusStateRef.current.focused = focused
+  focusStateRef.current.canFocus = canFocus
 
-  // 兼容H5和小程序获取原生input标签
-  const getNativeInput = () => {
-    if (Taro.getEnv() === 'WEB') {
-      const taroInputCoreEl = inputRef.current as HTMLElement
-      const inputEl = taroInputCoreEl.querySelector('input')
-      return inputEl
+  const setNativeFocus = useCallback(
+    (nextFocused: boolean) => {
+      const state = focusStateRef.current
+      state.version += 1
+      const version = state.version
+      const target = nextFocused && canFocus
+      if (isWeb) {
+        const el = inputRef.current as HTMLElement | null
+        const nativeInput = el?.querySelector('input') ?? el
+        if (target) {
+          nativeInput?.focus()
+        } else {
+          nativeInput?.blur()
+        }
+        return
+      }
+      if (!target || !state.focused) {
+        state.focused = target
+        setFocused(target)
+        if (target) {
+          inputRef.current?.focus?.()
+        } else {
+          inputRef.current?.blur?.()
+        }
+        return
+      }
+      setFocused(false)
+      nextTick(() => {
+        if (!state.canFocus || state.version !== version) return
+        state.focused = true
+        setFocused(true)
+        inputRef.current?.focus?.()
+      })
+    },
+    [canFocus, isWeb]
+  )
+
+  useEffect(() => {
+    const state = focusStateRef.current
+    if (!canFocus) {
+      state.version += 1
+      state.focused = false
+      if (!isWeb) setFocused(false)
+    } else {
+      const propFocus = focus ?? (autoFocus ? true : undefined)
+      if (propFocus !== undefined && (isWeb || !propFocus || !state.focused)) {
+        setNativeFocus(propFocus)
+      }
     }
-    return inputRef.current
-  }
+    return () => {
+      state.version += 1
+    }
+  }, [focus, autoFocus, canFocus, isWeb, setNativeFocus])
 
   useImperativeHandle(ref, () => {
     return {
       clear: () => {
         setValue('')
       },
-      focus: () => {
-        const nativeInput = getNativeInput()
-        nativeInput?.focus()
-      },
-      blur: () => {
-        const nativeInput = getNativeInput()
-        nativeInput?.blur()
-      },
+      focus: () => setNativeFocus(true),
+      blur: () => setNativeFocus(false),
       get nativeElement() {
         return inputRef.current
       },
     }
-  })
+  }, [setNativeFocus, setValue])
 
-  const inputClass = useCallback(() => {
-    return [
-      classPrefix,
-      `${disabled ? `${classPrefix}-disabled` : ''}`,
-      readOnly ? `${classPrefix}-readonly` : '',
-      `${plain ? `${classPrefix}-plain` : `${classPrefix}-container`}`,
-    ]
-      .filter(Boolean)
-      .join(' ')
-  }, [disabled])
+  const inputClass = classNames(
+    classPrefix,
+    {
+      [`${classPrefix}-disabled`]: disabled,
+      [`${classPrefix}-readonly`]: readOnly,
+      [`${classPrefix}-plain`]: plain,
+      [`${classPrefix}-container`]: !plain,
+    },
+    className
+  )
 
   const [, updateState] = React.useState()
   const forceUpdate = React.useCallback(() => updateState({} as any), [])
@@ -152,7 +202,9 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
   }
 
   const handleFocus = (event: any) => {
-    if (Taro.getEnv() === 'WEB') {
+    focusStateRef.current.focused = true
+    if (!isWeb) setFocused(true)
+    if (isWeb) {
       const val: any = (event.target as any).value
       onFocus && onFocus(val)
     } else {
@@ -167,13 +219,16 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
   }
 
   const handleBlur = (event: any) => {
-    const val =
-      Taro.getEnv() === 'WEB' ? (event.target as any).value : event.detail.value
+    focusStateRef.current.focused = false
+    if (!isWeb) setFocused(false)
+    const val = isWeb
+      ? (event.target as any)?.value
+      : (event.detail?.value ?? (event.target as any)?.value ?? value)
     updateValue(val, 'onBlur')
     setTimeout(() => setActive(false), 200)
   }
   const inputType = (type: any) => {
-    if (getEnv() === ENV_TYPE.WEB) {
+    if (isWeb) {
       if (type === 'digit') return 'text'
       if (type === 'number') return 'tel'
     } else if (type === 'password') {
@@ -190,10 +245,17 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
   }
   return (
     <View
-      className={`${inputClass()}  ${className || ''}`}
+      className={inputClass}
       style={style}
       onClick={(e) => {
-        onClick && onClick(e)
+        if (
+          !focusStateRef.current.focused &&
+          e?.target &&
+          e.target === e.currentTarget
+        ) {
+          setNativeFocus(true)
+        }
+        onClick?.(e)
       }}
     >
       <TaroInput
@@ -211,7 +273,12 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
         placeholderClass={`${classPrefix}-placeholder`}
         disabled={disabled}
         value={value}
-        focus={autoFocus || focus}
+        {...(isWeb
+          ? { autoFocus: Boolean(autoFocus || focus) }
+          : {
+              focus: focused,
+              cursorColor: rest.cursorColor ?? theme.primaryColor,
+            })}
         confirmType={confirmType}
         onBlur={handleBlur}
         onFocus={handleFocus}

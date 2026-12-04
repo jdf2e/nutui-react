@@ -97,8 +97,10 @@ const InputDemo = () => {
     <>
       <Header />
       <ScrollView
+        scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
         style={{ paddingBottom: '20px' }}
+        showScrollbar={false}
       >
         <View className="h2">{translated.basic}</View>
         <Demo1 />

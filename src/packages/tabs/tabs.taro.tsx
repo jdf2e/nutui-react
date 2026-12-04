@@ -12,6 +12,7 @@ import { useUuid } from '@/hooks/use-uuid'
 import { useRtl } from '../configprovider/configprovider.taro'
 import { TabsTitle, TaroTabsProps } from '@/types'
 import { td } from '@/utils/taro/platform'
+import { useTheme } from '@/hooks/taro/use-theme'
 
 const defaultProps = {
   ...ComponentDefaults,
@@ -28,6 +29,7 @@ export const Tabs: FunctionComponent<Partial<TaroTabsProps>> & {
   TabPane: typeof TabPane
 } = (props) => {
   const rtl = useRtl()
+  const theme = useTheme()
   const {
     activeColor,
     tabStyle,
@@ -48,6 +50,7 @@ export const Tabs: FunctionComponent<Partial<TaroTabsProps>> & {
   } = { ...defaultProps, ...props }
 
   const uuid = useUuid()
+  const tabsRef = useRef<any>(null)
 
   const [value, setValue] = usePropsValue<string | number>({
     value: outerValue,
@@ -56,7 +59,6 @@ export const Tabs: FunctionComponent<Partial<TaroTabsProps>> & {
   })
 
   const titleItemsRef = useRef<HTMLDivElement[]>([])
-  const tabsRef = useRef<any>(null)
 
   const getTitles = () => {
     const titles: TabsTitle[] = []
@@ -104,8 +106,10 @@ export const Tabs: FunctionComponent<Partial<TaroTabsProps>> & {
 
   const getRect = (selector: string) => {
     return new Promise((resolve) => {
-      createSelectorQuery()
-        .in(tabsRef.current?._scope || tabsRef.current)
+      const query = createSelectorQuery()
+      const scope = tabsRef.current?._scope
+      const scopedQuery = scope ? query.in(scope) : query
+      scopedQuery
         .select(selector)
         .boundingClientRect()
         .exec((rect = []) => {
@@ -115,8 +119,10 @@ export const Tabs: FunctionComponent<Partial<TaroTabsProps>> & {
   }
   const getAllRect = (selector: string) => {
     return new Promise((resolve) => {
-      createSelectorQuery()
-        .in(tabsRef.current?._scope || tabsRef.current)
+      const query = createSelectorQuery()
+      const scope = tabsRef.current?._scope
+      const scopedQuery = scope ? query.in(scope) : query
+      scopedQuery
         .selectAll(selector)
         .boundingClientRect()
         .exec((rect = []) => {
@@ -232,7 +238,7 @@ export const Tabs: FunctionComponent<Partial<TaroTabsProps>> & {
   }
 
   return (
-    <View className={classes} {...rest} ref={tabsRef}>
+    <View className={classes} ref={tabsRef} {...rest}>
       <ScrollView
         enableFlex
         scrollX={direction === 'horizontal'}
@@ -282,7 +288,10 @@ export const Tabs: FunctionComponent<Partial<TaroTabsProps>> & {
                         // @ts-ignore
                         ariaHidden
                       >
-                        <JoySmile color={activeColor} />
+                        <JoySmile
+                          color={activeColor || theme.primaryColor}
+                          className={`${classPrefix}-titles-item-smile-icon`}
+                        />
                       </View>
                     )}
                     <View

@@ -17,6 +17,7 @@ import {
 import { useLockScrollTaro } from '@/hooks/taro/use-lock-scoll'
 import { useDuoLayout } from '@/hooks/taro/use-duo-layout'
 import { resolveDuoMaskColor } from '@/utils/taro/duo-dialog-appearance'
+import { useTheme } from '@/hooks/taro/use-theme'
 import { mergeProps } from '@/utils/merge-props'
 
 const resolveSegmentSide = (
@@ -103,6 +104,7 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
   } = useParams(mergeProps(defaultProps, props))
   const classPrefix = 'nut-dialog'
   const { locale } = useConfig()
+  const theme = useTheme()
   const [loading, setLoading] = useState(false)
 
   const duoLayout = useDuoLayout(
@@ -295,7 +297,10 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
       closeIconPosition !== 'bottom' ? (
         <Close {...({ 'aria-hidden': true } as any)} />
       ) : (
-        <Failure {...({ 'aria-hidden': true } as any)} />
+        <Failure
+          {...({ 'aria-hidden': true } as any)}
+          color={theme.disabledColor}
+        />
       )
     return (
       <View

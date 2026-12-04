@@ -52,7 +52,11 @@ const BadgeDemo = () => {
   return (
     <>
       <Header />
-      <ScrollView className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}>
+      <ScrollView
+        scrollY
+        className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
+      >
         <View className="h2">{translated['8ab98966']}</View>
         <Demo1 />
         <View className="h2">{translated['1e7a2282']}</View>

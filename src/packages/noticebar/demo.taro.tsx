@@ -51,8 +51,10 @@ const NoticeBarDemo = () => {
     <>
       <Header />
       <ScrollView
+        scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
         style={{ paddingBottom: '30px' }}
+        showScrollbar={false}
       >
         <View className="h2">{translated.basic}</View>
         <Demo1 />

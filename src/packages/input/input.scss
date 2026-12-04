@@ -4,6 +4,7 @@
   flex-direction: row;
   flex-wrap: nowrap;
   flex: 1;
+  min-width: 0;
   align-items: center;
   font-size: $input-font-size;
   box-sizing: border-box;
@@ -18,10 +19,11 @@
     color: $color-text-disabled;
     width: 14px;
     height: 14px;
-    font-size: 14px;
+    font-size: $font-size-base;
   }
   &-container {
-    height: 38px;
+    min-height: 38px;
+    height: auto;
     padding: $input-padding;
     background-color: $input-background-color;
     border-radius: $input-border-radius;
@@ -30,8 +32,15 @@
 }
 
 .nut-input-native {
+  display: block;
   flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: $input-lineheight;
+  line-height: $input-lineheight;
   color: $input-color;
+  caret-color: $color-primary;
   font-size: $input-font-size;
   padding: 0;
   border: 0;

@@ -37,7 +37,9 @@ const DragDemo = () => {
     <>
       <Header />
       <ScrollView
+        scrollY
         className={`demo ${isTaroWeb ? 'web' : 'drag-full demo-bg-full'}`}
+        showScrollbar={false}
       >
         <View className="h2">{translated.basic}</View>
         <Demo1 />

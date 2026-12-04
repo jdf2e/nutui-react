@@ -14,6 +14,8 @@ import { useUuid } from '@/hooks/use-uuid'
 import { getRectInMultiPlatform } from '@/utils/taro/get-rect'
 import { ComponentDefaults } from '@/utils/typings'
 import { useRtl } from '@/packages/configprovider/index.taro'
+import { useThemeColor } from '@/hooks/taro/use-theme'
+import { renderIconWithColor } from '@/utils/theme'
 import { TaroNoticeBarProps } from '@/types'
 
 const defaultProps = {
@@ -26,7 +28,7 @@ const defaultProps = {
   content: '',
   closeable: false,
   wrap: false,
-  leftIcon: <Notice size={16} />,
+  leftIcon: <Notice />,
   rightIcon: null,
   right: null,
   delay: 1,
@@ -65,6 +67,12 @@ export const NoticeBar: FunctionComponent<
     ...defaultProps,
     ...props,
   }
+
+  const iconColor = useThemeColor(
+    '#d9500b',
+    ['nutuiNoticebarColor', '--nutui-noticebar-color'],
+    style
+  )
 
   const classPrefix = 'nut-noticebar'
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -465,11 +473,13 @@ export const NoticeBar: FunctionComponent<
     return (
       <>
         {leftIcon ? (
-          <View className="nut-noticebar-box-left-icon">{leftIcon}</View>
+          <View className="nut-noticebar-box-left-icon">
+            {renderIconWithColor(leftIcon, iconColor)}
+          </View>
         ) : null}
       </>
     )
-  }, [leftIcon])
+  }, [leftIcon, iconColor])
 
   const renderRight = useCallback(
     () => (
@@ -490,12 +500,19 @@ export const NoticeBar: FunctionComponent<
             className="nut-noticebar-box-right-icon"
             onClick={handleClickIcon}
           >
-            {rightIcon || <Close size={12} />}
+            {rightIcon ? (
+              renderIconWithColor(rightIcon, iconColor)
+            ) : (
+              <Close
+                className="nut-noticebar-box-right-icon-default"
+                color={iconColor}
+              />
+            )}
           </View>
         ) : null}
       </>
     ),
-    [rightIcon, closeable, handleClickIcon]
+    [rightIcon, closeable, handleClickIcon, iconColor]
   )
 
   return (

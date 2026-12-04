@@ -77,9 +77,13 @@ export const Avatar: FunctionComponent<Partial<TaroAvatarProps>> & {
   })
 
   const cls = classNames(classPrefix, classes, className, nativeClasses)
+  const customSize =
+    !size || sizeValue.indexOf(size) > -1
+      ? ''
+      : pxTransform(parseInt(String(size), 10))
   const styles: React.CSSProperties = {
-    width: sizeValue.indexOf(size) > -1 ? '' : pxTransform(parseInt(size)),
-    height: sizeValue.indexOf(size) > -1 ? '' : pxTransform(parseInt(size)),
+    width: customSize,
+    height: customSize,
     backgroundColor: `${background}`,
     color,
     [harmony() ? 'marginRight' : 'marginLeft']:
@@ -147,7 +151,7 @@ export const Avatar: FunctionComponent<Partial<TaroAvatarProps>> & {
                 <View className="nut-avatar-text">
                   {React.cloneElement<any>(icon, {
                     ...icon.props,
-                    color,
+                    color: props.color ?? (icon.props as any)?.color ?? color,
                     className: `${icon.props.className || ''} nut-avatar-icon nut-avatar-${groupSize || size || 'normal'}-icon`,
                   })}
                 </View>
@@ -164,6 +168,7 @@ export const Avatar: FunctionComponent<Partial<TaroAvatarProps>> & {
                 <View className="nut-avatar-text">
                   <User
                     ariaHidden
+                    color={color}
                     style={{ color }}
                     className={`nut-avatar-icon nut-avatar-${groupSize || size || 'normal'}-icon`}
                   />

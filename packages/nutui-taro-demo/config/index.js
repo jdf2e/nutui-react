@@ -137,7 +137,9 @@ const config = {
       silenceDeprecations: ['import', 'legacy-js-api'],
     },
   },
-  defineConstants: {},
+  defineConstants: {
+    'process.env.SKYLINE': JSON.stringify(process.env.SKYLINE || ''),
+  },
   copy: {
     patterns: [],
     options: {},
@@ -259,9 +261,69 @@ const config = {
   isWatch: true,
 }
 
-module.exports = function (merge) {
-  if (process.env.NODE_ENV === 'development') {
-    return merge({}, config, require('./dev'))
+const addResolveModules = (chain) => {
+  chain.resolve.modules
+    .add('node_modules')
+    .add(path.resolve(__dirname, '../node_modules'))
+    .add(path.resolve(__dirname, '../../../node_modules'))
+}
+
+class PatchTextareaCursorColorPlugin {
+  constructor(webpack) {
+    this.webpack = webpack
   }
-  return merge({}, config, require('./prod'))
+
+  apply(compiler) {
+    const { Compilation, sources } = this.webpack
+    compiler.hooks.thisCompilation.tap(
+      'PatchTextareaCursorColorPlugin',
+      (compilation) => {
+        compilation.hooks.processAssets.tap(
+          {
+            name: 'PatchTextareaCursorColorPlugin',
+            stage: Compilation.PROCESS_ASSETS_STAGE_REPORT,
+          },
+          (assets) => {
+            Object.keys(assets).forEach((assetName) => {
+              if (!/(^|[\\/])base\.wxml$/.test(assetName)) return
+              const raw = assets[assetName].source()
+              const source = Buffer.isBuffer(raw) ? raw.toString('utf8') : raw
+              if (typeof source !== 'string') return
+              const patched = source.replace(
+                /<textarea(?=\s)(?![^>]*\bcursor-color=)/g,
+                '<textarea cursor-color="{{i.cursorColor}}"'
+              )
+              if (patched !== source) {
+                assets[assetName] = new sources.RawSource(patched)
+              }
+            })
+          }
+        )
+      }
+    )
+  }
+}
+
+module.exports = function (merge) {
+  const envConfig =
+    process.env.NODE_ENV === 'development'
+      ? require('./dev')
+      : require('./prod')
+  const merged = merge({}, config, envConfig)
+  const originalMiniWebpackChain = merged.mini?.webpackChain
+  merged.mini = {
+    ...merged.mini,
+    webpackChain(chain, webpack) {
+      addResolveModules(chain)
+      if (process.env.TARO_ENV === 'weapp') {
+        chain
+          .plugin('patch-textarea-cursor-color')
+          .use(PatchTextareaCursorColorPlugin, [webpack])
+      }
+      if (typeof originalMiniWebpackChain === 'function') {
+        originalMiniWebpackChain(chain, webpack)
+      }
+    },
+  }
+  return merged
 }

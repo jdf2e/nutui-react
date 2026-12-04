@@ -27,9 +27,11 @@ const SignatureDemo = () => {
     <>
       <Header />
       <ScrollView
+        scrollY
         className={`demo demo-signature demo-taro-signature ${
           Taro.getEnv() === 'WEB' ? 'web' : ''
         }`}
+        showScrollbar={false}
       >
         <View className="h2">{translated.basic}</View>
         <Demo1 />

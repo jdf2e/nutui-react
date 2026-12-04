@@ -93,6 +93,7 @@ const InternalQuickEnter: ForwardRefRenderFunction<
             onCancelEvent()
           }}
         >
+          {/* @ts-ignore */}
           {closeIcon || <Close ariaLabel={locale.close} />}
         </View>
       </View>

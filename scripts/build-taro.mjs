@@ -7,6 +7,7 @@ import scss from 'postcss-scss'
 import { copy } from 'fs-extra'
 import { deleteAsync } from 'del'
 import { fileURLToPath } from 'url'
+import { createRequire } from 'node:module'
 import { execSync } from 'child_process'
 import { access, mkdir, readFile, writeFile } from 'fs/promises'
 import { basename, dirname, extname, join, relative, resolve } from 'path'
@@ -18,6 +19,8 @@ import { generate } from './build-theme-typings.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
+const require = createRequire(import.meta.url)
+const pxToScalePxInComponentScss = require('./px-to-scale-px-in-component-scss.cjs')
 const dist = 'release/taro/dist'
 const filePath = resolve(__dirname, '../package.json')
 const packageJson = JSON.parse(readFileSync(filePath, 'utf8'))
@@ -83,6 +86,7 @@ async function buildES(p) {
       'src/packages/**/types.ts',
       'src/packages/**/context.ts',
       'src/packages/**/utils.ts',
+      'src/packages/**/use-*.ts',
       'src/utils/**/*.{ts,tsx}',
       'src/hooks/**/*.{ts,tsx}',
       'src/types/**/*.{ts,tsx}',
@@ -128,7 +132,10 @@ async function buildES(p) {
     await dest(join(`${dist}/es`, writePath.replace('../src/', '')), code.code)
   }
 
-  const files = await glob([`${dist}/es/packages/**/*.js`])
+  const files = await glob([
+    `${dist}/es/packages/**/*.js`,
+    `${dist}/es/hooks/**/*.js`,
+  ])
   for (const file of files) {
     const result = transform(
       {
@@ -200,6 +207,7 @@ async function buildDeclaration() {
     `${dist}/types/src/packages/**/types.d.ts`,
     `${dist}/types/src/packages/**/context.d.ts`,
     `${dist}/types/src/packages/**/utils.d.ts`,
+    `${dist}/types/src/packages/**/use-*.d.ts`,
     `${dist}/types/src/locales/*.d.ts`,
     `${dist}/types/src/utils/**/*.d.ts`,
     `${dist}/types/src/hooks/**/*.d.ts`,
@@ -368,16 +376,21 @@ async function copyStyles() {
 // 构建样式
 async function buildCSS(themeName = '') {
   const componentScssFiles = await glob(['src/packages/**/*.scss'], {
-    ignore: ['src/packages/**/demo.scss'],
+    ignore: [
+      'src/packages/**/demo.scss',
+      // demo 专用全量 bundle，不参与 npm 按组件发包
+      'src/packages/nutui.react.scss.taro.bundle.scss',
+    ],
   })
 
   const variables = await readFile(
     join(__dirname, `../src/styles/variables${themeName ? `-${themeName}` : ''}.scss`),
   )
   for (const file of componentScssFiles) {
-    const scssContent = await readFile(join(__dirname, '../', file), {
+    let scssContent = await readFile(join(__dirname, '../', file), {
       encoding: 'utf8',
     })
+    scssContent = pxToScalePxInComponentScss(scssContent)
     // countup 是特例
     const base = basename(file)
     const loadPath = join(
@@ -457,7 +470,10 @@ async function buildCSS(themeName = '') {
 // 构建样式
 async function buildHarmonyCSS(themeName = '') {
   const componentScssFiles = await glob(['src/packages/**/*.scss'], {
-    ignore: ['src/packages/**/demo.scss'],
+    ignore: [
+      'src/packages/**/demo.scss',
+      'src/packages/nutui.react.scss.taro.bundle.scss',
+    ],
   })
 
   const variables = await readFile(
@@ -467,9 +483,10 @@ async function buildHarmonyCSS(themeName = '') {
     ),
   )
   for (const file of componentScssFiles) {
-    const scssContent = await readFile(join(__dirname, '../', file), {
+    let scssContent = await readFile(join(__dirname, '../', file), {
       encoding: 'utf8',
     })
+    scssContent = pxToScalePxInComponentScss(scssContent)
     // countup 是特例
     const base = basename(file)
     const loadPath = join(

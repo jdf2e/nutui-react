@@ -15,6 +15,7 @@ import { defaultOverlayProps } from '@/packages/overlay/overlay'
 import { useConfig } from '@/packages/configprovider'
 import { WebDialogProps, DialogReturnProps, DialogComponent } from '@/types'
 import { mergeProps } from '@/utils/merge-props'
+import { useFoldSegment } from './use-fold-segment'
 
 const defaultProps = {
   ...defaultOverlayProps,
@@ -23,7 +24,8 @@ const defaultProps = {
   content: '',
   header: '',
   footer: '',
-  badge: '',
+  cancelBadge: '',
+  confirmBadge: '',
   confirmText: '',
   cancelText: '',
   closeOnOverlayClick: true,
@@ -63,7 +65,8 @@ const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
     footer,
     footerDirection,
     header,
-    badge,
+    cancelBadge,
+    confirmBadge,
     hideConfirmButton,
     hideCancelButton,
     lockScroll,
@@ -81,11 +84,12 @@ const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
     onConfirm,
     onOverlayClick,
     ariaLabel,
+    segment,
   } = mergeProps(defaultProps, props)
   const classPrefix = 'nut-dialog'
   const { locale } = useConfig()
   const [loading, setLoading] = useState(false)
-  const role = 'dialog'
+  const resolvedSegment = useFoldSegment(segment)
 
   const renderFooter = () => {
     if (footer === null) return ''
@@ -117,7 +121,6 @@ const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
       return (
         !hideCancelButton && (
           <div
-            style={{ order: 2 }}
             className={`${classPrefix}-footer-cancel ${btnClass}`}
             onClick={(e) => handleCancel(e)}
           >
@@ -130,14 +133,34 @@ const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
     const renderCancel = () => {
       return (
         !hideCancelButton && (
-          <Button
-            type="default"
-            size="large"
-            className={`${classPrefix}-footer-cancel ${btnClass}`}
-            onClick={(e) => handleCancel(e)}
-          >
-            {cancelText || locale.cancel}
-          </Button>
+          <>
+            {cancelBadge ? (
+              <div className={`${classPrefix}-footer-cancel-container`}>
+                <Button
+                  type="default"
+                  size="large"
+                  className={`${classPrefix}-footer-cancel ${btnClass}`}
+                  onClick={(e) => handleCancel(e)}
+                >
+                  {cancelText || locale.cancel}
+                </Button>
+                {cancelBadge ? (
+                  <div className={`${classPrefix}-footer-cancel-badge`}>
+                    {cancelBadge}
+                  </div>
+                ) : null}
+              </div>
+            ) : (
+              <Button
+                type="default"
+                size="large"
+                className={`${classPrefix}-footer-cancel ${btnClass}`}
+                onClick={(e) => handleCancel(e)}
+              >
+                {cancelText || locale.cancel}
+              </Button>
+            )}
+          </>
         )
       )
     }
@@ -146,7 +169,7 @@ const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
       return (
         !hideConfirmButton && (
           <>
-            {badge ? (
+            {confirmBadge ? (
               <div className={`${classPrefix}-footer-ok-container`}>
                 <Button
                   type="primary"
@@ -163,9 +186,9 @@ const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
                 >
                   {confirmText || locale.confirm}
                 </Button>
-                {badge ? (
+                {confirmBadge ? (
                   <div className={`${classPrefix}-footer-ok-badge`}>
-                    {badge}
+                    {confirmBadge}
                   </div>
                 ) : null}
               </div>
@@ -262,6 +285,7 @@ const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
           footerDirection={footerDirection}
           visible={visible}
           ariaLabel={ariaLabel}
+          segment={resolvedSegment}
         >
           {content || children}
         </Content>

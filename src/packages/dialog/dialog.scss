@@ -36,6 +36,7 @@
         32px
     );
     border-radius: $dialog-border-radius;
+    animation-name: nut-fade-in;
     animation-duration: 0.3s;
 
     /* 内横屏平整展开时：严格居中展示 */
@@ -279,7 +280,9 @@
       flex-direction: column;
 
       .nut-button {
+        width: 100%;
         min-width: 100%;
+        max-width: 100%;
       }
 
       .nut-dialog-footer-cancel {
@@ -294,6 +297,7 @@
     }
 
     .nut-button {
+      display: flex;
       min-width: $dialog-footer-button-min-width;
       border-radius: $dialog-footer-button-border;
       padding: var(--nutui-button-large-padding, 0 12px);
@@ -341,7 +345,31 @@
 
     &-block {
       &.nut-button {
+        width: 100%;
         min-width: 100%;
+        max-width: 100%;
+      }
+    }
+
+    &-cancel-container {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+      justify-content: space-around;
+
+      .nut-dialog-footer-cancel-badge {
+        position: absolute;
+        right: $dialog-footer-cancel-margin-right;
+        top: $dialog-footer-badge-top;
+        display: flex;
+        align-items: center;
+        height: $dialog-footer-badge-height;
+        padding: $dialog-footer-badge-padding;
+        background: $dialog-footer-badge-bg-cancel;
+        border-radius: $dialog-footer-badge-border-radius;
+        font-size: $dialog-footer-badge-fontsize;
+        color: $dialog-footer-badge-color-cancel;
       }
     }
 

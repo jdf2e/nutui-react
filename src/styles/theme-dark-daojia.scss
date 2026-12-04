@@ -1,5 +1,6 @@
 @import './jd-font';
-:root,
+// Skyline 不支持 :root 伪类，与 page 合并会导致整条规则被丢弃，使用 html, page 兼容 H5 与小程序（含 Skyline）
+html,
 page {
   --nutui-brand-1: #efffef; // 梯度1
   --nutui-brand-2: #d5fbd5; // 梯度2

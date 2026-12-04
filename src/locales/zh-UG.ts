@@ -162,7 +162,7 @@ const zhUG: BaseLang = {
   watermark: {
     errorCanvasTips: 'Canvas نى قوللىمايدۇ',
   },
-  mask: 'mask',
+  mask: 'قاپلىما قەۋەت',
   quickenter: {
     title: 'تېز كىرگۈزۈش',
   },

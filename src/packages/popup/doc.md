@@ -89,6 +89,7 @@ import { Popup } from '@nutui/nutui-react'
 | closeIcon | 自定义 Icon | `ReactNode` | `close` |
 | resizable | 上下滑动调整高度，当前只支持从底部弹出 | `boolean` | `false` |
 | minHeight | 设置最小高度 | `string` | `26%` |
+| closeAriaLabel | 关闭图标的 `aria-label` | `string` | `-` |
 | left | 标题左侧部分 | `ReactNode` | `-` |
 | title | 标题中间部分 | `ReactNode` | `-` |
 | top | 顶部占位 | `ReactNode` | `-` |

@@ -23,8 +23,8 @@
     height: $inputnumber-button-height;
     background-color: $inputnumber-button-background-color;
     .nut-icon {
-      --nut-icon-width: 10px;
-      --nut-icon-height: 10px;
+      width: 10px;
+      height: 10px;
     }
   }
 
@@ -39,12 +39,11 @@
   }
 
   &-input {
-    display: flex;
-    justify-content: center;
-    align-items: center;
+    display: block;
     width: $inputnumber-input-width;
     font-size: $inputnumber-input-font-size;
     height: $inputnumber-input-height;
+    line-height: $inputnumber-input-height;
     text-align: center;
     outline: none;
     border: $inputnumber-input-border;
@@ -52,6 +51,7 @@
     margin-right: $inputnumber-input-margin;
     color: $color-text;
     background-color: $inputnumber-input-background-color;
+    caret-color: $color-primary;
     &-disabled {
       color: $color-text-disabled;
     }
@@ -66,12 +66,12 @@
   }
 
   &-icon-minus {
-    --nut-icon-width: 16px;
-    --nut-icon-height: 16px;
+    width: 16px;
+    height: 16px;
   }
 
   &-icon-plus {
-    --nut-icon-width: 16px;
-    --nut-icon-height: 16px;
+    width: 16px;
+    height: 16px;
   }
 }

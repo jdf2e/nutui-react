@@ -1,6 +1,6 @@
 import React from 'react'
 import Taro from '@tarojs/taro'
-import { View, Text } from '@tarojs/components'
+import { ScrollView, Text } from '@tarojs/components'
 import Header from '@/sites/components/header'
 import { useTranslate } from '@/sites/assets/locale/taro'
 import Demo1 from './demos/taro/demo1'
@@ -19,13 +19,17 @@ const SafeAreaDemo = () => {
   })
 
   return (
-    <View>
+    <>
       <Header />
-      <View className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}>
+      <ScrollView
+        scrollY
+        className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
+      >
         <Text className="h2">{translated.basic}</Text>
         <Demo1 />
-      </View>
-    </View>
+      </ScrollView>
+    </>
   )
 }
 

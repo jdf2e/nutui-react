@@ -7,7 +7,11 @@ const AudioDemo = () => {
   return (
     <>
       <Header />
-      <ScrollView className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}>
+      <ScrollView
+        scrollY
+        className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
+        showScrollbar={false}
+      >
         <View>
           Taro原生的Audio组件,1.6.0版本开始，该组件不再维护。 建议使用能力更强的
           Taro.createInnerAudioContext 接口。

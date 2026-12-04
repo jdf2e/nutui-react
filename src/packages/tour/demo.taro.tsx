@@ -1,6 +1,6 @@
 import React from 'react'
 import Taro from '@tarojs/taro'
-import { View } from '@tarojs/components'
+import { ScrollView, View } from '@tarojs/components'
 import { useTranslate } from '@/sites/assets/locale/taro'
 import Header from '@/sites/components/header'
 import './demo.scss'
@@ -31,8 +31,10 @@ const TourDemo = () => {
   return (
     <>
       <Header />
-      <View
+      <ScrollView
+        scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''} demo-tour`}
+        showScrollbar={false}
       >
         <View className="h2">{translated.title1}</View>
         <Demo1 />
@@ -44,7 +46,7 @@ const TourDemo = () => {
         <Demo4 />
         <View className="h2">{translated.title5}</View>
         <Demo5 />
-      </View>
+      </ScrollView>
     </>
   )
 }

@@ -7,18 +7,29 @@
     border: 1px solid #fff;
     margin-left: -8px;
 
-    &:not(:first-of-type) {
-      margin-left: -8px;
+    &:first-child,
+    &.nut-avatar-first-child {
+      margin-left: 0;
     }
   }
 }
 
-[dir='rtl'] .nut-avatar-group,
-.nut-rtl .nut-avatar-group {
-  .nut-avatar {
-    &:not(:first-of-type) {
-      margin-left: 0;
-      margin-right: -8px;
-    }
+[dir='rtl'] .nut-avatar-group .nut-avatar {
+  margin-left: 0;
+  margin-right: -8px;
+
+  &:first-child,
+  &.nut-avatar-first-child {
+    margin-right: 0;
+  }
+}
+
+.nut-rtl .nut-avatar-group .nut-avatar {
+  margin-left: 0;
+  margin-right: -8px;
+
+  &:first-child,
+  &.nut-avatar-first-child {
+    margin-right: 0;
   }
 }

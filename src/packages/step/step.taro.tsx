@@ -60,7 +60,7 @@ export const Step: FunctionComponent<
         },
         className
       ),
-    [currentStatus, type, className, description, classPrefix]
+    [currentStatus, type, className, description, classPrefix, parentType]
   )
 
   // 头部渲染
@@ -79,7 +79,7 @@ export const Step: FunctionComponent<
       default:
         return null
     }
-  }, [type, value, icon])
+  }, [type, value, icon, parentIcon, parentType, classPrefix])
 
   // 内容渲染
   const renderContent = useMemo(() => {
@@ -93,7 +93,7 @@ export const Step: FunctionComponent<
         )}
       </View>
     )
-  }, [title, description])
+  }, [title, description, classPrefix])
 
   return (
     <View className={classes} style={style} onClick={handleClickStep}>

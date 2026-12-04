@@ -3,6 +3,8 @@ import * as React from 'react'
 import { render, act } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import Taro from '@tarojs/taro'
+import { resetTheme, setTheme } from '@/utils/theme'
+
 import { BaseDialog as Dialog } from '../dialog.taro'
 import {
   resolveDuoOverlayLayout,
@@ -12,10 +14,17 @@ import {
   resolveDuoSplitScreenMetrics,
 } from '../../../utils/taro/duo-overlay-layout'
 
+const mockedIsSkyline = vi.hoisted(() => vi.fn(() => false))
+
+vi.mock('@/utils/taro/is-skyline', () => ({
+  default: mockedIsSkyline,
+  isSkyline: mockedIsSkyline,
+}))
+
 const { MockView } = vi.hoisted(() => {
   const React = require('react')
   const MockView = React.forwardRef(
-    ({ children, catchMove, ...props }: any, ref: any) =>
+    ({ children, catchMove, ariaRole, ariaLabel, ...props }: any, ref: any) =>
       React.createElement('div', { ...props, ref }, children)
   )
   MockView.displayName = 'MockView'
@@ -68,6 +77,7 @@ vi.mock('@tarojs/taro', () => {
       resizeCallbacks.forEach((cb) => cb())
     },
     getEnv: () => 'WEAPP',
+    nextTick: (cb: () => void) => cb(),
     __setMockSystemInfo: (info: any) => {
       systemInfo = { ...systemInfo, ...info }
     },
@@ -817,5 +827,72 @@ describe('Dialog Taro Duo Adaptation', () => {
       }
     )
     expect(dialogLeftLayout.popupStyle.left).toBe('50%')
+  })
+})
+
+const closeIconColor = (container: HTMLElement) =>
+  container
+    .querySelector<HTMLElement>('.nut-dialog-close .nut-icon')
+    ?.getAttribute('color')
+
+describe('Dialog (Taro Skyline)', () => {
+  afterEach(() => {
+    mockedIsSkyline.mockReturnValue(false)
+    act(() => {
+      resetTheme()
+    })
+  })
+
+  test('非 Skyline 环境保持原有结构与图标行为', () => {
+    mockedIsSkyline.mockReturnValue(false)
+    const { container } = render(
+      <Dialog visible title="Title" closeIcon>
+        Content
+      </Dialog>
+    )
+
+    expect(container.querySelector('.nut-dialog-wrapper')).toBeNull()
+    const outer = container.querySelector('.nut-dialog-outer') as HTMLElement
+    expect(outer).toBeInTheDocument()
+    const overlay = container.querySelector('.nut-overlay') as HTMLElement
+    expect(overlay).toBeInTheDocument()
+    expect(overlay).not.toHaveClass('nut-overlay-skyline')
+    expect(closeIconColor(container)).toBeNull()
+  })
+
+  test('Skyline 环境渲染结构、保留类名并注入底部关闭图标禁用色', () => {
+    mockedIsSkyline.mockReturnValue(true)
+    const { container, rerender } = render(
+      <Dialog
+        visible
+        title="Title"
+        closeIcon
+        className="custom-dialog"
+        segment="left"
+      >
+        Content
+      </Dialog>
+    )
+
+    expect(container.querySelector('.nut-dialog-wrapper')).toBeNull()
+    const outer = container.querySelector('.nut-dialog-outer') as HTMLElement
+    expect(outer).toHaveClass('nut-dialog-outer-segment-left')
+    expect(outer).toHaveClass('custom-dialog')
+    expect(container.querySelector('.nut-overlay')).toHaveClass(
+      'nut-overlay-skyline'
+    )
+    expect(closeIconColor(container)).toBe('#c2c4cc')
+
+    act(() => {
+      setTheme({ disabledColor: '#999999' })
+    })
+    expect(closeIconColor(container)).toBe('#999999')
+
+    rerender(
+      <Dialog visible title="Title" segment="center">
+        Content
+      </Dialog>
+    )
+    expect(outer).toHaveClass('nut-dialog-outer-segment-center')
   })
 })

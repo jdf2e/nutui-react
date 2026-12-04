@@ -60,7 +60,9 @@ const AvatarDemo = () => {
     <>
       <Header />
       <ScrollView
+        scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''} avatar-demo`}
+        showScrollbar={false}
       >
         <View className="h2">{translated['67f78db5']}</View>
         <Demo1 />

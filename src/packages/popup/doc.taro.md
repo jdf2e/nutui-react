@@ -82,6 +82,14 @@ import { Popup } from '@nutui/nutui-react-taro'
 
 闭合状态下，顶部和底部弹层按业务窗口宽度布局，避开右侧安全区域；默认遮罩仍覆盖整窗。展开状态下居中展示，最大宽度为 653px，半折叠横屏时收进左侧内容区。折叠状态变化时会自动更新布局。
 
+### 顶部占位
+
+:::demo
+
+<CodeBlock src='taro/demo9.tsx'></CodeBlock>
+
+:::
+
 ## Popup
 
 ### Props
@@ -103,9 +111,10 @@ import { Popup } from '@nutui/nutui-react-taro'
 | closeIcon | 自定义 Icon | `ReactNode` | `close` |
 | resizable | 上下滑动调整高度，当前只支持从底部弹出 | `boolean` | `false` |
 | minHeight | 设置最小高度 | `string` | `26%` |
+| closeAriaLabel | 关闭图标的 `aria-label` | `string` | `-` |
 | left | 标题左侧部分 | `ReactNode` | `-` |
 | title | 标题中间部分 | `ReactNode` | `-` |
-| top | 頂部佔位 | `ReactNode` | `-` |
+| top | 顶部占位 | `ReactNode` | `-` |
 | description | 子标题/描述部分 | `ReactNode` | `-` |
 | destroyOnClose | 组件不可见时，卸载内容 | `boolean` | `false` |
 | round | 是否显示圆角 | `boolean` | `false` |

@@ -1,4 +1,5 @@
-:root,
+// Skyline 不支持 :root 伪类，与 page 合并会导致整条规则被丢弃，使用 html, page 兼容 H5 与小程序（含 Skyline）
+html,
 page {
   --nutui-brand-1: #edf4ff; // 梯度1
   --nutui-brand-2: #dce9ff; // 梯度2

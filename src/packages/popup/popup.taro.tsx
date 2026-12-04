@@ -22,6 +22,7 @@ import { defaultOverlayProps } from '@/packages/overlay/overlay.taro'
 import Overlay from '@/packages/overlay/index.taro'
 import { useLockScrollTaro } from '@/hooks/taro/use-lock-scoll'
 import { TaroPopupProps } from '@/types'
+import { isSkyline } from '@/utils/taro/is-skyline'
 import { pxTransform } from '@/utils/taro/px-transform'
 import { useConfig } from '@/packages/configprovider/configprovider.taro'
 
@@ -127,6 +128,7 @@ export const Popup: FunctionComponent<
   const isTouching = useRef(false)
 
   const classPrefix = 'nut-popup'
+  const useSkylineWrapper = isSkyline() && !style?.position
 
   const transitionName = useMemo(() => {
     return transition || `${classPrefix}-slide-${position}`
@@ -165,6 +167,7 @@ export const Popup: FunctionComponent<
   const contentZIndex = useMemo(() => {
     return (Number(index) || _zIndex) + 1
   }, [index])
+  const wrapperZIndex = style?.zIndex ?? contentZIndex
 
   const durationMs = Number(duration)
   const durationStyle = useMemo(() => {
@@ -527,7 +530,22 @@ export const Popup: FunctionComponent<
             {...overlayProps}
           />
         ) : null}
-        {renderPop()}
+        {useSkylineWrapper ? (
+          <View
+            className={classNames(
+              `${classPrefix}-wrapper`,
+              `${classPrefix}-wrapper-${position}`
+            )}
+            style={{
+              zIndex: wrapperZIndex,
+              display: innerVisible ? 'flex' : 'none',
+            }}
+          >
+            {renderPop()}
+          </View>
+        ) : (
+          renderPop()
+        )}
       </>
     )
   }

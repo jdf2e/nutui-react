@@ -2,11 +2,11 @@ import React, {
   FunctionComponent,
   useCallback,
   useEffect,
-  useRef,
   useState,
 } from 'react'
 import {
-  getSystemInfo,
+  createSelectorQuery,
+  getEnv,
   PageScrollObject,
   pageScrollTo,
   usePageScroll,
@@ -20,10 +20,50 @@ import { TaroBackTopProps } from '@/types'
 
 const defaultProps = {
   ...ComponentDefaults,
+  target: '',
   threshold: 200,
   zIndex: 900,
   duration: 1000,
 } as TaroBackTopProps
+
+const classPrefix = 'nut-backtop'
+
+/**
+ * 滚动到顶部：
+ * - 未传 target：页面级滚动（WebView 页面滚动 / H5 window）
+ * - WEB：滚动 target 对应 DOM（不可滚动时回退页面滚动）
+ * - 小程序（WebView / Skyline）：通过 ScrollViewContext 滚动，需 ScrollView 开启 enhanced
+ */
+const scrollToTop = (target: string, duration: number) => {
+  const scrollPage = () => pageScrollTo({ scrollTop: 0, duration })
+  if (!target) {
+    scrollPage()
+    return
+  }
+  const id = target.replace(/^#/, '')
+
+  if (getEnv() === 'WEB') {
+    const el = document.getElementById(id)
+    if (el && (el.scrollHeight > el.clientHeight || el.scrollTop > 0)) {
+      el.scrollTo({ top: 0, behavior: duration > 0 ? 'smooth' : 'instant' })
+    } else {
+      scrollPage()
+    }
+    return
+  }
+
+  createSelectorQuery()
+    .select(`#${id}`)
+    .node()
+    .exec((res) => {
+      const node = res?.[0]?.node
+      if (node?.scrollTo) {
+        node.scrollTo({ top: 0, duration, animated: duration > 0 })
+      } else {
+        scrollPage()
+      }
+    })
+}
 
 export const BackTop: FunctionComponent<
   Partial<TaroBackTopProps> &
@@ -31,6 +71,7 @@ export const BackTop: FunctionComponent<
 > = (props) => {
   const {
     children,
+    target,
     threshold,
     zIndex,
     className,
@@ -43,66 +84,40 @@ export const BackTop: FunctionComponent<
     ...defaultProps,
     ...props,
   }
-  const classPrefix = 'nut-backtop'
-  const [backTop, setBackTop] = useState(false)
-  const cls = classNames(
-    classPrefix,
-    {
-      [`${classPrefix}-show`]: backTop,
-    },
-    className
-  )
-  const systemInfo = useRef({})
-  useEffect(() => {
-    getSystemInfo().then((res) => {
-      systemInfo.current = res
-    })
-  }, [])
+  const [visible, setVisible] = useState(false)
 
+  // 相同值时 React 会跳过更新，滚动过程中不会产生多余渲染
   const onScroll = useCallback(
-    (res: PageScrollObject) => {
-      const { scrollTop } = res
-      setBackTop(scrollTop >= threshold)
-    },
+    ({ scrollTop = 0 }: PageScrollObject) => setVisible(scrollTop >= threshold),
     [threshold]
   )
 
-  // 监听用户滑动页面事件
+  // 页面级滚动（WebView）
   usePageScroll(onScroll)
 
+  // 局部滚动（ScrollView：Skyline / WebView / 鸿蒙 / H5）
   useEffect(() => {
-    if (!scrollRes) return
-    onScroll(scrollRes)
+    scrollRes && onScroll(scrollRes)
   }, [onScroll, scrollRes])
 
-  // 返回顶部点击事件
-  const goTop = useCallback(
-    (e: ITouchEvent) => {
-      onClick?.(e)
-      pageScrollTo({
-        scrollTop: 0,
-        duration: duration > 0 ? duration : 0,
-      })
-    },
-    [duration, onClick]
-  )
+  const goTop = (e: ITouchEvent) => {
+    onClick?.(e)
+    scrollToTop(target, Math.max(duration, 0))
+  }
 
   return (
     <HoverButton
-      className={cls}
+      className={classNames(
+        classPrefix,
+        { [`${classPrefix}-show`]: visible },
+        className
+      )}
       style={{ zIndex, ...style }}
       icon={!children && (icon || <Top />)}
-      onClick={(e) => {
-        goTop(e)
-      }}
+      onClick={goTop}
     >
       {children && (
-        <View
-          className="nut-hoverbutton-item-container"
-          onClick={(e) => {
-            goTop(e)
-          }}
-        >
+        <View className="nut-hoverbutton-item-container" onClick={goTop}>
           {children}
         </View>
       )}

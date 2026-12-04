@@ -44,11 +44,13 @@ const HoverDemo = () => {
   const [curDemo, setCurDemo] = useState('basic')
 
   return (
-    <View>
+    <>
       <Header />
       <ScrollView
+        scrollY
         className={`demo ${Taro.getEnv() === 'WEB' ? 'web' : ''}`}
         style={harmony() ? { minHeight: 420 } : {}}
+        showScrollbar={false}
       >
         <View className="h2">{translated.basic}</View>
         <Cell
@@ -106,7 +108,7 @@ const HoverDemo = () => {
       {curDemo === 'hasTabbar' && <Demo3 />}
       {curDemo === 'customZIndex' && <Demo4 />}
       {curDemo === 'customSpacing' && <Demo5 />}
-    </View>
+    </>
   )
 }
 

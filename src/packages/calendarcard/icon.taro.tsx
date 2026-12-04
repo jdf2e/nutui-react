@@ -17,6 +17,8 @@ const doubleRight =
 const Icon: FC<IconProps> = ({ url }) => {
   const iconStyle = {
     color: 'var(--nutui-color-text)',
+    width: 18,
+    height: 18,
   }
   return (
     <Image
