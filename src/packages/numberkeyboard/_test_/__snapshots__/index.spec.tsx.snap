@@ -3,7 +3,7 @@
 exports[`should match custom snapshot 1`] = `
 <div>
   <div
-    arialabel="蒙层"
+    aria-label="蒙层"
     class="nut-overlay"
     style="background-color: rgba(0, 0, 0, 0); z-index: 9999;"
   />
@@ -197,7 +197,7 @@ exports[`should match custom snapshot 1`] = `
 exports[`should match snapshot 1`] = `
 <div>
   <div
-    arialabel="蒙层"
+    aria-label="蒙层"
     class="nut-overlay"
     style="background-color: rgba(0, 0, 0, 0); z-index: 9999;"
   />

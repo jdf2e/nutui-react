@@ -25,7 +25,11 @@ const { MockView } = vi.hoisted(() => {
   const React = require('react')
   const MockView = React.forwardRef(
     ({ children, catchMove, ariaRole, ariaLabel, ...props }: any, ref: any) =>
-      React.createElement('div', { ...props, ref }, children)
+      React.createElement(
+        'div',
+        { ...props, role: ariaRole, 'aria-label': ariaLabel, ref },
+        children
+      )
   )
   MockView.displayName = 'MockView'
   return { MockView }
@@ -40,13 +44,15 @@ vi.mock('@tarojs/components', () => ({
 }))
 
 vi.mock('@tarojs/taro', () => {
-  let systemInfo: any = {
+  const React = require('react')
+  const defaultSystemInfo = {
     windowWidth: 867,
     windowHeight: 669,
     screenWidth: 951,
     foldState: 'fullyOpen',
     deviceOrientation: 'landscape',
   }
+  let systemInfo: any = { ...defaultSystemInfo }
 
   const events = new Map<string, ((...args: any[]) => void)[]>()
   const eventCenter = {
@@ -71,10 +77,16 @@ vi.mock('@tarojs/taro', () => {
     getSystemInfoSync: () => systemInfo,
     getSystemInfo: (opts: any) => opts?.success?.(systemInfo),
     useResize: (cb: any) => {
-      resizeCallbacks.push(cb)
+      React.useEffect(() => {
+        resizeCallbacks.push(cb)
+        return () => {
+          const index = resizeCallbacks.indexOf(cb)
+          if (index >= 0) resizeCallbacks.splice(index, 1)
+        }
+      }, [cb])
     },
     __triggerResize: () => {
-      resizeCallbacks.forEach((cb) => cb())
+      ;[...resizeCallbacks].forEach((cb) => cb())
     },
     getEnv: () => 'WEAPP',
     nextTick: (cb: () => void) => cb(),
@@ -104,6 +116,87 @@ describe('Dialog Taro Duo Adaptation', () => {
       safeArea: undefined,
       splitSide: undefined,
     })
+  })
+
+  test('should expose the accessible dialog role and caller-provided name', () => {
+    const { container } = render(
+      <Dialog visible ariaLabel="删除确认">
+        确认删除吗？
+      </Dialog>
+    )
+    expect(container.querySelector('.nut-dialog-outer')).toHaveAttribute(
+      'role',
+      'dialog'
+    )
+    expect(container.querySelector('.nut-dialog-outer')).toHaveAttribute(
+      'aria-label',
+      '删除确认'
+    )
+  })
+
+  test('should unmount content and clean up subscriptions when closed', () => {
+    const cleanup = vi.fn()
+    const Child = () => {
+      React.useEffect(() => cleanup, [])
+      return <span>订阅内容</span>
+    }
+    const { container, rerender } = render(
+      <Dialog visible>
+        <Child />
+      </Dialog>
+    )
+    expect(container.querySelector('.nut-dialog-content')).toHaveTextContent(
+      '订阅内容'
+    )
+    rerender(<Dialog visible={false} />)
+    expect(cleanup).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('.nut-dialog-content')).toBeNull()
+  })
+
+  test('should keep an explicit center segment fixed in halfOpen posture', () => {
+    ;(Taro as any).__setMockSystemInfo({
+      foldState: 'halfOpen',
+      deviceOrientation: 'landscape',
+    })
+    const { container } = render(
+      <Dialog visible segment="center" title="固定居中" />
+    )
+    const outer = container.querySelector('.nut-dialog-outer') as HTMLElement
+    expect(outer).toHaveClass('nut-dialog-outer-segment-center')
+    expect(outer).not.toHaveClass('nut-dialog-outer-segment-left')
+    expect(outer.style.left).toBe('433.5px')
+  })
+
+  test('should merge imperative open options into Duo layout and appearance', () => {
+    const setIOSDialogAppearanceSync = vi.fn(() => true)
+    ;(Taro as any).JDNavigationBar = { setIOSDialogAppearanceSync }
+    ;(Taro as any).__setMockSystemInfo({
+      platform: 'ios',
+      foldState: 'halfOpen',
+      deviceOrientation: 'landscape',
+    })
+    const { container, unmount } = render(
+      <Dialog id="command-dialog" visible={false} overlay />
+    )
+
+    act(() => {
+      Dialog.open('command-dialog', {
+        title: '命令式弹窗',
+        segment: 'left',
+        splitSide: 'left',
+        centerBase: 'full',
+        theme: 'dark',
+      })
+    })
+
+    const outer = container.querySelector('.nut-dialog-outer') as HTMLElement
+    expect(outer).toHaveClass('nut-dialog-outer-segment-left')
+    expect(outer.style.left).toBe('237.5px')
+    expect(setIOSDialogAppearanceSync).toHaveBeenCalledWith({
+      active: true,
+      viewBackgroundColor: '#141414B3',
+    })
+    unmount()
   })
 
   test('should render centered in fullyOpen (flat) posture', () => {
@@ -558,9 +651,11 @@ describe('Dialog Taro Duo Adaptation', () => {
       'center',
       {
         navigationBarHidden: true,
+        centerBase: 'full',
       }
     )
     expect(leftAvoidLayout.popupStyle.left).toBe('50%')
+    expect(leftAvoidLayout.baseRect).toMatchObject({ left: -84, width: 475 })
 
     // Popup (centerBase === 'safeArea') 避让左侧安全区，以业务窗宽居中（50%）
     const leftAvoidLayoutPopup = resolveDuoOverlayLayout(
@@ -572,6 +667,10 @@ describe('Dialog Taro Duo Adaptation', () => {
       }
     )
     expect(leftAvoidLayoutPopup.popupStyle.left).toBe('50%')
+    expect(leftAvoidLayoutPopup.baseRect).toMatchObject({
+      left: 0,
+      width: 391,
+    })
 
     // 3. 左侧分屏通过 safeArea.left 判定为左屏时，Dialog 在分屏窗口内左右居中（50%）
     const leftSplitSafeAreaInfo = {

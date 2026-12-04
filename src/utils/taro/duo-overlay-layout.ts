@@ -286,7 +286,10 @@ export function computeBaseRect(
   }
 
   // 2. 显式居左屏 (segment === 'left') 或半折叠横屏微弯态 (halfOpen && landscape)
-  if (options?.segment === 'left' || (halfOpen && landscape)) {
+  if (
+    options?.segment === 'left' ||
+    (options?.segment !== 'center' && halfOpen && landscape)
+  ) {
     let base: DuoRect = {
       left: 0,
       top: 0,
@@ -646,7 +649,7 @@ export function resolveDuoSplitScreenMetrics(
 
     // 防御上限：单侧分屏全宽绝不能超过 singleScreenWidth（单屏全机宽度的一半）
     if (singleScreenWidth > 0 && splitScreenWidth > singleScreenWidth + 20) {
-      splitScreenWidth = singleScreenWidth
+      splitScreenWidth = Math.max(windowWidth, singleScreenWidth)
       leftInset = Math.max(0, splitScreenWidth - windowWidth)
     }
     rightInset = 0
@@ -684,7 +687,7 @@ export function resolveDuoSplitScreenMetrics(
 
     // 防御上限：单侧分屏全宽绝不能超过 singleScreenWidth（单屏全机宽度的一半）
     if (singleScreenWidth > 0 && splitScreenWidth > singleScreenWidth + 20) {
-      splitScreenWidth = singleScreenWidth
+      splitScreenWidth = Math.max(windowWidth, singleScreenWidth)
       rightInset = Math.max(0, splitScreenWidth - windowWidth)
     }
     leftInset = 0
@@ -733,7 +736,9 @@ export function resolveDuoOverlayLayout(
       const splitMetrics = resolveDuoSplitScreenMetrics(info, options)
       const layoutInfo = {
         ...info,
-        windowWidth: splitMetrics.splitScreenWidth,
+        // splitMetrics 已换算为 CSS px；写回系统信息前恢复为 dp，避免 computePopupStyle 二次换算。
+        windowWidth:
+          splitMetrics.splitScreenWidth * readDuoLengthScaleRatio(info),
       } as SystemInfo
       const windowRect: DuoRect = {
         left: 0,
@@ -800,13 +805,14 @@ export function resolveDuoOverlayLayout(
   // 仍可能是业务页宽（实测 867，screen 951）。只在覆盖成功时扩大横向基准，
   // 不改窗口高度；半折叠的 base 仍由物理中缝约束，而不是把内容铺满两侧。
   const screenWidth = info.screenWidth
+  const rawWindowWidth = info.windowWidth ?? 0
   // 仅在全屏展开模式且仅差侧边栏宽度（差值不超过 160px，即 windowWidth >= screenWidth * 0.75）时，
   // 才用 screenWidth 扩大横向基准覆盖导航栏。分屏模式（如 windowWidth 为 screenWidth 一半）绝不能替换！
   const isSidebarDiff =
     typeof screenWidth === 'number' &&
     Number.isFinite(screenWidth) &&
-    screenWidth > windowWidth &&
-    screenWidth - windowWidth <= 160
+    screenWidth > rawWindowWidth &&
+    screenWidth - rawWindowWidth <= 160
   const layoutInfo =
     enabled && options?.navigationBarHidden && isSidebarDiff
       ? ({ ...info, windowWidth: screenWidth } as SystemInfo)
@@ -891,6 +897,14 @@ export function shouldAnimateDuoLayout(
 
   // 仅在从居中状态进入微弯状态时过渡
   if (!isFromMicroBent) {
+    const fromHasNumericStyle = LERP_STYLE_KEYS.some(
+      (key) => typeof from.popupStyle[key] === 'number'
+    )
+    const toHasNumericStyle = LERP_STYLE_KEYS.some(
+      (key) => typeof to.popupStyle[key] === 'number'
+    )
+    // position="none" 从空样式切换到固定面板样式时没有共同起点，不能只对蒙层插值。
+    if (!fromHasNumericStyle && toHasNumericStyle) return false
     return (
       rectDiffers(from.baseRect, to.baseRect) ||
       numericStyleDiffers(from.popupStyle, to.popupStyle)

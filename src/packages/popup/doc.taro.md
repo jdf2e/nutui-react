@@ -80,7 +80,7 @@ import { Popup } from '@nutui/nutui-react-taro'
 
 ### iPhone Duo 适配
 
-闭合状态下，顶部和底部弹层按业务窗口宽度布局，避开右侧安全区域；默认遮罩仍覆盖整窗。展开状态下居中展示，最大宽度为 653px，半折叠横屏时收进左侧内容区。折叠状态变化时会自动更新布局。
+该适配仅在支持折叠字段的 iOS Duo 宿主启用。闭合状态下，顶部和底部弹层按业务窗口宽度布局，避开右侧安全区域；默认遮罩仍覆盖整窗。展开状态下居中展示，最大宽度为 653px，半折叠横屏时收进左侧内容区。折叠状态变化时会自动更新布局。Popup 的 `centerBase` 默认避让安全区，Dialog 则默认以完整分屏为居中基准。
 
 ### 顶部占位
 
@@ -112,6 +112,12 @@ import { Popup } from '@nutui/nutui-react-taro'
 | resizable | 上下滑动调整高度，当前只支持从底部弹出 | `boolean` | `false` |
 | minHeight | 设置最小高度 | `string` | `26%` |
 | closeAriaLabel | 关闭图标的 `aria-label` | `string` | `-` |
+| centerBase | 居中定位基准 | `safeArea` \| `full` | `safeArea` |
+| segment | 弹层分段位置，`auto` 随折叠姿态更新 | `left` \| `right` \| `center` \| `full` \| `auto` | `auto` |
+| splitSide | 分屏所在侧，未设置时自动判断 | `left` \| `right` | `-` |
+| duoOverlayScope | Duo 遮罩覆盖范围 | `window` \| `base` | `window` |
+| overlayProps | 透传给遮罩的属性，受控属性以 Popup 为准 | `Partial<BaseOverlay>` | `{}` |
+| animated | 是否启用打开和关闭动画 | `boolean` | `true` |
 | left | 标题左侧部分 | `ReactNode` | `-` |
 | title | 标题中间部分 | `ReactNode` | `-` |
 | top | 顶部占位 | `ReactNode` | `-` |
@@ -140,7 +146,7 @@ import { Popup } from '@nutui/nutui-react-taro'
 | --- | --- | --- |
 | \--nutui-popup-border-radius | 弹框的圆角值 | `24px` |
 | \--nutui-popup-icon-size | 弹框关闭按钮的大小 | `18px` |
-| \--nutui-popup-title-padding | 标题栏的padding值 | `11px` |
+| \--nutui-popup-title-padding | 标题栏的padding值 | `16px` |
 | \--nutui-popup-title-font-size | 标题栏的字号 | `18px` |
 | \--nutui-popup-description-font-size | 子标题/描述栏的字号 | `10px` |
 | \--nutui-popup-title-height | 标题栏的高度 | `50px` |

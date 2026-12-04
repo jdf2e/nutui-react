@@ -150,7 +150,7 @@ async function buildES(p) {
 
   // 校验 ES 产物中是否包含对 react 的 Component / PureComponent 具名导入（防止 Surface/Dynamic 端报 SyntaxError: Could not find export 'Component'）
   const allEsFiles = await glob([`${dist}/es/**/*.js`])
-  const forbiddenImportRegex = /import\s*\{[^}]*\b(?:Pure)?Component\b[^}]*\}\s*from\s*['"]react['"]/
+  const forbiddenImportRegex = /import\s*(?:[\w$]+\s*,\s*)?\{[^}]*\b(?:Pure)?Component\b[^}]*\}\s*from\s*['"]react['"]/
   const leakedFiles = []
   for (const file of allEsFiles) {
     const content = readFileSync(join(__dirname, '../', file), 'utf8')
@@ -218,6 +218,17 @@ async function buildDeclaration() {
       `${dist}/types/src/hooks/index.d.ts`,
     ],
   },)
+
+  const requiredDeclarations = [
+    join(types, 'src/packages/button/index.taro.d.ts'),
+    join(types, 'src/types/index.d.ts'),
+  ]
+  for (const file of requiredDeclarations) {
+    readFileSync(file, 'utf8')
+  }
+  if (files.length === 0) {
+    throw new Error('[Declarations] No Taro declaration files were generated')
+  }
 
   for (const file of files) {
     const result = transform(

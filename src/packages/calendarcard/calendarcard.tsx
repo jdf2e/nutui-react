@@ -234,6 +234,9 @@ export const CalendarCard = React.forwardRef<
     return false
   }
 
+  const isSelected = (day: CalendarCardDay) =>
+    isActive(day) || isStart(day) || isEnd(day) || isMid(day)
+
   const isWeekend = (day: CalendarCardDay) => {
     const d = new Date(day.year, day.month - 1, day.date).getDay()
     return d === 0 || d === 6
@@ -259,7 +262,7 @@ export const CalendarCard = React.forwardRef<
       day.month,
       day.date,
       today,
-      isActive(day),
+      isSelected(day),
       isDisable(day)
     )
   }
@@ -468,6 +471,11 @@ export const CalendarCard = React.forwardRef<
               )}
               key={`${day.year}-${day.month}-${day.date}`}
               onClick={() => handleDayClick(day)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return
+                event.preventDefault()
+                handleDayClick(day)
+              }}
               aria-label={getAriaLabel(day)}
               role="button"
               tabIndex={0}

@@ -1,6 +1,7 @@
 import type {
   ChangeEvent,
   FocusEvent,
+  KeyboardEvent,
   MouseEvent,
   InputHTMLAttributes,
 } from 'react'
@@ -14,7 +15,9 @@ export interface WebSearchBarProps
   onChange?: (value: string, event?: ChangeEvent<HTMLInputElement>) => void
   onFocus?: (value: string, event: FocusEvent<HTMLInputElement>) => void
   onBlur?: (value: string, event: FocusEvent<HTMLInputElement>) => void
-  onClear?: (event: MouseEvent<HTMLDivElement>) => void
+  onClear?: (
+    event: MouseEvent<HTMLDivElement> | KeyboardEvent<HTMLDivElement>
+  ) => void
   onInputClick?: (event: MouseEvent<HTMLInputElement>) => void
   inputProps?: Partial<InputHTMLAttributes<HTMLInputElement>>
 }

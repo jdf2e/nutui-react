@@ -267,3 +267,22 @@ test('test renderDayAriaLabel', async () => {
   expect(currentDays.length).toBeGreaterThan(0)
   expect(currentDays[0].getAttribute('aria-label')).toBe('custom-2023-1-1')
 })
+
+test('selects a day with the keyboard', () => {
+  const onDayClick = vi.fn()
+  const { container } = render(
+    <CalendarCard
+      defaultValue={new Date('2023-01-25')}
+      onDayClick={onDayClick}
+    />
+  )
+  const day = container.querySelectorAll('.nut-calendarcard-day.current')[1]
+
+  fireEvent.keyDown(day, { key: 'Enter' })
+  expect(onDayClick).toHaveBeenCalledWith({
+    year: 2023,
+    month: 1,
+    date: 2,
+    type: 'current',
+  })
+})

@@ -23,6 +23,7 @@ export interface BaseContentProps extends BasicComponent {
   microBent?: boolean
   duoOverlayScope?: 'window' | 'base'
   ariaLabel?: string
+  theme?: string
 }
 export interface DialogWrapProps
   extends WebOverlayProps,
@@ -56,6 +57,7 @@ export interface BaseDialog extends DialogWrapProps {
   microBent?: boolean
   duoOverlayScope?: 'window' | 'base'
   ariaLabel?: string
+  theme?: string
 }
 
 export type DialogReturnProps = {

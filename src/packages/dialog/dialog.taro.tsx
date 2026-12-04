@@ -99,6 +99,10 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
       segment,
       microBent,
       duoOverlayScope,
+      splitSide,
+      centerBase,
+      theme: duoTheme,
+      ariaLabel,
     },
     setParams,
   } = useParams(mergeProps(defaultProps, props))
@@ -113,16 +117,16 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
     {
       overlayScope: duoOverlayScope ?? 'window',
       centerMaxWidth: null,
-      splitSide: (props as any).splitSide ?? resolveSegmentSide(segment),
+      splitSide: splitSide ?? resolveSegmentSide(segment),
       segment,
-      centerBase: (props as any).centerBase ?? 'full',
+      centerBase: centerBase ?? 'full',
     },
     {
       // 仅在蒙层铺满整窗时屏蔽导航栏（盖住右侧安全区）；base 蒙层只盖内容区
       enabled: !!overlay && (duoOverlayScope ?? 'window') !== 'base',
       color: resolveDuoMaskColor(
         (overlayStyle as React.CSSProperties | undefined)?.backgroundColor,
-        (props as any).theme
+        duoTheme
       ),
     }
   )
@@ -131,7 +135,7 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
 
   const effectiveMicroBent = microBent ?? isHalfOpenState
   let effectiveSegment = segment || 'center'
-  if (segment && segment !== 'center') {
+  if (segment === 'left' || segment === 'right' || segment === 'center') {
     effectiveSegment = segment
   } else if (isHalfOpenState) {
     effectiveSegment = 'left'
@@ -341,6 +345,8 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
         visible={visible}
         segment={effectiveSegment}
         microBent={effectiveMicroBent}
+        ariaRole="dialog"
+        ariaLabel={ariaLabel}
       >
         {content || children}
       </Content>
@@ -367,7 +373,7 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
           onClick={onHandleClickOverlay}
         />
       )}
-      {renderContent()}
+      {visible && renderContent()}
     </View>
   )
 }

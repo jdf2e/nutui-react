@@ -152,6 +152,17 @@ async function buildDeclaration() {
     ignore: [`${dist}/types/src/**/*.taro.d.ts`],
   })
 
+  const requiredDeclarations = [
+    join(types, 'src/packages/button/index.d.ts'),
+    join(types, 'src/types/index.d.ts'),
+  ]
+  for (const file of requiredDeclarations) {
+    readFileSync(file, 'utf8')
+  }
+  if (files.length === 0) {
+    throw new Error('[Declarations] No H5 declaration files were generated')
+  }
+
   for (const file of files) {
     const result = transform(
       {

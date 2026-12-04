@@ -1483,20 +1483,20 @@ $dialog-footer-ok-max-width: var(
 ) !default;
 $dialog-footer-badge-height: var(
   --nutui-dialog-footer-badge-height,
-  scale-px(14px)
+  14px
 ) !default;
 $dialog-footer-badge-fontsize: var(
   --nutui-dialog-footer-badge-fontsize,
-  scale-px(10px)
+  10px
 ) !default;
 $dialog-footer-badge-padding: var(
   --nutui-dialog-footer-badge-padding,
-  0 scale-px(3px)
+  0 3px
 ) !default;
-$dialog-footer-badge-top: var(--nutui-dialog-footer-badge-top, scale-px(-8px)) !default;
+$dialog-footer-badge-top: var(--nutui-dialog-footer-badge-top, -8px) !default;
 $dialog-footer-badge-border-radius: var(
   --nutui-dialog-footer-badge-border-radius,
-  scale-px(2px) scale-px(2px) 0px scale-px(2px)
+  2px 2px 0px 2px
 ) !default;
 $dialog-footer-badge-bg-ok: var(
   --nutui-dialog-footer-badge-bg-ok,
@@ -1513,23 +1513,6 @@ $dialog-footer-badge-bg-cancel: var(
 $dialog-footer-badge-color-cancel: var(
   --nutui-dialog-footer-badge-color-cancel,
   $color-primary
-) !default;
-$dialog-footer-badge-height: var(
-  --nutui-dialog-footer-badge-height,
-  14px
-) !default;
-$dialog-footer-badge-fontsize: var(
-  --nutui-dialog-footer-badge-fontsize,
-  10px
-) !default;
-$dialog-footer-badge-padding: var(
-  --nutui-dialog-footer-badge-padding,
-  0 3px
-) !default;
-$dialog-footer-badge-top: var(--nutui-dialog-footer-badge-top, -8px) !default;
-$dialog-footer-badge-border-radius: var(
-  --nutui-dialog-footer-badge-border-radius,
-  2px 2px 0px 2px
 ) !default;
 $dialog-footer-badge-bg-ok: var(
   --nutui-dialog-footer-badge-bg-ok,

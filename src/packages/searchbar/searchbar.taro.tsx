@@ -279,11 +279,7 @@ export const SearchBar: FunctionComponent<
   return (
     <View className={cls} style={style}>
       {(backable || left) && (
-        <View
-          className={`${classPrefix}-left`}
-          ariaRole={backable ? 'button' : undefined}
-          ariaLabel={backable ? locale.back : undefined}
-        >
+        <View className={`${classPrefix}-left`}>
           {backable ? <ArrowLeft ariaHidden /> : left}
         </View>
       )}

@@ -127,4 +127,33 @@ describe('ImagePreview (Taro) Skyline 页号展示', () => {
     expect(indexEl?.childNodes).toHaveLength(1)
     expect(indexEl?.childNodes[0].nodeType).toBe(Node.TEXT_NODE)
   })
+
+  it('registers and cleans up real touch listeners in a DOM host', () => {
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    const removeSpy = vi.spyOn(document, 'removeEventListener')
+    const { unmount } = render(<ImagePreview images={images} visible />)
+
+    expect(addSpy).toHaveBeenCalledWith('touchmove', expect.any(Function))
+    expect(addSpy).toHaveBeenCalledWith('touchend', expect.any(Function))
+    expect(addSpy).toHaveBeenCalledWith('touchcancel', expect.any(Function))
+    unmount()
+    expect(removeSpy).toHaveBeenCalledWith('touchmove', expect.any(Function))
+    expect(removeSpy).toHaveBeenCalledWith('touchend', expect.any(Function))
+    expect(removeSpy).toHaveBeenCalledWith('touchcancel', expect.any(Function))
+
+    addSpy.mockRestore()
+    removeSpy.mockRestore()
+  })
+
+  it('does not require document.addEventListener in a non-DOM Taro host', () => {
+    const original = document.addEventListener
+    // @ts-expect-error simulate a non-DOM Taro host
+    document.addEventListener = undefined
+    try {
+      const { unmount } = render(<ImagePreview images={images} visible />)
+      unmount()
+    } finally {
+      document.addEventListener = original
+    }
+  })
 })

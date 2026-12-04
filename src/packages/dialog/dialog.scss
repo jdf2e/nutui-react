@@ -198,6 +198,14 @@
         max-width: calc(100% - 32px) !important;
       }
     }
+
+    &.nut-dialog-segment-right,
+    &-segment-right {
+      left: auto;
+      right: 25vw;
+      -webkit-transform: translate(50%, -50%);
+      transform: translate(50%, -50%);
+    }
   }
 
   &-close {

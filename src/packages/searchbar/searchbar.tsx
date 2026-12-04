@@ -130,7 +130,9 @@ export const SearchBar: FunctionComponent<
   }, [blurTimer])
 
   const clearaVal = useCallback(
-    (event: MouseEvent<HTMLDivElement>) => {
+    (
+      event: MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>
+    ) => {
       if (disabled || readOnly) return
       setValue('')
       forceFocus()
@@ -230,17 +232,11 @@ export const SearchBar: FunctionComponent<
   const renderLeft = useCallback(() => {
     if (!backable && !left) return null
     return (
-      <div
-        className={`${classPrefix}-left`}
-        role={backable ? 'button' : undefined}
-        aria-label={backable ? locale.back || '返回' : undefined}
-        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-        tabIndex={backable ? 0 : undefined}
-      >
+      <div className={`${classPrefix}-left`}>
         {backable ? <ArrowLeft aria-hidden="true" /> : left}
       </div>
     )
-  }, [backable, left, locale])
+  }, [backable, left])
 
   const renderRightIn = useCallback(() => {
     if (!rightIn) return null
@@ -268,14 +264,19 @@ export const SearchBar: FunctionComponent<
       <div
         className={`${classPrefix}-clear ${classPrefix}-icon`}
         onClick={clearaVal}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          clearaVal(event)
+        }}
         role="button"
         tabIndex={0}
-        aria-label="清除"
+        aria-label={locale.clear}
       >
         <MaskClose aria-hidden="true" />
       </div>
     )
-  }, [value, clearable, clearaVal])
+  }, [value, clearable, clearaVal, locale.clear])
 
   return (
     <div className={cls} style={style}>

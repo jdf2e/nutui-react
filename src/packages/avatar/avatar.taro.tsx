@@ -110,6 +110,8 @@ export const Avatar: FunctionComponent<Partial<TaroAvatarProps>> & {
       groupCount > maxCount
     ) {
       setShowMax(true)
+    } else {
+      setShowMax(false)
     }
   }, [avatarIndex, groupCount, groupMax])
 

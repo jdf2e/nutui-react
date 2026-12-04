@@ -17,6 +17,7 @@ import {
   type DuoOverlayLayoutResult,
   type DuoPopupKind,
   interpolateDuoLayout,
+  isDuoFoldFieldPresent,
   resolveDuoOverlayLayout,
   shouldAnimateDuoLayout,
   normalizeFoldState,
@@ -65,7 +66,15 @@ const caf = (id: number) => {
   else clearTimeout(id)
 }
 
-export function isDuoHostIOS(): boolean {
+function readSystemInfo(): any | null {
+  try {
+    return Taro.getSystemInfoSync?.() || {}
+  } catch {
+    return null
+  }
+}
+
+export function isDuoHostIOS(systemInfo?: any): boolean {
   try {
     if (
       typeof (Taro as any)?.JDNavigationBar?.setIOSDialogAppearanceSync ===
@@ -80,7 +89,8 @@ export function isDuoHostIOS(): boolean {
     if (env === 'dynamic' && (platformOS === 'ios' || !platformOS)) {
       return true
     }
-    const info = (Taro.getSystemInfoSync?.() || {}) as any
+    const info = systemInfo ?? readSystemInfo()
+    if (!info) return false
     const platform = String(info.platform ?? '').toLowerCase()
     if (platform === 'ios') return true
     if (process.env.NODE_ENV === 'test') return true
@@ -88,6 +98,11 @@ export function isDuoHostIOS(): boolean {
   } catch {
     return false
   }
+}
+
+function isConfirmedDuoHost(): boolean {
+  const info = readSystemInfo()
+  return !!info && isDuoHostIOS(info) && isDuoFoldFieldPresent(info)
 }
 
 export interface DuoDialogAppearanceOptions {
@@ -112,15 +127,17 @@ export function useDuoOverlayLayout(
   appearance?: DuoDialogAppearanceOptions
 ): DuoLayoutResult {
   const popupKind = kind ?? 'center'
+  const systemInfoRef = useRef<any>(null)
   // 当前展示的布局（初始同步计算，平铺展开态直接居中落位，不闪烁无动画）
   const [layout, setLayout] = useState<DuoOverlayLayoutResult>(() => {
-    if (!active || !isDuoHostIOS()) return emptyLayout
+    const info = readSystemInfo()
+    systemInfoRef.current = info
+    if (!active || !info || !isDuoHostIOS(info)) return emptyLayout
+    const layoutOptions = {
+      ...options,
+      navigationBarHidden: isDuoDialogAppearanceActive(),
+    }
     try {
-      const layoutOptions = {
-        ...options,
-        navigationBarHidden: isDuoDialogAppearanceActive(),
-      }
-      const info = Taro.getSystemInfoSync?.() || ({} as any)
       return resolveDuoOverlayLayout(info, popupKind, layoutOptions)
     } catch {
       return emptyLayout
@@ -135,6 +152,7 @@ export function useDuoOverlayLayout(
   const targetRef = useRef<DuoOverlayLayoutResult>(layout)
   const animFrameRef = useRef<number | null>(null)
   const resizeFrameRef = useRef<number | null>(null)
+  const refreshGenerationRef = useRef(0)
 
   const cancelAnim = useCallback(() => {
     if (animFrameRef.current != null) {
@@ -182,7 +200,10 @@ export function useDuoOverlayLayout(
 
   const refresh = useCallback(
     (animate = true) => {
-      if (!isDuoHostIOS()) {
+      const generation = ++refreshGenerationRef.current
+      const info = readSystemInfo()
+      systemInfoRef.current = info
+      if (!info || !isDuoHostIOS(info)) {
         commit(emptyLayout, false)
         return
       }
@@ -191,22 +212,31 @@ export function useDuoOverlayLayout(
           ...optionsRef.current,
           navigationBarHidden: isDuoDialogAppearanceActive(),
         }
-        const info = Taro.getSystemInfoSync?.() || ({} as any)
         commit(resolveDuoOverlayLayout(info, popupKind, layoutOptions), animate)
         const syncHasFold =
           'foldState' in info ||
           (info as { foldState?: string }).foldState != null
         if (!syncHasFold && typeof Taro.getSystemInfo === 'function') {
           Taro.getSystemInfo({
-            success: (res: any) =>
+            success: (res: any) => {
+              if (
+                generation !== refreshGenerationRef.current ||
+                !activeRef.current
+              ) {
+                return
+              }
+              systemInfoRef.current = res
               commit(
                 resolveDuoOverlayLayout(res, popupKind, layoutOptions),
                 false
-              ),
+              )
+            },
           })
         }
       } catch {
-        commit(emptyLayout, false)
+        if (generation === refreshGenerationRef.current) {
+          commit(emptyLayout, false)
+        }
       }
     },
     [commit, popupKind]
@@ -220,7 +250,14 @@ export function useDuoOverlayLayout(
   const settleUntilRef = useRef(0)
 
   useLayoutEffect(() => {
-    if (!active || !appearanceEnabled || !appearanceColor) return
+    if (
+      !active ||
+      !appearanceEnabled ||
+      !appearanceColor ||
+      !isConfirmedDuoHost()
+    ) {
+      return
+    }
     settleUntilRef.current = Date.now() + APPEARANCE_SETTLE_MS
     appearanceHandleRef.current = acquireDuoDialogAppearance(appearanceColor)
     return () => {
@@ -238,9 +275,14 @@ export function useDuoOverlayLayout(
 
   useLayoutEffect(() => {
     if (!active) {
+      refreshGenerationRef.current += 1
       // 关闭中：保留最后一次布局，退出动画期间位置不要回到折叠前；
       // 若过渡还没走完，直接落到目标布局
       cancelAnim()
+      if (resizeFrameRef.current != null) {
+        caf(resizeFrameRef.current)
+        resizeFrameRef.current = null
+      }
       if (displayedRef.current !== targetRef.current) {
         show(targetRef.current)
       }
@@ -259,6 +301,9 @@ export function useDuoOverlayLayout(
     appearanceEnabled,
     options?.overlayScope,
     options?.centerMaxWidth,
+    options?.segment,
+    options?.splitSide,
+    options?.centerBase,
     cancelAnim,
     refresh,
     show,
@@ -266,9 +311,11 @@ export function useDuoOverlayLayout(
 
   useEffect(
     () => () => {
+      refreshGenerationRef.current += 1
       cancelAnim()
       if (resizeFrameRef.current != null) {
         caf(resizeFrameRef.current)
+        resizeFrameRef.current = null
       }
     },
     [cancelAnim]
@@ -284,6 +331,7 @@ export function useDuoOverlayLayout(
       }
       resizeFrameRef.current = raf(() => {
         resizeFrameRef.current = null
+        if (!activeRef.current) return
         refresh(Date.now() >= settleUntilRef.current)
       })
     })
@@ -292,7 +340,7 @@ export function useDuoOverlayLayout(
   // 派生 NutUI 组件期望的兼容属性
   const contentStyle = duoContentStyle(layout)
   const baseMaskStyle = duoBaseMaskStyle(layout, options?.overlayScope)
-  const sysInfo = (Taro.getSystemInfoSync?.() || {}) as any
+  const sysInfo = systemInfoRef.current || {}
   const foldState = normalizeFoldState(sysInfo.foldState)
   const isLandscape =
     layout.windowRect.width > layout.windowRect.height ||

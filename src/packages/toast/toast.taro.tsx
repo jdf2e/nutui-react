@@ -15,6 +15,7 @@ import { useRtl } from '@/packages/configprovider/index.taro'
 import { harmony, td } from '@/utils/taro/platform'
 import { mergeProps } from '@/utils/merge-props'
 import { renderIconWithColor } from '@/utils/theme'
+import { useLockScrollTaro } from '@/hooks/taro/use-lock-scoll'
 import { TaroToastProps } from '@/types'
 
 const defaultProps: TaroToastProps = {
@@ -27,6 +28,8 @@ const defaultProps: TaroToastProps = {
   content: '',
   contentClassName: '',
   contentStyle: {},
+  className: '',
+  style: {},
   hasOverlay: true,
   overlayStyle: {},
   overlayClassName: '',
@@ -85,6 +88,7 @@ export const Toast: FunctionComponent<
       !v && onClose?.()
     },
   })
+  const lockScrollRef = useLockScrollTaro(Boolean(innerVisible && lockScroll))
   useEffect(() => {
     if (innerVisible) {
       autoClose()
@@ -170,11 +174,16 @@ export const Toast: FunctionComponent<
   return (
     <>
       {innerVisible && (
-        <View className={`${classPrefix}-wrapper`} style={{ zIndex }}>
+        <View
+          ref={lockScrollRef}
+          className={`${classPrefix}-wrapper`}
+          style={{ zIndex }}
+          catchMove={lockScroll}
+        >
           {hasOverlay && (
             <View
               className={classNames(`${classPrefix}-overlay`, overlayClassName)}
-              style={overlayStyle}
+              style={{ ...style, ...overlayStyle }}
               catchMove={lockScroll}
               onClick={() => {
                 clickCover()
@@ -193,7 +202,7 @@ export const Toast: FunctionComponent<
                   [`${classPrefix}-inner-descrption`]: content,
                 }
               )}
-              style={{ ...styles, ...style, ...contentStyle }}
+              style={{ ...styles, ...contentStyle }}
               ariaRole="alert"
               ariaLabel={(title ?? '') + (content ?? '')}
               onClick={onClick}

@@ -17,6 +17,7 @@ import Overlay from '@/packages/overlay'
 import { useLockScroll } from '@/hooks/use-lock-scroll'
 import { WebPopupProps } from '@/types'
 import { useConfig } from '@/packages/configprovider'
+import { useUuid } from '@/hooks/use-uuid'
 
 const defaultProps: WebPopupProps = {
   ...defaultOverlayProps,
@@ -110,6 +111,7 @@ export const Popup: FunctionComponent<
   const isTouching = useRef(false)
   const role = 'dialog'
   const { locale } = useConfig()
+  const titleId = `nut-popup-title-${useUuid()}`
   const transitionDuration = animated ? Number(duration) : 0
 
   useLockScroll(nodeRef, innerVisible && lockScroll)
@@ -118,7 +120,7 @@ export const Popup: FunctionComponent<
   const overlayStyles = {
     ...overlayStyle,
   }
-  const durationMs = Number(duration)
+  const durationMs = Number(transitionDuration)
   // 动画时长与 duration 联动：仅在非默认值时写入 CSS 变量
   const durationStyle =
     Number.isFinite(durationMs) &&
@@ -199,6 +201,11 @@ export const Popup: FunctionComponent<
           <div
             className={closeClasses}
             onClick={handleCloseIconClick}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return
+              event.preventDefault()
+              handleCloseIconClick(event)
+            }}
             role="button"
             aria-label={closeAriaLabel || locale.close}
             tabIndex={0}
@@ -235,7 +242,9 @@ export const Popup: FunctionComponent<
               {(title || description) && (
                 <div className={`${classPrefix}-title-wrapper`}>
                   {title && (
-                    <div className={`${classPrefix}-title-title`}>{title}</div>
+                    <div id={titleId} className={`${classPrefix}-title-title`}>
+                      {title}
+                    </div>
                   )}
                   {description && (
                     <div
@@ -337,6 +346,8 @@ export const Popup: FunctionComponent<
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
           role={role}
+          aria-label={props['aria-label']}
+          aria-labelledby={!props['aria-label'] && title ? titleId : undefined}
         >
           {renderTop()}
           {renderTitle()}
@@ -351,15 +362,15 @@ export const Popup: FunctionComponent<
       <>
         {overlay && (
           <Overlay
+            {...overlayProps}
             zIndex={index}
-            style={overlayStyles}
+            style={{ ...overlayStyles, ...overlayProps?.style }}
             className={overlayClassName}
             visible={innerVisible}
             closeOnOverlayClick={closeOnOverlayClick}
             lockScroll={lockScroll}
             duration={transitionDuration}
             onClick={handleOverlayClick}
-            {...overlayProps}
           />
         )}
         {renderPop()}

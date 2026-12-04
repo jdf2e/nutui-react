@@ -3,6 +3,7 @@ import classNames from 'classnames'
 import { Failure, Loading, Success, Tips } from '@nutui/icons-react'
 import { render, unmount } from '@/utils/render'
 import { WebToastProps } from '@/types'
+import { useLockScroll } from '@/hooks/use-lock-scroll'
 
 export interface NotificationState {
   show: boolean
@@ -10,6 +11,24 @@ export interface NotificationState {
 
 const classPrefix = 'nut-toast'
 type ToastNativeProps = Partial<WebToastProps>
+
+const ToastWrapper = ({
+  lockScroll,
+  zIndex,
+  children,
+}: {
+  lockScroll?: boolean
+  zIndex: number
+  children: React.ReactNode
+}) => {
+  const rootRef = React.useRef<HTMLDivElement>(null)
+  useLockScroll(rootRef, Boolean(lockScroll))
+  return (
+    <div ref={rootRef} className={`${classPrefix}-wrapper`} style={{ zIndex }}>
+      {children}
+    </div>
+  )
+}
 
 export default class Notification extends React.PureComponent<
   ToastNativeProps,
@@ -102,6 +121,7 @@ export default class Notification extends React.PureComponent<
       contentStyle,
       wordBreak,
       zIndex = 1300,
+      lockScroll,
       hasOverlay = true,
       overlayStyle,
       overlayClassName,
@@ -113,11 +133,11 @@ export default class Notification extends React.PureComponent<
       'nut-toast-has-icon': icon,
     })
     return (
-      <div className={`${classPrefix}-wrapper`} style={{ zIndex }}>
+      <ToastWrapper lockScroll={lockScroll} zIndex={zIndex}>
         {hasOverlay && (
           <div
             className={classNames(`${classPrefix}-overlay`, overlayClassName)}
-            style={overlayStyle}
+            style={{ ...style, ...overlayStyle }}
             onClick={() => this.clickCover()}
           />
         )}
@@ -137,7 +157,6 @@ export default class Notification extends React.PureComponent<
               }
             )}
             style={{
-              ...style,
               ...contentStyle,
             }}
             role="alert"
@@ -151,7 +170,7 @@ export default class Notification extends React.PureComponent<
             )}
           </div>
         </div>
-      </div>
+      </ToastWrapper>
     )
   }
 }

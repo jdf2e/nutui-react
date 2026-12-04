@@ -120,7 +120,7 @@ export function callIOSDialogAppearanceSync(
           }
         : { active: false }
       const res = fn.call(nav || taroObj, payload)
-      return res !== false
+      return res === true
     }
   } catch {
     // 忽略异常

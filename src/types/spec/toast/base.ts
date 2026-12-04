@@ -5,7 +5,7 @@ export type ToastIcon = 'success' | 'fail' | 'loading' | 'warn' | ReactNode
 export type ToastWordBreak = 'normal' | 'break-all' | 'break-word'
 export type ToastSize = Extract<UISize, 'large' | 'small'> | 'base'
 
-export type BaseToast<OVERLAY_PROPS = Record<string, any>> = OVERLAY_PROPS & {
+export type BaseToast<OVERLAY_PROPS = unknown> = OVERLAY_PROPS & {
   id: string
   position: VAlign
   title: string
@@ -14,6 +14,8 @@ export type BaseToast<OVERLAY_PROPS = Record<string, any>> = OVERLAY_PROPS & {
   content: ReactNode
   contentClassName: string
   contentStyle: CSSProperties
+  className: string
+  style: CSSProperties
   wordBreak: ToastWordBreak
   visible: boolean
   duration: number

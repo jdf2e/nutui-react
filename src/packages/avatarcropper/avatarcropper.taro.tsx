@@ -4,8 +4,9 @@ import React, {
   useMemo,
   useCallback,
   FunctionComponent,
+  useLayoutEffect,
 } from 'react'
-import Taro, { useReady, createSelectorQuery } from '@tarojs/taro'
+import Taro, { createSelectorQuery } from '@tarojs/taro'
 import classNames from 'classnames'
 import { Canvas, CommonEventFunction, View } from '@tarojs/components'
 import { getWindowInfo } from '@/utils/taro/get-system-info'
@@ -136,27 +137,27 @@ export const AvatarCropper: FunctionComponent<
     cropperCanvas: null,
     cropperCanvasContext: null,
   })
+  const canvasId = canvasAll.canvasId
 
-  useReady(() => {
+  useLayoutEffect(() => {
     if (showAlipayCanvas2D) {
-      const { canvasId } = canvasAll
       createSelectorQuery()
         .select(`#${canvasId}`)
         .node(({ node: canvas }) => {
           canvas.width = state.displayWidth
           canvas.height = state.displayHeight
-          setCanvasAll({ ...canvasAll, cropperCanvas: canvas })
+          setCanvasAll((current) => ({ ...current, cropperCanvas: canvas }))
         })
         .exec()
     }
-  })
+  }, [canvasId, showAlipayCanvas2D, state.displayHeight, state.displayWidth])
 
   useEffect(() => {
-    setCanvasAll({
-      ...canvasAll,
-      cropperCanvasContext: Taro.createCanvasContext(canvasAll.canvasId),
-    })
-  }, [])
+    setCanvasAll((current) => ({
+      ...current,
+      cropperCanvasContext: Taro.createCanvasContext(canvasId),
+    }))
+  }, [canvasId])
 
   const touch = useTouch()
 
@@ -270,10 +271,11 @@ export const AvatarCropper: FunctionComponent<
   }, [canvas2dDraw])
 
   const alipayDraw = useCallback(() => {
-    const ctx = canvasAll.cropperCanvas.getContext(
-      '2d'
-    ) as CanvasRenderingContext2D
-    ctx && ctx.resetTransform()
+    const ctx = canvasAll.cropperCanvas?.getContext('2d') as
+      | CanvasRenderingContext2D
+      | undefined
+    if (!ctx) return
+    ctx.resetTransform()
     canvas2dDraw(ctx)
   }, [canvas2dDraw, canvasAll.cropperCanvas])
 

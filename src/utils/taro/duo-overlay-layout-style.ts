@@ -5,7 +5,7 @@ import {
   rectToOverlayStyle,
 } from './duo-overlay-layout'
 
-const NUMERIC_KEYS: Array<keyof CSSProperties> = [
+const NUMERIC_KEYS = [
   'top',
   'left',
   'width',
@@ -14,7 +14,7 @@ const NUMERIC_KEYS: Array<keyof CSSProperties> = [
   'maxHeight',
   'bottom',
   'right',
-]
+] as const
 
 /**
  * getSystemInfo 的 window 坐标已是布局像素，固定定位直接用 px。
@@ -24,7 +24,7 @@ export function duoLayoutStyleToTaro(style: CSSProperties): CSSProperties {
   for (const key of NUMERIC_KEYS) {
     const v = out[key]
     if (typeof v === 'number' && Number.isFinite(v)) {
-      out[key] = `${v}px` as CSSProperties[typeof key]
+      Object.assign(out, { [key]: `${v}px` })
     }
   }
   return out

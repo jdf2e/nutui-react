@@ -1,12 +1,16 @@
 /* eslint-disable global-require */
 import * as React from 'react'
 import { act, render } from '@testing-library/react'
+import '@testing-library/jest-dom'
 import { afterEach, describe, expect, it } from 'vitest'
 import { setTheme, resetTheme } from '@/utils/theme'
 
 // 默认按 Skyline 环境断言；非 Skyline 用例会单独切换为 false
 const mockedIsSkyline = vi.hoisted(() => vi.fn(() => true))
 const mockedHarmony = vi.hoisted(() => vi.fn(() => false))
+const mockedUseLockScrollTaro = vi.hoisted(() =>
+  vi.fn(() => ({ current: null }))
+)
 vi.mock('@/utils/taro/is-skyline', () => ({
   default: mockedIsSkyline,
   isSkyline: mockedIsSkyline,
@@ -14,6 +18,9 @@ vi.mock('@/utils/taro/is-skyline', () => ({
 vi.mock('@/utils/taro/platform', () => ({
   harmony: mockedHarmony,
   td: () => false,
+}))
+vi.mock('@/hooks/taro/use-lock-scoll', () => ({
+  useLockScrollTaro: mockedUseLockScrollTaro,
 }))
 
 const { MockView, MockText } = vi.hoisted(() => {
@@ -61,6 +68,7 @@ const iconColor = (container: HTMLElement) =>
 
 describe('Toast (Taro) icon 色值与主题响应', () => {
   afterEach(() => {
+    mockedUseLockScrollTaro.mockClear()
     mockedIsSkyline.mockReturnValue(true)
     mockedHarmony.mockReturnValue(false)
     act(() => {
@@ -160,5 +168,50 @@ describe('Toast (Taro) icon 色值与主题响应', () => {
   it('icon="text" 不渲染图标容器', () => {
     const { container } = render(<Toast visible icon="text" content="纯文本" />)
     expect(container.querySelector('.nut-toast-icon-wrapper')).toBeNull()
+  })
+
+  it('keeps wrapper zIndex and separates overlay and content styles', () => {
+    const { container } = render(
+      <Toast
+        visible
+        zIndex={1688}
+        style={{ backgroundColor: 'rgb(1, 2, 3)' }}
+        overlayStyle={{ opacity: 0.4 }}
+        contentStyle={{ color: 'rgb(4, 5, 6)' }}
+        content="分层样式"
+      />
+    )
+    const wrapper = container.querySelector('.nut-toast-wrapper') as HTMLElement
+    const overlay = container.querySelector('.nut-toast-overlay') as HTMLElement
+    const inner = container.querySelector('.nut-toast-inner') as HTMLElement
+
+    expect(wrapper).toHaveStyle({ zIndex: '1688' })
+    expect(overlay).toHaveStyle({
+      backgroundColor: 'rgb(1, 2, 3)',
+      opacity: '0.4',
+    })
+    expect(inner).toHaveStyle({ color: 'rgb(4, 5, 6)' })
+    expect(inner.style.backgroundColor).toBe('')
+  })
+
+  it('locks scrolling on the wrapper even without an overlay', () => {
+    const { container, rerender, unmount } = render(
+      <Toast visible hasOverlay={false} lockScroll content="非阻断提示" />
+    )
+
+    expect(container.querySelector('.nut-toast-wrapper')).toBeInTheDocument()
+    expect(container.querySelector('.nut-toast-overlay')).toBeNull()
+    expect(mockedUseLockScrollTaro).toHaveBeenLastCalledWith(true)
+
+    rerender(
+      <Toast
+        visible={false}
+        hasOverlay={false}
+        lockScroll
+        content="非阻断提示"
+      />
+    )
+    expect(mockedUseLockScrollTaro).toHaveBeenLastCalledWith(false)
+    unmount()
   })
 })

@@ -243,6 +243,17 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
     }
     return align
   }
+  const renderClearIcon = () => {
+    if (React.isValidElement(clearIcon)) {
+      return React.cloneElement(clearIcon as any, {
+        ariaHidden: true,
+      })
+    }
+    if (clearIcon) return clearIcon
+    return <MaskClose ariaHidden className="nut-input-clear" />
+  }
+  const inputAriaLabel =
+    props.ariaLabel || (value ? undefined : (placeholder ?? locale.placeholder))
   return (
     <View
       className={inputClass}
@@ -283,15 +294,7 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
         onBlur={handleBlur}
         onFocus={handleFocus}
         onInput={handleInput}
-        ariaLabel={
-          props.ariaLabel ||
-          // eslint-disable-next-line no-nested-ternary
-          (value
-            ? undefined
-            : placeholder === undefined
-              ? locale.placeholder
-              : placeholder)
-        }
+        ariaLabel={inputAriaLabel}
       />
       <View
         style={{
@@ -312,13 +315,7 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
         ariaRole="button"
         ariaLabel={(locale as any).clear || '清除'}
       >
-        {clearIcon ? (
-          React.cloneElement(clearIcon as any, {
-            ariaHidden: true,
-          })
-        ) : (
-          <MaskClose ariaHidden className="nut-input-clear" />
-        )}
+        {renderClearIcon()}
       </View>
     </View>
   )

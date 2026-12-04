@@ -11,7 +11,7 @@ exports[`Cascader > value 1`] = `<div />`;
 exports[`Cascader > visible true 1`] = `
 <div>
   <div
-    arialabel="蒙层"
+    aria-label="蒙层"
     class="nut-overlay"
     style="z-index: 1000;"
   />

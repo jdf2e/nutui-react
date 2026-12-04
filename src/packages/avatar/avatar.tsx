@@ -109,6 +109,8 @@ export const Avatar: FunctionComponent<Partial<WebAvatarProps>> & {
         children.length > maxCount
       ) {
         setShowMax(true)
+      } else {
+        setShowMax(false)
       }
     },
     [propAvatarGroup?.max]
@@ -127,6 +129,14 @@ export const Avatar: FunctionComponent<Partial<WebAvatarProps>> & {
 
   const clickAvatar = (e: MouseEvent<HTMLDivElement>) => {
     onClick && onClick(e)
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    ;(rest as React.HTMLAttributes<HTMLDivElement>).onKeyDown?.(e)
+    if (!onClick || e.defaultPrevented || (e.key !== 'Enter' && e.key !== ' '))
+      return
+    e.preventDefault()
+    onClick?.(e as unknown as MouseEvent<HTMLDivElement>)
   }
 
   // @ts-ignore
@@ -148,6 +158,7 @@ export const Avatar: FunctionComponent<Partial<WebAvatarProps>> & {
           {...rest}
           style={!showMax ? styles : maxStyles}
           onClick={clickAvatar}
+          onKeyDown={handleKeyDown}
           ref={avatarRef}
         >
           {(!propAvatarGroup?.max || avatarIndex <= propAvatarGroup?.max) && (

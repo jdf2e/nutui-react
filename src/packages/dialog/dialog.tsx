@@ -285,6 +285,7 @@ const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
           footerDirection={footerDirection}
           visible={visible}
           ariaLabel={ariaLabel}
+          ariaRole="dialog"
           segment={resolvedSegment}
         >
           {content || children}

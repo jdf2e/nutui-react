@@ -156,6 +156,7 @@ export const Image: FunctionComponent<Partial<WebImageProps>> = (props) => {
       return (
         <div
           className={`${classPrefix}-error`}
+          role="img"
           aria-label={locale.image.errorTip || ''}
         >
           <ImageError aria-hidden="true" />

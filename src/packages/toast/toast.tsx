@@ -12,6 +12,8 @@ let defaultProps: WebToastProps = {
   content: '',
   contentClassName: '',
   contentStyle: {},
+  className: '',
+  style: {},
   wordBreak: 'break-all',
   duration: 2, // 时长,duration为0则一直展示
   hasOverlay: true, // 是否有遮罩层，默认有；传 false 为非阻断式

@@ -36,6 +36,7 @@ export interface BasePopup extends BaseProps, BaseOverlay {
   onTouchEnd: (height: number, e: any) => void
   closeAriaLabel?: string
   duoOverlayScope?: 'window' | 'base'
-  overlayProps?: any
+  overlayProps?: Partial<BaseOverlay>
   animated?: boolean
+  theme?: string
 }

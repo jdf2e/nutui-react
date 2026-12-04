@@ -159,6 +159,12 @@
   }
 }
 
+.nut-toast-wrapper {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
 [dir='rtl'] .nut-toast,
 .nut-rtl .nut-toast {
   left: auto;

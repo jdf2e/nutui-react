@@ -11,7 +11,7 @@ export const defaultContentProps = {
   close: '',
   footerDirection: 'horizontal',
   onClick: () => {},
-  segment: 'center' as const,
+  segment: 'auto' as const,
   microBent: false,
 }
 
@@ -32,6 +32,8 @@ export const Content: FunctionComponent<
     onClick,
     segment,
     microBent,
+    ariaRole,
+    ariaLabel,
   } = { ...defaultContentProps, ...props }
 
   const classPrefix = 'nut-dialog'
@@ -74,6 +76,8 @@ export const Content: FunctionComponent<
       )}
       style={style}
       onClick={(e: ITouchEvent) => handleClick(e)}
+      ariaRole={ariaRole}
+      ariaLabel={ariaLabel}
     >
       {close}
       {header}

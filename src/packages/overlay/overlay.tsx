@@ -93,7 +93,7 @@ export const Overlay: FunctionComponent<
         {...rest}
         onClick={handleClick}
         {...(closeOnOverlayClick
-          ? { ariaLabel: ariaLabel || locale.mask }
+          ? { 'aria-label': ariaLabel || rest['aria-label'] || locale.mask }
           : {})}
       >
         {children}

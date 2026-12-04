@@ -1,6 +1,6 @@
 /* eslint-disable global-require, @typescript-eslint/no-var-requires */
 import * as React from 'react'
-import { render, act } from '@testing-library/react'
+import { render, act, fireEvent } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import Taro from '@tarojs/taro'
 import { Popup } from '../popup.taro'
@@ -13,13 +13,15 @@ vi.mock('@/utils/taro/is-skyline', () => ({
 }))
 
 vi.mock('@tarojs/taro', () => {
-  let systemInfo: any = {
+  const React = require('react')
+  const defaultSystemInfo = {
     windowWidth: 867,
     windowHeight: 669,
     screenWidth: 951,
     foldState: 'fullyOpen',
     deviceOrientation: 'landscape',
   }
+  let systemInfo: any = { ...defaultSystemInfo }
 
   const resizeCallbacks: Array<() => void> = []
 
@@ -27,15 +29,24 @@ vi.mock('@tarojs/taro', () => {
     getSystemInfoSync: () => systemInfo,
     getSystemInfo: (opts: any) => opts?.success?.(systemInfo),
     useResize: (cb: any) => {
-      resizeCallbacks.push(cb)
+      React.useEffect(() => {
+        resizeCallbacks.push(cb)
+        return () => {
+          const index = resizeCallbacks.indexOf(cb)
+          if (index >= 0) resizeCallbacks.splice(index, 1)
+        }
+      }, [cb])
     },
     __triggerResize: () => {
-      resizeCallbacks.forEach((cb) => cb())
+      ;[...resizeCallbacks].forEach((cb) => cb())
     },
     getEnv: () => 'WEAPP',
     nextTick: (cb: any) => setTimeout(cb, 0),
     __setMockSystemInfo: (info: any) => {
       systemInfo = { ...systemInfo, ...info }
+    },
+    __resetMockSystemInfo: () => {
+      systemInfo = { ...defaultSystemInfo }
     },
   }
 
@@ -49,7 +60,11 @@ const { MockView } = vi.hoisted(() => {
   const React = require('react')
   const MockView = React.forwardRef(
     ({ children, catchMove, ariaRole, ariaLabel, ...props }: any, ref: any) =>
-      React.createElement('div', { ...props, ref }, children)
+      React.createElement(
+        'div',
+        { ...props, role: ariaRole, 'aria-label': ariaLabel, ref },
+        children
+      )
   )
   MockView.displayName = 'MockView'
   return { MockView }
@@ -66,8 +81,82 @@ vi.mock('@tarojs/components', () => ({
 describe('Popup Taro Component & Duo Adaptation', () => {
   afterEach(() => {
     vi.clearAllMocks()
+    ;(Taro as any).__resetMockSystemInfo()
     delete (Taro as any).JDNavigationBar
     vi.useRealTimers()
+  })
+
+  test('should expose an accessible dialog name', () => {
+    const { container, rerender } = render(
+      <Popup visible title="选择地址">
+        内容
+      </Popup>
+    )
+    expect(container.querySelector('.nut-popup')).toHaveAttribute(
+      'role',
+      'dialog'
+    )
+    expect(container.querySelector('.nut-popup')).toHaveAttribute(
+      'aria-label',
+      '选择地址'
+    )
+
+    rerender(<Popup visible ariaLabel="地址弹层" />)
+    expect(container.querySelector('.nut-popup')).toHaveAttribute(
+      'aria-label',
+      '地址弹层'
+    )
+  })
+
+  test('should open once and stay closed after an internal overlay close', () => {
+    const onOpen = vi.fn()
+    const onClose = vi.fn()
+    const { container, rerender } = render(
+      <Popup visible={false} onOpen={onOpen} onClose={onClose} />
+    )
+    rerender(<Popup visible onOpen={onOpen} onClose={onClose} />)
+    expect(onOpen).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(container.querySelector('.nut-overlay') as HTMLElement)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onOpen).toHaveBeenCalledTimes(1)
+  })
+
+  test('should keep Popup-controlled overlay behavior and merge custom styles', () => {
+    const overlayClick = vi.fn()
+    const onClose = vi.fn()
+    const { container } = render(
+      <Popup
+        visible
+        zIndex={1400}
+        onClose={onClose}
+        overlayProps={{
+          onClick: overlayClick,
+          style: { backgroundColor: 'rgb(255, 0, 0)' },
+        }}
+      />
+    )
+    const overlay = container.querySelector('.nut-overlay') as HTMLElement
+    expect(overlay).toHaveStyle({
+      backgroundColor: 'rgb(255, 0, 0)',
+      zIndex: '1400',
+    })
+    fireEvent.click(overlay)
+    expect(overlayClick).not.toHaveBeenCalled()
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('should disable both overlay and content animation when animated is false', () => {
+    const { container } = render(<Popup visible animated={false} />)
+    const overlay = container.querySelector('.nut-overlay') as HTMLElement
+    const popup = container.querySelector('.nut-popup') as HTMLElement
+
+    expect(
+      overlay.style.getPropertyValue('--nutui-overlay-animation-duration')
+    ).toBe('0ms')
+    expect(
+      popup.style.getPropertyValue('--nutui-popup-animation-duration')
+    ).toBe('0ms')
   })
 
   test('should render both overlay and popup content with correct zIndex', () => {

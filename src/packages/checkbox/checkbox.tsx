@@ -209,6 +209,17 @@ export const Checkbox: FunctionComponent<
       )}
       {...rest}
       onClick={handleClick}
+      onKeyDown={(event) => {
+        rest.onKeyDown?.(event)
+        if (
+          event.defaultPrevented ||
+          innerDisabled ||
+          (event.key !== ' ' && event.key !== 'Enter')
+        )
+          return
+        event.preventDefault()
+        handleClick()
+      }}
       role="checkbox"
       tabIndex={innerDisabled ? -1 : 0}
       aria-checked={innerIndeterminate ? 'mixed' : innerChecked}

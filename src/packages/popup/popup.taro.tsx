@@ -25,6 +25,7 @@ import { TaroPopupProps } from '@/types'
 import { isSkyline } from '@/utils/taro/is-skyline'
 import { pxTransform } from '@/utils/taro/px-transform'
 import { useConfig } from '@/packages/configprovider/configprovider.taro'
+import { useUuid } from '@/hooks/use-uuid'
 
 const defaultProps: TaroPopupProps = {
   ...defaultOverlayProps,
@@ -90,7 +91,10 @@ export const Popup: FunctionComponent<
     portal,
     centerBase,
     segment,
+    splitSide,
     duoOverlayScope,
+    theme,
+    ariaLabel,
     resizable,
     minHeight,
     onOpen,
@@ -108,6 +112,7 @@ export const Popup: FunctionComponent<
     animated,
   } = { ...defaultProps, ...props }
   const { locale } = useConfig()
+  const titleId = `nut-popup-title-${useUuid()}`
   const transitionDuration = useMemo(() => {
     return animated ? Number(duration) : 0
   }, [animated, duration])
@@ -150,17 +155,14 @@ export const Popup: FunctionComponent<
     duoPopupKind ?? 'center',
     {
       overlayScope: duoOverlayScope,
-      splitSide: (props as any).splitSide,
+      splitSide,
       segment,
       centerBase,
     },
     {
       // 仅在蒙层铺满整窗时屏蔽导航栏；base 蒙层只盖内容区
       enabled: !!overlay && duoOverlayScope !== 'base',
-      color: resolveDuoMaskColor(
-        (overlayStyle as any)?.backgroundColor,
-        (props as any).theme
-      ),
+      color: resolveDuoMaskColor((overlayStyle as any)?.backgroundColor, theme),
     }
   )
 
@@ -169,7 +171,7 @@ export const Popup: FunctionComponent<
   }, [index])
   const wrapperZIndex = style?.zIndex ?? contentZIndex
 
-  const durationMs = Number(duration)
+  const durationMs = Number(transitionDuration)
   const durationStyle = useMemo(() => {
     return Number.isFinite(durationMs) &&
       durationMs >= 0 &&
@@ -278,9 +280,13 @@ export const Popup: FunctionComponent<
     setShowChildren,
   ])
 
+  const openRef = useRef(open)
+  const closeRef = useRef(close)
+  openRef.current = open
+  closeRef.current = close
   useEffect(() => {
-    visible ? open() : close()
-  }, [visible, open, close])
+    visible ? openRef.current() : closeRef.current()
+  }, [visible])
 
   useEffect(() => {
     if (innerVisible && topNodeRef.current && nodeRef.current) {
@@ -363,7 +369,7 @@ export const Popup: FunctionComponent<
               {(title || description) && (
                 <View className={`${classPrefix}-title-wrapper`}>
                   {title && (
-                    <View className={`${classPrefix}-title-title`}>
+                    <View id={titleId} className={`${classPrefix}-title-title`}>
                       {title}
                     </View>
                   )}
@@ -385,7 +391,7 @@ export const Popup: FunctionComponent<
     if (closeable) {
       return renderCloseIcon()
     }
-  }, [left, title, description, position, closeable, renderCloseIcon])
+  }, [left, title, description, position, closeable, renderCloseIcon, titleId])
 
   const handleTouchStart: CommonEventFunction = useCallback(
     async (event) => {
@@ -500,6 +506,10 @@ export const Popup: FunctionComponent<
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
+          ariaRole="dialog"
+          ariaLabel={
+            ariaLabel || (typeof title === 'string' ? title : undefined)
+          }
         >
           {renderTop()}
           {renderTitle()}
@@ -514,9 +524,11 @@ export const Popup: FunctionComponent<
       <>
         {overlay ? (
           <Overlay
+            {...overlayProps}
             zIndex={index}
             style={{
               ...overlayStyles,
+              ...overlayProps?.style,
               ...(duoLayout.enabled && duoOverlayScope === 'base'
                 ? duoLayout.baseMaskStyle
                 : {}),
@@ -527,7 +539,6 @@ export const Popup: FunctionComponent<
             lockScroll={lockScroll}
             duration={transitionDuration}
             onClick={handleOverlayClick}
-            {...overlayProps}
           />
         ) : null}
         {useSkylineWrapper ? (

@@ -191,12 +191,27 @@ export const Price: FunctionComponent<Partial<TaroPriceProps>> = (props) => {
 
   const renderRawContent = () => <>{originalPrice}</>
   const accessiblePriceText = useMemo(() => {
+    if (isRenderPriceRaw) return `${originalPrice}`
     const safeSymbol = symbol ? replaceSpecialChar(symbol) : ''
-    const numberText = isRenderPriceRaw ? `${originalPrice}` : `${price}`
+    const decimalText =
+      digits === 0
+        ? ''
+        : `${checkPoint(price) || digits ? '.' : ''}${formatDecimal(price)}`
+    const numberText = `${formatThousands(price)}${decimalText}`
     return position === 'after'
       ? `${numberText}${safeSymbol}`
       : `${safeSymbol}${numberText}`
-  }, [symbol, price, position, originalPrice, isRenderPriceRaw])
+  }, [
+    symbol,
+    price,
+    digits,
+    thousands,
+    position,
+    originalPrice,
+    isRenderPriceRaw,
+    formatDecimal,
+    formatThousands,
+  ])
 
   return (
     <>

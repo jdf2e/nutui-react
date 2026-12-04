@@ -43,8 +43,10 @@ export const ResultPage: FunctionComponent<
   }
   return (
     <View className={cls} style={style}>
-      {/* @ts-ignore */}
-      <View className={`${classPrefix}-icon`} ariaHidden>
+      <View
+        className={`${classPrefix}-icon`}
+        {...({ ariaHidden: icon ? undefined : true } as any)}
+      >
         {icon || defaultStatus[status]}
       </View>
       {typeof title === 'string' && title ? (

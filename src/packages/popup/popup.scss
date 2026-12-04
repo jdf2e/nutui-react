@@ -156,15 +156,17 @@
     margin-right: auto;
     padding-bottom: env(safe-area-inset-bottom, 0px);
 
-    @media screen and (orientation: landscape),
-      screen and (min-width: 768px),
-      screen and (horizontal-viewport-segments: 2) {
-      /* 双屏展开/横屏态下保持面板居中并限制最大宽度 653px，符合折叠屏设计规范 */
-      max-width: 653px;
-      left: 0;
-      right: 0;
-      margin-left: auto;
-      margin-right: auto;
+    &.nut-popup-duo {
+      @media screen and (orientation: landscape),
+        screen and (min-width: 768px),
+        screen and (horizontal-viewport-segments: 2) {
+        /* 双屏展开/横屏态下保持面板居中并限制最大宽度 653px，符合折叠屏设计规范 */
+        max-width: 653px;
+        left: 0;
+        right: 0;
+        margin-left: auto;
+        margin-right: auto;
+      }
     }
 
     &.nut-popup-round {
@@ -213,15 +215,17 @@
     box-sizing: border-box;
     padding-top: env(safe-area-inset-top, 0px);
 
-    @media screen and (orientation: landscape),
-      screen and (min-width: 768px),
-      screen and (horizontal-viewport-segments: 2) {
-      /* 双屏展开/横屏态下保持单屏宽度并水平居中，限制最大宽度 653px */
-      max-width: 653px;
-      left: 0;
-      right: 0;
-      margin-left: auto;
-      margin-right: auto;
+    &.nut-popup-duo {
+      @media screen and (orientation: landscape),
+        screen and (min-width: 768px),
+        screen and (horizontal-viewport-segments: 2) {
+        /* 双屏展开/横屏态下保持单屏宽度并水平居中，限制最大宽度 653px */
+        max-width: 653px;
+        left: 0;
+        right: 0;
+        margin-left: auto;
+        margin-right: auto;
+      }
     }
 
     &.nut-popup-round {
