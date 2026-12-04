@@ -2,8 +2,8 @@ import * as React from 'react'
 import classNames from 'classnames'
 import { Failure, Loading, Success, Tips } from '@nutui/icons-react'
 import { render, unmount } from '@/utils/render'
-import Overlay from '@/packages/overlay/index'
 import { WebToastProps } from '@/types'
+import { useLockScroll } from '@/hooks/use-lock-scroll'
 
 export interface NotificationState {
   show: boolean
@@ -11,6 +11,24 @@ export interface NotificationState {
 
 const classPrefix = 'nut-toast'
 type ToastNativeProps = Partial<WebToastProps>
+
+const ToastWrapper = ({
+  lockScroll,
+  zIndex,
+  children,
+}: {
+  lockScroll?: boolean
+  zIndex: number
+  children: React.ReactNode
+}) => {
+  const rootRef = React.useRef<HTMLDivElement>(null)
+  useLockScroll(rootRef, Boolean(lockScroll))
+  return (
+    <div ref={rootRef} className={`${classPrefix}-wrapper`} style={{ zIndex }}>
+      {children}
+    </div>
+  )
+}
 
 export default class Notification extends React.PureComponent<
   ToastNativeProps,
@@ -97,29 +115,36 @@ export default class Notification extends React.PureComponent<
       position,
       size,
       closeOnOverlayClick,
-      lockScroll,
       style,
       className,
       contentClassName,
       contentStyle,
       wordBreak,
-      zIndex,
+      zIndex = 1300,
+      lockScroll,
+      hasOverlay = true,
+      overlayStyle,
+      overlayClassName,
+      onClick,
     } = this.props
     const { show } = this.state
+    if (!show) return null
     const classes = classNames({
       'nut-toast-has-icon': icon,
     })
     return (
-      <Overlay
-        visible={show}
-        style={style}
-        zIndex={zIndex}
-        className={`${classPrefix}-overlay-default ${className}`}
-        onClick={() => this.clickCover()}
-        closeOnOverlayClick={closeOnOverlayClick}
-        lockScroll={lockScroll}
-      >
-        <div className={`${classPrefix} ${classes}`} id={`toast-${id}`}>
+      <ToastWrapper lockScroll={lockScroll} zIndex={zIndex}>
+        {hasOverlay && (
+          <div
+            className={classNames(`${classPrefix}-overlay`, overlayClassName)}
+            style={{ ...style, ...overlayStyle }}
+            onClick={() => this.clickCover()}
+          />
+        )}
+        <div
+          className={classNames(classPrefix, classes, className)}
+          id={`toast-${id}`}
+        >
           <div
             className={classNames(
               `${classPrefix}-inner`,
@@ -136,6 +161,7 @@ export default class Notification extends React.PureComponent<
             }}
             role="alert"
             aria-label={(title ?? '') + (content ?? '')}
+            onClick={onClick}
           >
             {this.renderIcon()}
             {title && <div className={`${classPrefix}-title`}>{title}</div>}
@@ -144,7 +170,7 @@ export default class Notification extends React.PureComponent<
             )}
           </div>
         </div>
-      </Overlay>
+      </ToastWrapper>
     )
   }
 }

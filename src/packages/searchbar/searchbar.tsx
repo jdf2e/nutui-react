@@ -27,7 +27,7 @@ const defaultProps = {
   left: '',
   right: '',
   rightIn: '',
-  leftIn: <Search />,
+  leftIn: <Search aria-hidden="true" />,
   tag: false,
 } as WebSearchBarProps
 export const SearchBar: FunctionComponent<
@@ -130,7 +130,9 @@ export const SearchBar: FunctionComponent<
   }, [blurTimer])
 
   const clearaVal = useCallback(
-    (event: MouseEvent<HTMLDivElement>) => {
+    (
+      event: MouseEvent<HTMLDivElement> | React.KeyboardEvent<HTMLDivElement>
+    ) => {
       if (disabled || readOnly) return
       setValue('')
       forceFocus()
@@ -211,12 +213,12 @@ export const SearchBar: FunctionComponent<
             onClick={(e) => onItemClick?.(item, e)}
           >
             {item}
-            <Close />
+            <Close aria-label={locale.close} />
           </div>
         ))}
       </div>
     )
-  }, [value, onItemClick, forceFocus])
+  }, [value, onItemClick, forceFocus, locale.close])
 
   const renderLeftIn = useCallback(() => {
     if (!leftIn) return null
@@ -231,7 +233,7 @@ export const SearchBar: FunctionComponent<
     if (!backable && !left) return null
     return (
       <div className={`${classPrefix}-left`}>
-        {backable ? <ArrowLeft /> : left}
+        {backable ? <ArrowLeft aria-hidden="true" /> : left}
       </div>
     )
   }, [backable, left])
@@ -262,11 +264,19 @@ export const SearchBar: FunctionComponent<
       <div
         className={`${classPrefix}-clear ${classPrefix}-icon`}
         onClick={clearaVal}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          clearaVal(event)
+        }}
+        role="button"
+        tabIndex={0}
+        aria-label={locale.clear}
       >
-        <MaskClose />
+        <MaskClose aria-hidden="true" />
       </div>
     )
-  }, [value, clearable, clearaVal])
+  }, [value, clearable, clearaVal, locale.clear])
 
   return (
     <div className={cls} style={style}>

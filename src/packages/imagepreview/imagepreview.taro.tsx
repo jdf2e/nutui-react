@@ -145,18 +145,23 @@ export const ImagePreview: FunctionComponent<Partial<TaroImagePreviewProps>> = (
       scaleNow()
     }
   }
-  useEffect(() => {
-    init()
-  }, [])
+  useEffect(() => init(), [])
   const init = () => {
+    if (
+      typeof document === 'undefined' ||
+      typeof document.addEventListener !== 'function'
+    )
+      return
     document.addEventListener('touchmove', onTouchMove as any)
     document.addEventListener('touchend', onTouchEnd)
     document.addEventListener('touchcancel', onTouchEnd)
 
     return () => {
-      document.removeEventListener('touchcancel', onTouchEnd)
-      document.removeEventListener('touchmove', onTouchMove as any)
-      document.removeEventListener('touchend', onTouchEnd)
+      if (typeof document.removeEventListener === 'function') {
+        document.removeEventListener('touchcancel', onTouchEnd)
+        document.removeEventListener('touchmove', onTouchMove as any)
+        document.removeEventListener('touchend', onTouchEnd)
+      }
     }
   }
 

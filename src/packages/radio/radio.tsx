@@ -1,4 +1,9 @@
-import React, { FunctionComponent, MouseEventHandler, useContext } from 'react'
+import React, {
+  FunctionComponent,
+  KeyboardEventHandler,
+  MouseEventHandler,
+  useContext,
+} from 'react'
 import { CheckChecked, CheckDisabled, CheckNormal } from '@nutui/icons-react'
 import classNames from 'classnames'
 import RadioContext from '../radiogroup/context'
@@ -32,6 +37,7 @@ export const Radio: FunctionComponent<
     icon,
     activeIcon,
     onChange,
+    ariaLabel,
     ...others
   } = {
     ...defaultProps,
@@ -128,6 +134,18 @@ export const Radio: FunctionComponent<
     if (disabled || checkedStatement) return
     setCheckedStatement(!checkedStatement)
   }
+  const handleKeyDown: KeyboardEventHandler<HTMLDivElement> = (event) => {
+    rest.onKeyDown?.(event)
+    if (
+      event.defaultPrevented ||
+      disabled ||
+      checkedStatement ||
+      (event.key !== ' ' && event.key !== 'Enter')
+    )
+      return
+    event.preventDefault()
+    setCheckedStatement(true)
+  }
   const cls = classNames(
     classPrefix,
     {
@@ -136,7 +154,18 @@ export const Radio: FunctionComponent<
     className
   )
   return (
-    <div className={cls} style={style} onClick={handleClick} {...rest}>
+    <div
+      className={cls}
+      style={style}
+      onClick={handleClick}
+      {...rest}
+      role="radio"
+      tabIndex={rest.tabIndex ?? (disabled ? -1 : 0)}
+      aria-checked={checkedStatement}
+      aria-disabled={disabled}
+      aria-label={ariaLabel ?? rest['aria-label']}
+      onKeyDown={handleKeyDown}
+    >
       {renderRadioItem()}
     </div>
   )

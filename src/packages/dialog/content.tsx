@@ -28,6 +28,8 @@ export const Content: FunctionComponent<
     style,
     className,
     onClick,
+    ariaRole,
+    ariaLabel,
     segment,
   } = { ...defaultContentProps, ...props }
 
@@ -66,6 +68,9 @@ export const Content: FunctionComponent<
       )}
       style={style}
       onClick={handleClick}
+      role={ariaRole}
+      aria-label={ariaLabel}
+      tabIndex={-1}
     >
       {close}
       {header}

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { render, fireEvent } from '@testing-library/react'
+import { render, fireEvent, screen } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import Input from '@/packages/input'
 import ConfigProvider from '@/packages/configprovider'
@@ -121,6 +121,40 @@ test('clearable and clear event test', () => {
       ''
     )
   }, 300)
+})
+
+test('supports keyboard clear and keeps focus state when moving to the clear button', () => {
+  const handleClear = vi.fn()
+  const { container } = render(
+    <Input defaultValue="清除文本" clearable onClear={handleClear} />
+  )
+  const input = container.querySelector('.nut-input-native') as HTMLInputElement
+  fireEvent.focus(input)
+  const clear = screen.getByRole('button', { name: '清除' })
+
+  fireEvent.blur(input, { relatedTarget: clear })
+  expect(clear).toBeInTheDocument()
+  fireEvent.keyDown(clear, { key: 'Enter' })
+
+  expect(handleClear).toHaveBeenCalledWith('')
+  expect(input).toHaveValue('')
+  expect(input).toHaveFocus()
+})
+
+test('uses an associated label instead of deriving its accessible name from placeholder', () => {
+  render(
+    <>
+      {/* eslint-disable-next-line jsx-a11y/label-has-associated-control */}
+      <label htmlFor="delivery-address">收货地址</label>
+      <Input id="delivery-address" placeholder="请输入详细地址" />
+    </>
+  )
+
+  expect(screen.getByLabelText('收货地址')).toHaveAttribute(
+    'placeholder',
+    '请输入详细地址'
+  )
+  expect(screen.queryByLabelText('请输入详细地址')).toBeNull()
 })
 
 test('disabled test', () => {

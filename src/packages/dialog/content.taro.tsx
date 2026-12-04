@@ -11,7 +11,8 @@ export const defaultContentProps = {
   close: '',
   footerDirection: 'horizontal',
   onClick: () => {},
-  segment: 'auto',
+  segment: 'auto' as const,
+  microBent: false,
 }
 
 export const Content: FunctionComponent<
@@ -30,6 +31,9 @@ export const Content: FunctionComponent<
     className,
     onClick,
     segment,
+    microBent,
+    ariaRole,
+    ariaLabel,
   } = { ...defaultContentProps, ...props }
 
   const classPrefix = 'nut-dialog'
@@ -56,17 +60,24 @@ export const Content: FunctionComponent<
     onClick(e)
   }
 
+  const isMicroBent = microBent || segment === 'left'
+
   return (
     <View
       className={classNames(
         `${classPrefix}-outer`,
-        segment &&
-          segment !== 'auto' &&
-          `${classPrefix}-outer-segment-${segment}`,
+        {
+          [`${classPrefix}-outer-micro-bent`]: isMicroBent,
+          [`${classPrefix}-outer-segment-left`]: segment === 'left',
+          [`${classPrefix}-outer-segment-right`]: segment === 'right',
+          [`${classPrefix}-outer-segment-center`]: segment === 'center',
+        },
         className
       )}
       style={style}
       onClick={(e: ITouchEvent) => handleClick(e)}
+      ariaRole={ariaRole}
+      ariaLabel={ariaLabel}
     >
       {close}
       {header}

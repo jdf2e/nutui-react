@@ -17,6 +17,7 @@ import Overlay from '@/packages/overlay'
 import { useLockScroll } from '@/hooks/use-lock-scroll'
 import { WebPopupProps } from '@/types'
 import { useConfig } from '@/packages/configprovider'
+import { useUuid } from '@/hooks/use-uuid'
 
 const defaultProps: WebPopupProps = {
   ...defaultOverlayProps,
@@ -40,6 +41,8 @@ const defaultProps: WebPopupProps = {
   onTouchStart: () => {},
   onTouchMove: () => {},
   onTouchEnd: () => {},
+  overlayProps: {},
+  animated: true,
 }
 
 // 默认1000，参看variables
@@ -89,6 +92,8 @@ export const Popup: FunctionComponent<
     onTouchMove,
     onTouchEnd,
     closeAriaLabel,
+    overlayProps,
+    animated,
   } = { ...defaultProps, ...props }
   const nodeRef = React.useRef<HTMLDivElement | null>(null)
   const topNodeRef = React.useRef<HTMLDivElement | null>(null)
@@ -104,7 +109,10 @@ export const Popup: FunctionComponent<
   // 首次可调整时记录的默认高度
   const defaultHeightRef = useRef(0)
   const isTouching = useRef(false)
+  const role = 'dialog'
   const { locale } = useConfig()
+  const titleId = `nut-popup-title-${useUuid()}`
+  const transitionDuration = animated ? Number(duration) : 0
 
   useLockScroll(nodeRef, innerVisible && lockScroll)
 
@@ -112,7 +120,18 @@ export const Popup: FunctionComponent<
   const overlayStyles = {
     ...overlayStyle,
   }
+  const durationMs = Number(transitionDuration)
+  // 动画时长与 duration 联动：仅在非默认值时写入 CSS 变量
+  const durationStyle =
+    Number.isFinite(durationMs) &&
+    durationMs >= 0 &&
+    durationMs !== defaultOverlayProps.duration
+      ? ({
+          '--nutui-popup-animation-duration': `${durationMs}ms`,
+        } as React.CSSProperties)
+      : {}
   const popStyles = {
+    ...durationStyle,
     ...style,
     zIndex: index,
     minHeight,
@@ -156,11 +175,6 @@ export const Popup: FunctionComponent<
   const close = () => {
     if (innerVisible) {
       setInnerVisible(false)
-      if (destroyOnClose) {
-        setTimeout(() => {
-          setShowChildren(false)
-        }, Number(duration))
-      }
       onClose && onClose()
     }
   }
@@ -172,7 +186,7 @@ export const Popup: FunctionComponent<
     }
   }
 
-  const handleCloseIconClick = (e: React.MouseEvent<Element, MouseEvent>) => {
+  const handleCloseIconClick = (e: React.MouseEvent | React.KeyboardEvent) => {
     onCloseIconClick(e) && close()
   }
 
@@ -187,11 +201,20 @@ export const Popup: FunctionComponent<
           <div
             className={closeClasses}
             onClick={handleCloseIconClick}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' && event.key !== ' ') return
+              event.preventDefault()
+              handleCloseIconClick(event)
+            }}
             role="button"
             aria-label={closeAriaLabel || locale.close}
-            tabIndex={-1}
+            tabIndex={0}
           >
-            {React.isValidElement(closeIcon) ? closeIcon : <Close />}
+            {React.isValidElement(closeIcon) ? (
+              closeIcon
+            ) : (
+              <Close aria-hidden="true" />
+            )}
           </div>
         )}
       </>
@@ -219,7 +242,9 @@ export const Popup: FunctionComponent<
               {(title || description) && (
                 <div className={`${classPrefix}-title-wrapper`}>
                   {title && (
-                    <div className={`${classPrefix}-title-title`}>{title}</div>
+                    <div id={titleId} className={`${classPrefix}-title-title`}>
+                      {title}
+                    </div>
                   )}
                   {description && (
                     <div
@@ -301,10 +326,15 @@ export const Popup: FunctionComponent<
         classNames={transitionName}
         mountOnEnter
         unmountOnExit={destroyOnClose}
-        timeout={duration}
+        timeout={transitionDuration}
         in={innerVisible}
         onEntered={afterShow}
-        onExited={afterClose}
+        onExited={() => {
+          if (destroyOnClose) {
+            setShowChildren(false)
+          }
+          afterClose && afterClose()
+        }}
       >
         <div
           ref={nodeRef}
@@ -315,6 +345,9 @@ export const Popup: FunctionComponent<
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
+          role={role}
+          aria-label={props['aria-label']}
+          aria-labelledby={!props['aria-label'] && title ? titleId : undefined}
         >
           {renderTop()}
           {renderTitle()}
@@ -329,13 +362,14 @@ export const Popup: FunctionComponent<
       <>
         {overlay && (
           <Overlay
+            {...overlayProps}
             zIndex={index}
-            style={overlayStyles}
+            style={{ ...overlayStyles, ...overlayProps?.style }}
             className={overlayClassName}
             visible={innerVisible}
             closeOnOverlayClick={closeOnOverlayClick}
             lockScroll={lockScroll}
-            duration={duration}
+            duration={transitionDuration}
             onClick={handleOverlayClick}
           />
         )}
