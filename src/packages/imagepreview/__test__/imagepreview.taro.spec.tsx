@@ -128,3 +128,35 @@ describe('ImagePreview (Taro) Skyline 页号展示', () => {
     expect(indexEl?.childNodes[0].nodeType).toBe(Node.TEXT_NODE)
   })
 })
+
+describe('ImagePreview (Taro) document.addEventListener 守卫', () => {
+  const images = [{ src: 'https://example.com/1.png' }]
+
+  it('缺少 document.addEventListener 时初始化安全退出不抛错', () => {
+    const setup = render(<div />)
+    setup.unmount()
+
+    const originalAddEventListener = document.addEventListener
+    try {
+      // @ts-expect-error simulate non-H5 Taro env
+      document.addEventListener = undefined
+      const { container } = render(<ImagePreview images={images} visible />)
+      expect(container.querySelector('.nut-imagepreview')).not.toBeNull()
+    } finally {
+      document.addEventListener = originalAddEventListener
+    }
+  })
+
+  it('正常环境下初始化注册预期触摸监听器', () => {
+    const addSpy = vi.spyOn(document, 'addEventListener')
+    try {
+      render(<ImagePreview images={images} visible />)
+      const eventNames = addSpy.mock.calls.map(([eventName]) => eventName)
+      expect(eventNames).toContain('touchmove')
+      expect(eventNames).toContain('touchend')
+      expect(eventNames).toContain('touchcancel')
+    } finally {
+      addSpy.mockRestore()
+    }
+  })
+})

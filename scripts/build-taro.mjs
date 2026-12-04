@@ -219,6 +219,10 @@ async function buildDeclaration() {
     ],
   },)
 
+  if (files.length === 0) {
+    throw new Error(`未生成任何声明文件：${dist}/types`)
+  }
+
   for (const file of files) {
     const result = transform(
       {

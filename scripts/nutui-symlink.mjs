@@ -8,8 +8,20 @@
  *   node scripts/nutui-symlink.mjs status [targetProjectPath]
  */
 
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs'
-import { resolve, dirname, relative } from 'node:path'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { createRequire } from 'node:module'
+import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execSync } from 'node:child_process'
 
@@ -18,6 +30,8 @@ const __dirname = dirname(__filename)
 const rootDir = resolve(__dirname, '..')
 const defaultDemoDir = resolve(rootDir, 'packages/nutui-taro-demo')
 const releaseTaroDir = resolve(rootDir, 'release/taro')
+const PNPM_VIRTUAL_STORE_RE =
+  /[\\/]node_modules[\\/]\.pnpm[\\/][^\\/]+[\\/]node_modules[\\/]@nutui[\\/]nutui-react-taro$/
 
 const [,, command = 'status', customTarget] = process.argv
 const targetProject = customTarget ? resolve(process.cwd(), customTarget) : defaultDemoDir
@@ -43,90 +57,172 @@ function getSymlinkPath(targetDir) {
   return resolve(targetDir, 'node_modules/@nutui/nutui-react-taro')
 }
 
+function getStateFilePath(targetDir) {
+  return resolve(targetDir, 'node_modules/.cache/nutui-symlink.json')
+}
+
+function readSymlinkState(targetDir) {
+  const stateFile = getStateFilePath(targetDir)
+  if (!existsSync(stateFile)) return null
+  try {
+    return JSON.parse(readFileSync(stateFile, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+function writeSymlinkState(targetDir, state) {
+  const stateFile = getStateFilePath(targetDir)
+  mkdirSync(dirname(stateFile), { recursive: true })
+  writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
+}
+
+function removeSymlinkState(targetDir) {
+  const stateFile = getStateFilePath(targetDir)
+  if (existsSync(stateFile)) {
+    rmSync(stateFile, { force: true })
+  }
+}
+
+function isPnpmVirtualStorePackagePath(pkgPath) {
+  return PNPM_VIRTUAL_STORE_RE.test(pkgPath)
+}
+
+function resolveTargetPnpmStorePath(targetDir, linkPath, savedState) {
+  // 1. 优先从目标工程现有 node_modules 软链读取其实际指向的 .pnpm 虚拟存储条目
+  try {
+    const stat = lstatSync(linkPath)
+    if (stat.isSymbolicLink()) {
+      const rawTarget = readlinkSync(linkPath)
+      const resolvedTarget = resolve(dirname(linkPath), rawTarget)
+      if (
+        resolvedTarget !== releaseTaroDir &&
+        isPnpmVirtualStorePackagePath(resolvedTarget)
+      ) {
+        return resolvedTarget
+      }
+    }
+  } catch {
+    // 路径不存在时继续尝试模块解析
+  }
+
+  // 2. 通过目标工程的模块解析定位实际使用的 @nutui/nutui-react-taro 虚拟存储路径
+  try {
+    const req = createRequire(resolve(targetDir, '__nutui_symlink__.js'))
+    const pkgJsonPath = req.resolve('@nutui/nutui-react-taro/package.json')
+    const resolvedDir = realpathSync(dirname(pkgJsonPath))
+    if (
+      resolvedDir !== releaseTaroDir &&
+      isPnpmVirtualStorePackagePath(resolvedDir)
+    ) {
+      return resolvedDir
+    }
+  } catch {
+    // 未安装或无法解析时回退到已记录的状态
+  }
+
+  // 3. 回退读取先前 link 时保存的精确虚拟存储路径
+  if (
+    savedState?.pnpmStorePath &&
+    isPnpmVirtualStorePackagePath(savedState.pnpmStorePath)
+  ) {
+    return savedState.pnpmStorePath
+  }
+
+  return null
+}
+
 function checkStatus(targetDir) {
   const linkPath = getSymlinkPath(targetDir)
   log(`目标工程: ${targetDir}`, '📂')
   log(`软链位置: ${linkPath}`)
 
-  if (!existsSync(linkPath) && !(() => {
-    try { return lstatSync(linkPath).isSymbolicLink() } catch { return false }
-  })()) {
+  let stat
+  try {
+    stat = lstatSync(linkPath)
+  } catch {
     log('状态: 未创建软链（不存在）', '⚪')
     return false
   }
 
-  const stat = lstatSync(linkPath)
   if (stat.isSymbolicLink()) {
-    const rawTarget = execSync(`readlink "${linkPath}"`).toString().trim()
+    const rawTarget = readlinkSync(linkPath)
+    const resolvedTarget = resolve(dirname(linkPath), rawTarget)
+    const isMatching = resolvedTarget === releaseTaroDir
+    const targetExists = existsSync(resolvedTarget)
     log(`状态: 已软链 -> ${rawTarget}`, '🔗')
-    const isMatching = resolve(dirname(linkPath), rawTarget) === releaseTaroDir || rawTarget === releaseTaroDir
     if (isMatching) {
-      log('软链指向有效，正指向当前仓库 release/taro 本地构建产物！', '✅')
-    } else {
-      log(`警告: 软链指向了其他路径: ${rawTarget}`, '⚠️')
+      if (targetExists) {
+        log('软链指向有效，正指向当前仓库 release/taro 本地构建产物！', '✅')
+        return true
+      }
+      log(
+        `警告: 软链指向当前仓库 release/taro，但目标目录不存在（${resolvedTarget}），请先执行 pnpm build:taro 重新构建。`,
+        '⚠️'
+      )
+      return false
     }
-    return true
+    log(`警告: 软链指向了其他路径: ${rawTarget}`, '⚠️')
+    return false
   }
 
   log('状态: 当前为实体文件夹（普通 node_modules 依赖，非软链）', '📦')
   return false
 }
 
-function linkPnpmVirtualStores(targetDir) {
-  let current = targetDir
-  while (current && current !== dirname(current)) {
-    const pnpmDir = resolve(current, 'node_modules/.pnpm')
-    if (existsSync(pnpmDir)) {
-      try {
-        const entries = readdirSync(pnpmDir)
-        for (const entry of entries) {
-          if (entry.startsWith('@nutui+nutui-react-taro@')) {
-            const pnpmNutuiDir = resolve(pnpmDir, entry, 'node_modules/@nutui/nutui-react-taro')
-            if (existsSync(dirname(pnpmNutuiDir))) {
-              try {
-                const stat = lstatSync(pnpmNutuiDir)
-                if (stat.isSymbolicLink()) {
-                  rmSync(pnpmNutuiDir)
-                } else if (stat.isDirectory()) {
-                  const backupDir = `${pnpmNutuiDir}.backup-${Date.now()}`
-                  execSync(`mv "${pnpmNutuiDir}" "${backupDir}"`)
-                }
-              } catch {}
-              symlinkSync(releaseTaroDir, pnpmNutuiDir, 'dir')
-              log(`已同步建立 pnpm 虚拟存储软链: ${pnpmNutuiDir}`, '🔗')
-            }
-          }
-        }
-      } catch (e) {
-        // ignore
-      }
-    }
-    current = dirname(current)
+function linkPnpmVirtualStore(targetDir, targetPnpmStorePath, savedState) {
+  if (!targetPnpmStorePath || !existsSync(dirname(targetPnpmStorePath))) {
+    return null
   }
+
+  let pnpmBackupPath = savedState?.pnpmBackupPath
+  try {
+    const stat = lstatSync(targetPnpmStorePath)
+    if (stat.isSymbolicLink()) {
+      const rawTarget = readlinkSync(targetPnpmStorePath)
+      const resolvedTarget = resolve(dirname(targetPnpmStorePath), rawTarget)
+      if (resolvedTarget === releaseTaroDir) {
+        return { pnpmStorePath: targetPnpmStorePath, pnpmBackupPath }
+      }
+      rmSync(targetPnpmStorePath)
+    } else if (stat.isDirectory()) {
+      pnpmBackupPath = `${targetPnpmStorePath}.backup-${Date.now()}`
+      renameSync(targetPnpmStorePath, pnpmBackupPath)
+    }
+  } catch {
+    // 路径不存在则直接创建软链
+  }
+
+  symlinkSync(releaseTaroDir, targetPnpmStorePath, 'dir')
+  log(`已同步建立 pnpm 虚拟存储软链: ${targetPnpmStorePath}`, '🔗')
+  return { pnpmStorePath: targetPnpmStorePath, pnpmBackupPath }
 }
 
-function unlinkPnpmVirtualStores(targetDir) {
-  let current = targetDir
-  while (current && current !== dirname(current)) {
-    const pnpmDir = resolve(current, 'node_modules/.pnpm')
-    if (existsSync(pnpmDir)) {
-      try {
-        const entries = readdirSync(pnpmDir)
-        for (const entry of entries) {
-          if (entry.startsWith('@nutui+nutui-react-taro@')) {
-            const pnpmNutuiDir = resolve(pnpmDir, entry, 'node_modules/@nutui/nutui-react-taro')
-            try {
-              const stat = lstatSync(pnpmNutuiDir)
-              if (stat.isSymbolicLink()) {
-                rmSync(pnpmNutuiDir)
-                log(`已移除 pnpm 虚拟存储软链: ${pnpmNutuiDir}`, '🧹')
-              }
-            } catch {}
-          }
-        }
-      } catch {}
+function unlinkPnpmVirtualStore(targetPnpmStorePath, savedState) {
+  if (!targetPnpmStorePath) return
+  try {
+    const stat = lstatSync(targetPnpmStorePath)
+    if (stat.isSymbolicLink()) {
+      const rawTarget = readlinkSync(targetPnpmStorePath)
+      const resolvedTarget = resolve(dirname(targetPnpmStorePath), rawTarget)
+      if (resolvedTarget === releaseTaroDir) {
+        rmSync(targetPnpmStorePath)
+        log(`已移除 pnpm 虚拟存储软链: ${targetPnpmStorePath}`, '🧹')
+      }
     }
-    current = dirname(current)
+  } catch {
+    // 忽略不存在的路径
+  }
+
+  const backupPath = savedState?.pnpmBackupPath
+  if (
+    backupPath &&
+    savedState?.pnpmStorePath === targetPnpmStorePath &&
+    existsSync(backupPath) &&
+    !existsSync(targetPnpmStorePath)
+  ) {
+    renameSync(backupPath, targetPnpmStorePath)
+    log(`已恢复 pnpm 虚拟存储实体目录: ${targetPnpmStorePath}`, '📦')
   }
 }
 
@@ -139,6 +235,13 @@ function doLink(targetDir) {
     error(`目标工程不存在: ${targetDir}`)
     process.exit(1)
   }
+
+  const savedState = readSymlinkState(targetDir)
+  const targetPnpmStorePath = resolveTargetPnpmStorePath(
+    targetDir,
+    linkPath,
+    savedState
+  )
 
   if (!existsSync(atNutuiDir)) {
     mkdirSync(atNutuiDir, { recursive: true })
@@ -153,9 +256,9 @@ function doLink(targetDir) {
     } else if (stat.isDirectory()) {
       const backupDir = `${linkPath}.backup-${Date.now()}`
       log(`检测到已存在的实体依赖目录，移动备份至: ${backupDir}`, '📦')
-      execSync(`mv "${linkPath}" "${backupDir}"`)
+      renameSync(linkPath, backupDir)
     }
-  } catch (err) {
+  } catch {
     // 路径不存在则直接跳过
   }
 
@@ -165,14 +268,21 @@ function doLink(targetDir) {
   log(`  源路径: ${releaseTaroDir}`)
   log(`  目标位置: ${linkPath}`)
 
-  // 针对 pnpm monorepo / .pnpm 架构，同步替换虚拟存储包软链
-  linkPnpmVirtualStores(targetDir)
+  // 仅同步替换目标工程实际解析到的 pnpm 虚拟存储条目
+  const nextState = linkPnpmVirtualStore(
+    targetDir,
+    targetPnpmStorePath,
+    savedState
+  )
+  if (nextState) {
+    writeSymlinkState(targetDir, nextState)
+  }
 
   // 打印产物版本确认
   try {
     const pkg = JSON.parse(readFileSync(resolve(releaseTaroDir, 'package.json'), 'utf8'))
     log(`已链接的 NutUI-React-Taro 版本: ${pkg.version}`, '🏷️')
-  } catch (e) {
+  } catch {
     // ignore
   }
 
@@ -181,6 +291,13 @@ function doLink(targetDir) {
 
 function doUnlink(targetDir) {
   const linkPath = getSymlinkPath(targetDir)
+  const savedState = readSymlinkState(targetDir)
+  const targetPnpmStorePath = resolveTargetPnpmStorePath(
+    targetDir,
+    linkPath,
+    savedState
+  )
+
   try {
     const stat = lstatSync(linkPath)
     if (stat.isSymbolicLink()) {
@@ -189,10 +306,12 @@ function doUnlink(targetDir) {
     } else {
       log(`指定路径不是软链，未做操作: ${linkPath}`, '⚠️')
     }
-  } catch (err) {
+  } catch {
     log(`未找到软链，无需移除: ${linkPath}`, '⚪')
   }
-  unlinkPnpmVirtualStores(targetDir)
+
+  unlinkPnpmVirtualStore(targetPnpmStorePath, savedState)
+  removeSymlinkState(targetDir)
 }
 
 switch (command) {
