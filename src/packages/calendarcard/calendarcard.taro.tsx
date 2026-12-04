@@ -48,6 +48,7 @@ export const CalendarCard = React.forwardRef<
     renderDay,
     renderDayTop,
     renderDayBottom,
+    renderDayAriaLabel,
     weekdays,
     onDayClick,
     onPageChange,
@@ -235,6 +236,31 @@ export const CalendarCard = React.forwardRef<
   const isWeekend = (day: CalendarCardDay) => {
     const d = new Date(day.year, day.month - 1, day.date).getDay()
     return d === 0 || d === 6
+  }
+
+  const isToday = (day: CalendarCardDay) => {
+    const today = new Date()
+    return (
+      day.year === today.getFullYear() &&
+      day.month === today.getMonth() + 1 &&
+      day.date === today.getDate()
+    )
+  }
+
+  // 日期无障碍朗读
+  const getAriaLabel = (day: CalendarCardDay) => {
+    if (renderDayAriaLabel) {
+      return renderDayAriaLabel(day)
+    }
+    const today = isToday(day)
+    return locale.calendaritem.dayAriaLabel?.(
+      day.year,
+      day.month,
+      day.date,
+      today,
+      isActive(day),
+      isDisable(day)
+    )
   }
 
   const getClasses = (day: CalendarCardDay) => {
@@ -441,11 +467,14 @@ export const CalendarCard = React.forwardRef<
               )}
               key={`${day.year}-${day.month}-${day.date}`}
               onClick={() => handleDayClick(day)}
+              ariaLabel={getAriaLabel(day)}
+              ariaRole="button"
             >
               <View className={`${prefixCls}-day-top`}>
                 {renderDayTop ? renderDayTop(day) : ''}
               </View>
-              <View className={`${prefixCls}-day-inner`}>
+              {/* @ts-ignore */}
+              <View className={`${prefixCls}-day-inner`} ariaHidden>
                 {renderDay ? renderDay(day) : day.date}
               </View>
               <View className={`${prefixCls}-day-bottom`}>

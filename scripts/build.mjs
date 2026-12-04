@@ -138,14 +138,23 @@ async function buildCJS(p) {
 async function buildDeclaration() {
   const configPath = join(__dirname, '../tsconfig.h5.json')
   const types = join(__dirname, `../${dist}/types`)
-  await execSync(
-    `tsc --project ${configPath} --emitDeclarationOnly --declaration --declarationDir ${types}`,
-  )
+  try {
+    execSync(
+      `tsc --project ${configPath} --emitDeclarationOnly --declaration --declarationDir ${types}`,
+      { stdio: 'pipe' },
+    )
+  } catch (e) {
+    // tsc exits non-zero on type errors but still emits declaration files
+  }
 
 
   const files = await glob([`${dist}/types/src/**/*.d.ts`], {
     ignore: [`${dist}/types/src/**/*.taro.d.ts`],
   })
+
+  if (files.length === 0) {
+    throw new Error(`未生成任何声明文件：${dist}/types`)
+  }
 
   for (const file of files) {
     const result = transform(

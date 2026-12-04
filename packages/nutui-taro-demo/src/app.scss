@@ -98,8 +98,7 @@ body {
   }
 }
 
-// 隐藏jdhybird的提示页面
-#react-refresh-overlay,
-#webpack-dev-server-client-overlay {
-  display: none;
+// 隐藏jdhybird及React热更新提示遮罩（保留 webpack-dev-server 错误覆盖层）
+#react-refresh-overlay {
+  display: none !important;
 }

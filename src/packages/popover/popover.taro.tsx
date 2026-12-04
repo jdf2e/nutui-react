@@ -86,7 +86,10 @@ export const Popover: FunctionComponent<
     nextTick(async () => {
       const rect = targetId
         ? await getRectInMultiPlatform(
-            document.querySelector(`#${targetId}`),
+            typeof document !== 'undefined' &&
+              typeof document.querySelector === 'function'
+              ? document.querySelector(`#${targetId}`)
+              : null,
             targetId
           )
         : await getRectInMultiPlatform(popoverRef.current, popoverId)

@@ -1,8 +1,10 @@
 import { createSelectorQuery } from '@tarojs/taro'
 import { MiniLru } from '@/utils/lru'
-import { getRect, inBrowser } from '@/utils/get-rect'
+import { getRect } from '@/utils/get-rect'
 
 const lru = new MiniLru(10)
+
+const isBrowserEnv = () => typeof document !== 'undefined' && !!document.scripts
 
 const createScopedSelectorQuery = (scope?: any) => {
   const query = createSelectorQuery()
@@ -31,31 +33,46 @@ export function makeRect(width: number, height: number) {
   } as Rect
 }
 
+const querySelectorRect = (
+  selector: string,
+  scope?: any,
+  onRect?: (rect: Rect) => void
+): Promise<Rect> =>
+  new Promise((resolve) => {
+    createScopedSelectorQuery(scope)
+      // https://taro.jd.com/docs/reference/config/page/
+      .select(selector)
+      .boundingClientRect()
+      .exec(([rects] = []) => {
+        if (rects && onRect) {
+          onRect(rects)
+        }
+        resolve(rects || makeRect(0, 0))
+      })
+  })
+
 export const getRectInMultiPlatform = async (
   element: any,
   harmonyId = ''
 ): Promise<Rect> => {
   if (element) {
-    if (inBrowser) {
+    if (isBrowserEnv()) {
       return Promise.resolve(getRect(element))
     }
+    if (lru.has(element)) {
+      return Promise.resolve(lru.get(element) as Rect)
+    }
     // 小程序下的逻辑
-    return new Promise((resolve, reject) => {
-      if (lru.has(element)) {
-        resolve(lru.get(element) as Rect)
-        return
+    return querySelectorRect(
+      `#${harmonyId || element.uid}`,
+      element?._scope,
+      (rect) => {
+        lru.set(element, rect)
       }
-      createScopedSelectorQuery(element?._scope)
-        // https://taro.jd.com/docs/reference/config/page/
-        .select(`#${harmonyId || element.uid}`)
-        .boundingClientRect()
-        .exec(([rects]) => {
-          if (rects) {
-            lru.set(element, rects)
-          }
-          resolve(rects)
-        })
-    })
+    )
+  }
+  if (!isBrowserEnv() && harmonyId) {
+    return querySelectorRect(`#${harmonyId}`)
   }
   return Promise.resolve(makeRect(0, 0))
 }
@@ -66,18 +83,13 @@ export const getRectInMultiPlatformWithoutCache = async (
   harmonyId = ''
 ): Promise<Rect> => {
   if (element) {
-    if (inBrowser) {
+    if (isBrowserEnv()) {
       return Promise.resolve(getRect(element))
     }
-    return new Promise((resolve, reject) => {
-      createScopedSelectorQuery(element?._scope)
-        // https://taro.jd.com/docs/reference/config/page/
-        .select(`#${harmonyId || element.uid}`)
-        .boundingClientRect()
-        .exec(([rects]) => {
-          resolve(rects)
-        })
-    })
+    return querySelectorRect(`#${harmonyId || element.uid}`, element?._scope)
+  }
+  if (!isBrowserEnv() && harmonyId) {
+    return querySelectorRect(`#${harmonyId}`)
   }
   return Promise.resolve(makeRect(0, 0))
 }

@@ -3,10 +3,10 @@ import React, {
   useEffect,
   useMemo,
   useCallback,
+  useRef,
   FunctionComponent,
-  useLayoutEffect,
 } from 'react'
-import Taro, { createSelectorQuery } from '@tarojs/taro'
+import Taro, { useReady, createSelectorQuery } from '@tarojs/taro'
 import classNames from 'classnames'
 import { Canvas, CommonEventFunction, View } from '@tarojs/components'
 import { getWindowInfo } from '@/utils/taro/get-system-info'
@@ -137,27 +137,60 @@ export const AvatarCropper: FunctionComponent<
     cropperCanvas: null,
     cropperCanvasContext: null,
   })
+  const cropperCanvasRef = useRef<any>(null)
 
-  useLayoutEffect(() => {
-    if (showAlipayCanvas2D) {
-      const { canvasId } = canvasAll
-      createSelectorQuery()
-        .select(`#${canvasId}`)
-        .node(({ node: canvas }) => {
-          canvas.width = state.displayWidth
-          canvas.height = state.displayHeight
-          setCanvasAll({ ...canvasAll, cropperCanvas: canvas })
-        })
-        .exec()
+  const initAlipayCanvas2D = useCallback(() => {
+    if (!showAlipayCanvas2D) return Promise.resolve(null)
+    if (cropperCanvasRef.current) {
+      return Promise.resolve(cropperCanvasRef.current)
     }
-  }, [showAlipayCanvas2D, state.displayHeight, state.displayWidth])
+    return new Promise<any>((resolve) => {
+      try {
+        createSelectorQuery()
+          .select(`#${canvasAll.canvasId}`)
+          .node((res) => {
+            const canvas = res?.node ?? null
+            if (!canvas) {
+              resolve(null)
+              return
+            }
+            canvas.width = state.displayWidth
+            canvas.height = state.displayHeight
+            cropperCanvasRef.current = canvas
+            setCanvasAll((prev) =>
+              prev.cropperCanvas === canvas
+                ? prev
+                : { ...prev, cropperCanvas: canvas }
+            )
+            resolve(canvas)
+          })
+          .exec()
+      } catch {
+        resolve(null)
+      }
+    })
+  }, [
+    showAlipayCanvas2D,
+    canvasAll.canvasId,
+    state.displayWidth,
+    state.displayHeight,
+  ])
+
+  useReady(() => {
+    initAlipayCanvas2D()
+  })
 
   useEffect(() => {
-    setCanvasAll({
-      ...canvasAll,
-      cropperCanvasContext: Taro.createCanvasContext(canvasAll.canvasId),
-    })
-  }, [])
+    setCanvasAll((prev) => ({
+      ...prev,
+      cropperCanvasContext: Taro.createCanvasContext(prev.canvasId),
+    }))
+    if (showAlipayCanvas2D) {
+      Taro.nextTick(() => {
+        initAlipayCanvas2D()
+      })
+    }
+  }, [initAlipayCanvas2D, showAlipayCanvas2D])
 
   const touch = useTouch()
 
@@ -271,9 +304,9 @@ export const AvatarCropper: FunctionComponent<
   }, [canvas2dDraw])
 
   const alipayDraw = useCallback(() => {
-    const ctx = canvasAll.cropperCanvas.getContext(
-      '2d'
-    ) as CanvasRenderingContext2D
+    const cropperCanvas = canvasAll.cropperCanvas || cropperCanvasRef.current
+    if (!cropperCanvas) return
+    const ctx = cropperCanvas.getContext('2d') as CanvasRenderingContext2D
     ctx && ctx.resetTransform()
     canvas2dDraw(ctx)
   }, [canvas2dDraw, canvasAll.cropperCanvas])
@@ -349,10 +382,12 @@ export const AvatarCropper: FunctionComponent<
       copyDrawImg.src = await dataURLToImage(image.path)
     }
     if (showAlipayCanvas2D) {
-      copyDrawImg.src = await dataURLToCanvasImage(
-        canvasAll.cropperCanvas,
-        image.path
-      )
+      const cropperCanvas =
+        canvasAll.cropperCanvas ||
+        cropperCanvasRef.current ||
+        (await initAlipayCanvas2D())
+      if (!cropperCanvas) return
+      copyDrawImg.src = await dataURLToCanvasImage(cropperCanvas, image.path)
     }
 
     const isPortrait = imgHeight > imgWidth
@@ -590,7 +625,8 @@ export const AvatarCropper: FunctionComponent<
   // 支付宝基础库2.7.0以上支持，需要开启支付宝小程序canvas2d
   const confirmALIPAY = () => {
     const { cropperWidth, displayHeight } = state
-    const { cropperCanvas } = canvasAll
+    const cropperCanvas = canvasAll.cropperCanvas || cropperCanvasRef.current
+    if (!cropperCanvas) return
     Taro.canvasToTempFilePath({
       canvas: cropperCanvas,
       x: props.space,
@@ -694,5 +730,4 @@ export const AvatarCropper: FunctionComponent<
     </>
   )
 }
-
 AvatarCropper.displayName = 'NutAvatarCropper'
