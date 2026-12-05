@@ -1,0 +1,158 @@
+src/packages/popup/demo.tsx
+  s_ec73ad24c458ed::t_6dbf005ac2b9d3 11,32,51,70,97-99
+src/packages/popup/index.ts
+  s_ec73ad24c458ed::t_0c9b6ca7d2ed4d 4
+src/packages/popup/popup.taro.tsx
+  s_ec73ad24c458ed::t_28c6e2246bee42 10,589-591,593,598-599,603,660
+  s_ec73ad24c458ed::t_f6f1b8bb8d7ed8 13,555,616,618-619
+  s_ec73ad24c458ed::t_4e969cbc6ad69d 29
+  s_ec73ad24c458ed::t_b8698a57af2af2 34
+  s_ec73ad24c458ed::t_99020dd561c88c 68-73
+  s_ec73ad24c458ed::t_72459c16147995 74,77-413,468,474-476,479,523,526,529
+  s_ec73ad24c458ed::t_e0d7791e843a98 75-76
+  s_ec73ad24c458ed::t_937ccf1b1d9430 414-415,421,462,466-467,639,651,654-655,658-659
+  s_ec73ad24c458ed::t_65e9c0eccf5c49 554,587,609,653
+  s_94f6330f12265f::t_ca9e467423b157 944-945,953,956
+src/utils/taro/ConfigurableCSSTransition.tsx
+  s_3c4782d566f140::t_cc47cea95c1075 1-3,5,7,14,17-18,20,23,25
+  s_3c4782d566f140::t_5033ec72140745 13
+src/packages/popup/__tests__/popup-gesture.spec.tsx
+  s_ec73ad24c458ed::t_daeab6e615a8bd 26,88-93,95,97-98
+src/packages/popup/demo.taro.tsx
+  s_ec73ad24c458ed::t_37aae8006897f6 15,27,47,67,112-114
+src/packages/popup/doc.zh-TW.md
+  s_ec73ad24c458ed::t_6dbf005ac2b9d3 71-76,81-82,103-106,108-109
+  s_ec73ad24c458ed::t_8a0b14360488d8 77-80
+src/types/spec/popup/base.ts
+  s_ec73ad24c458ed::t_84005bb601d615 29-33,35-38,40-44,46-49,51-55,57-61,63-66
+  s_ec73ad24c458ed::t_0c9b6ca7d2ed4d 34
+src/hooks/use-panel-transition.ts
+  s_3c4782d566f140::t_cc47cea95c1075 1-32,34-37,41-79
+  s_3c4782d566f140::t_dbed3e77c23d9f 33,38-40
+src/packages/popup/demos/h5/demo8.tsx
+  s_ec73ad24c458ed::t_6dbf005ac2b9d3 1-4,6-10,15-21,23-42
+  s_00d309a5202a09::t_1fb5f4b9c90c12 5
+  s_00d309a5202a09::t_7385f5e955ab4a 11-14
+  s_ec73ad24c458ed::t_59733ec03e135e 22
+src/packages/popup/demos/taro/demo9.tsx
+  s_ec73ad24c458ed::t_7e6378910c9f9b 1,3-5,7-11,16-22,24-31,37-39,41-43
+  s_00d309a5202a09::t_1fb5f4b9c90c12 2,6
+  s_00d309a5202a09::t_7385f5e955ab4a 12-15
+  s_ec73ad24c458ed::t_59733ec03e135e 23
+  s_ec73ad24c458ed::t_7cb1e6e6edf822 32-36
+  s_ec73ad24c458ed::t_6dbf005ac2b9d3 40
+src/packages/popup/__tests__/popup.taro.spec.tsx
+  s_ec73ad24c458ed::t_359612b7817068 6
+  s_ec73ad24c458ed::t_aeec770ad9efd6 8,202-238,240-300
+  s_4ed3f7a1622ad6::t_480136db5d3a5d 34,1163-1166,1170-1171,1174-1175,1178,1183-1186
+  s_ec73ad24c458ed::t_f849b1bb1afc00 48,50-51,55-58,60-64,1262-1296
+  s_ec73ad24c458ed::t_68a68318fef24a 65,67-80
+  s_ec73ad24c458ed::t_488f1159cc0ee0 120,1685-1713
+  s_ec73ad24c458ed::t_7cb1e6e6edf822 152-154
+  s_ec73ad24c458ed::t_b43248189cc69b 175
+  s_ec73ad24c458ed::t_72459c16147995 512-528,530-538
+  s_ec73ad24c458ed::t_8a0b14360488d8 858-893,895-921,923,927-944
+  s_ec73ad24c458ed::t_c63d94342e6a8e 1167-1169,1172-1173,1176-1177,1179-1182
+  s_ec73ad24c458ed::t_b8698a57af2af2 1204-1221,1223-1242,1244-1258,1261,1297-1307,1309
+  s_ec73ad24c458ed::t_0c23b6aff0df57 1308,1310-1311
+  s_cdaaf6c6a2b143::t_35e3ea40519115 1574-1615
+  s_56d934e71854d2::t_d96ee92dda171c 1650-1674,1678-1683
+  s_56d934e71854d2::t_6087d4a76f5079 1675-1677
+  s_94f6330f12265f::t_eca44714f8d1d0 1684
+src/packages/popup/doc.taro.md
+  s_ec73ad24c458ed::t_7e6378910c9f9b 81-82,84-90,155-156
+  s_ec73ad24c458ed::t_8a0b14360488d8 83,146-147,149,152
+  s_94f6330f12265f::t_ca9e467423b157 143-144
+  s_ec73ad24c458ed::t_b8698a57af2af2 151,153-154
+  s_ec73ad24c458ed::t_84005bb601d615 157-185
+src/packages/popup/popup.tsx
+  s_ec73ad24c458ed::t_4e969cbc6ad69d 20,175,398
+  s_ec73ad24c458ed::t_72459c16147995 57-121,248-263,275-325
+src/packages/popup/utils.ts
+  s_ec73ad24c458ed::t_2f7bdbdf05067d 1,224-226,232,235-237,240,242-243,245-249,261,264,266-268,270-273,275-281,283,287-289,293,296-301,309,333,336-338,341-343,348-349,353-354,356-357,359-361,364-366,371-376,378,380-382,384-385,387-396,398-399,403-407,410-413,416,418-420,426-427,431-432,440-448,450,452-455,461,465-467,469-474,476,478,489-495,509,515-521,526,530,533,535-549
+  s_3c4782d566f140::t_cc47cea95c1075 3,251-260,262-263,265,290-292,434,438-439,449
+  s_ec73ad24c458ed::t_72459c16147995 5-22,29-49,105-110,113-114,117-119,131-137,151-162,165-177,179-186,188-191,193-201,502-508,510-514,522-525
+  s_ec73ad24c458ed::t_e0d7791e843a98 23-28
+  s_3c4782d566f140::t_5033ec72140745 120-130
+  s_ec73ad24c458ed::t_daeab6e615a8bd 140-150,402
+  s_ec73ad24c458ed::t_4e969cbc6ad69d 204-206,212-220,238,302-306
+  s_ec73ad24c458ed::t_ae463db8cba5c8 208,210
+  s_ec73ad24c458ed::t_8a0b14360488d8 315-319
+  s_ec73ad24c458ed::t_b8698a57af2af2 346-347,351,363,377,498
+  s_ec73ad24c458ed::t_d7ac4858e7cc9c 417,456-460,462,464,468
+  s_ec73ad24c458ed::t_d122834516e076 527-529,534
+src/packages/popup/doc.md
+  s_ec73ad24c458ed::t_6dbf005ac2b9d3 71-76,81-82,103-109
+  s_ec73ad24c458ed::t_8a0b14360488d8 77-80
+src/packages/popup/doc.en-US.md
+  s_ec73ad24c458ed::t_6dbf005ac2b9d3 71-76,81-82,103-109
+  s_ec73ad24c458ed::t_8a0b14360488d8 77-80
+src/packages/popup/__tests__/popup.web.spec.tsx
+  s_ec73ad24c458ed::t_7b98166ab570cd 1-28,30-33,36-48,73-86,105-196
+  s_ec73ad24c458ed::t_9da292fb00c9cb 29,34-35,87-104
+  s_3c4782d566f140::t_8452068ea52c03 49-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "8f82db67932f08c2cf95d3a8bdee174b5037c7df",
+  "prompts": {},
+  "sessions": {
+    "s_00d309a5202a09": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27e04-7041-7c32-85d1-69440bb120d0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    },
+    "s_3c4782d566f140": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2828a-b3e6-7881-a10b-16576f09e53d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    },
+    "s_4ed3f7a1622ad6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27d8c-019b-7b81-a003-7b713465d08c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    },
+    "s_56d934e71854d2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ec8-0e48-7310-91ad-390b0fee1fac",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    },
+    "s_94f6330f12265f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27d23-cfb0-7292-901e-452c98eb3576",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    },
+    "s_cdaaf6c6a2b143": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ece-7456-7ae3-9f57-2de8b09fc117",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    },
+    "s_ec73ad24c458ed": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27346-89a3-7391-9040-10944be043f4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}

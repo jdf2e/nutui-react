@@ -1,0 +1,35 @@
+src/styles/variables-jmapp.scss
+  s_da4570d64aa763::t_af50dd9a41df6c 804-807,811-814,824
+  s_da4570d64aa763::t_899e751d9d8346 1540-1556
+  s_da4570d64aa763::t_ede835e72cb5e2 1755-1759
+  s_eb86fd791f09c8::t_8d65dd0433ed2d 2671-2673
+src/styles/variables-jrkf.scss
+  s_da4570d64aa763::t_e2166a149461bd 885-888,892-895
+  s_da4570d64aa763::t_ec841d0ecb00f0 1653-1668
+  s_da4570d64aa763::t_4a48a3596db863 1862-1866
+  s_eb86fd791f09c8::t_f52a33dbab4c27 2725-2728
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "2379441f71205bfdc43baa214bfada2f55a1292f",
+  "prompts": {},
+  "sessions": {
+    "s_da4570d64aa763": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "028e1e40-db79-4cae-8700-9c0603203479",
+        "model": "default"
+      },
+      "human_author": "songchenglin3 <353833373@qq.com>"
+    },
+    "s_eb86fd791f09c8": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "c8bedfbd-b215-441a-859e-a30dc093fa24",
+        "model": "default"
+      },
+      "human_author": "songchenglin3 <353833373@qq.com>"
+    }
+  }
+}

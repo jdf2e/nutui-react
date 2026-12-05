@@ -1,0 +1,19 @@
+src/packages/popup/popup.scss
+  s_42ade617d11752::t_ec072b68fe3c43 675-676
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "c2803c5578d24e47f28cb9a838c141d2b72484d7",
+  "prompts": {},
+  "sessions": {
+    "s_42ade617d11752": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28882-4339-7290-9d03-0ae1a59d8bbe",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}

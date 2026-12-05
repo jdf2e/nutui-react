@@ -1,0 +1,41 @@
+src/packages/popup/popup.scss
+  s_42ade617d11752::t_ec1a1aa300b92e 254-257
+src/packages/popup/doc.en-US.md
+  s_42ade617d11752::t_ec1a1aa300b92e 77
+src/packages/popup/popup.taro.tsx
+  s_42ade617d11752::t_ec1a1aa300b92e 29,605-606,609,620,639,648,664,812,859-860
+  s_42ade617d11752::t_51635eade47026 415-417
+  s_42ade617d11752::t_d9671093f22ff7 410
+  s_42ade617d11752::t_862d740a7bed80 621-628,665-668
+src/packages/popup/doc.zh-TW.md
+  s_42ade617d11752::t_ec1a1aa300b92e 77
+src/packages/popup/utils.ts
+  s_42ade617d11752::t_ec1a1aa300b92e 17,21-22
+  s_42ade617d11752::t_862d740a7bed80 18-20
+src/packages/popup/doc.taro.md
+  s_42ade617d11752::t_ec1a1aa300b92e 154
+src/packages/popup/popup.tsx
+  s_42ade617d11752::t_ec1a1aa300b92e 20,203-204,210-211,359
+src/packages/popup/__tests__/popup.spec.tsx
+  s_42ade617d11752::t_862d740a7bed80 38-48,55
+src/packages/popup/__tests__/popup.taro.spec.tsx
+  s_42ade617d11752::t_936d428454b4b8 687-707,715-723,738
+  s_42ade617d11752::t_862d740a7bed80 851,891-909
+  s_42ade617d11752::t_d9671093f22ff7 708-714,724-737
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "22b908ba4413f4561deee739f616bc0b3620f572",
+  "prompts": {},
+  "sessions": {
+    "s_42ade617d11752": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28882-4339-7290-9d03-0ae1a59d8bbe",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}

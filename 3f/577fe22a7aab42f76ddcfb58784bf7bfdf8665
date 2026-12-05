@@ -1,7 +1,38 @@
+CHANGELOG.md
+  s_2b657b76ea9843::t_062dfd2b6f9993 30,32,35,4,11
+  s_da4570d64aa763::t_e84c12ed21e328 3
+src/packages/dialog/dialog.taro.tsx
+  s_57e031e22d3702::t_79851156d8d448 100,119,129
 ---
 {
   "schema_version": "authorship/3.0.0",
   "git_ai_version": "1.5.7",
   "base_commit_sha": "3f577fe22a7aab42f76ddcfb58784bf7bfdf8665",
-  "prompts": {}
+  "prompts": {},
+  "sessions": {
+    "s_2b657b76ea9843": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "840d6e63-018d-4edb-857b-da9c781a9ce3",
+        "model": "default"
+      },
+      "human_author": "songchenglin3 <353833373@qq.com>"
+    },
+    "s_57e031e22d3702": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "171c67a7-9573-4647-9696-898c118c4d31",
+        "model": "claude-sonnet-4-6"
+      },
+      "human_author": "hanyuxinting <hanyuxinting@sina.cn>"
+    },
+    "s_da4570d64aa763": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "028e1e40-db79-4cae-8700-9c0603203479",
+        "model": "default"
+      },
+      "human_author": "songchenglin3 <353833373@qq.com>"
+    }
+  }
 }

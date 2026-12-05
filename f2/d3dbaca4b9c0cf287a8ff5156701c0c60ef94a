@@ -1,0 +1,28 @@
+src/styles/variables-daojia.scss
+  s_da4570d64aa763::t_8f0c756916118d 1446
+  s_eb86fd791f09c8::t_8b7826ec3f6dcb 2543,2548
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "f2d3dbaca4b9c0cf287a8ff5156701c0c60ef94a",
+  "prompts": {},
+  "sessions": {
+    "s_da4570d64aa763": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "028e1e40-db79-4cae-8700-9c0603203479",
+        "model": "default"
+      },
+      "human_author": "songchenglin3 <353833373@qq.com>"
+    },
+    "s_eb86fd791f09c8": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "c8bedfbd-b215-441a-859e-a30dc093fa24",
+        "model": "default"
+      },
+      "human_author": "songchenglin3 <353833373@qq.com>"
+    }
+  }
+}

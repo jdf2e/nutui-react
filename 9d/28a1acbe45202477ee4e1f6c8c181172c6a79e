@@ -1,0 +1,19 @@
+src/packages/popup/popup.taro.tsx
+  s_4fa7ef4769fd9c::t_b787f617de86a9 1755
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "9d28a1acbe45202477ee4e1f6c8c181172c6a79e",
+  "prompts": {},
+  "sessions": {
+    "s_4fa7ef4769fd9c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a279c2-6da5-7f33-b928-5ef70c9e1088",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}

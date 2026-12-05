@@ -1,0 +1,19 @@
+CHANGELOG.md
+  s_7806856e915986::t_cea2a121b635a9 5-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "c5ace7928f60f9069e112532af30a8f9757f2c53",
+  "prompts": {},
+  "sessions": {
+    "s_7806856e915986": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "4f888684-bf38-4638-8058-25e8457a5549",
+        "model": "default"
+      },
+      "human_author": "songchenglin3 <353833373@qq.com>"
+    }
+  }
+}

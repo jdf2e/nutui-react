@@ -1,0 +1,42 @@
+src/packages/popup/popup.taro.tsx
+  s_e9c0dacd4fe626::t_fd348ac61a46cd 1539-1547
+  s_e9c0dacd4fe626::t_78e6c63fb4e5c9 1387,1397-1398,1658-1661
+  s_e9c0dacd4fe626::t_c849693a503706 1745-1750,1828
+  s_e9c0dacd4fe626::t_7b761cd6c561c5 34,40-41
+  s_e9c0dacd4fe626::t_c55f4ee093e80b 1523-1528,1615,1734
+  s_e9c0dacd4fe626::t_0e423705daf88a 1027-1028,1751-1777
+  s_e9c0dacd4fe626::t_712691ac92b30d 12,27-33,35-39,42-61,66-69,78-133,226,231-234,310-312,633,668-669,700,750,777,786-1026,1029-1286,1288-1291,1293-1333,1335,1337-1357,1359-1367,1369-1378,1380-1385,1388-1396,1399-1412,1414-1493,1495-1522,1529-1538,1548-1614,1616-1632,1634-1657,1662-1733,1735-1736,1738-1744,1778-1827,1829-2131
+  s_e9c0dacd4fe626::t_01372e32db3283 1287,1292,1334,1336,1358,1368,1379,1386,1413,1494,1633,1737
+src/packages/popup/popup-dynamic.taro.tsx
+  s_e9c0dacd4fe626::t_7b761cd6c561c5 1-3,5-36,38,40-75,103-112,114-143,145,147-160,162-170,172-173,180,205-228
+src/packages/popup/__tests__/popup.taro.spec.tsx
+  s_e9c0dacd4fe626::t_05d2fc617a740e 608,613-614,617,1758-1773,1775-1776,1778-1779
+  s_e9c0dacd4fe626::t_712691ac92b30d 54,61-65,67-83,150-151,951-952,1291,1294-1352,1376-1548
+  s_e9c0dacd4fe626::t_d0eba0a8005319 1782-1786,1828-1831
+  s_e9c0dacd4fe626::t_c849693a503706 1353-1375
+  s_e9c0dacd4fe626::t_24b2f37eae7883 405,679,1740-1757,1839,1844,2001-2004
+src/packages/popup/doc.taro.md
+  s_e9c0dacd4fe626::t_712691ac92b30d 146,148,154-178,181
+src/packages/popup/popup-gesture.taro.ts
+  s_e9c0dacd4fe626::t_c849693a503706 124-150
+  s_e9c0dacd4fe626::t_c55f4ee093e80b 163-164,235-236,253,265,290-291
+  s_e9c0dacd4fe626::t_712691ac92b30d 1-2,123,151-162,165-234,237-252,254-264,266-289,292-300
+src/packages/popup/popup-harmony.taro.tsx
+  s_e9c0dacd4fe626::t_8ac306b015053c 1-2,4-5,7-9,12-54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "855978d0073a0e5f9ac56b2c1e8cd5d3af2b308b",
+  "prompts": {},
+  "sessions": {
+    "s_e9c0dacd4fe626": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25fe9-241a-7110-b275-94b4aa45aa4e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}

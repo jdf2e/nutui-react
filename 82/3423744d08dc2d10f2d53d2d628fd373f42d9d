@@ -1,0 +1,23 @@
+src/packages/popup/__tests__/popup.taro.spec.tsx
+  s_e9c0dacd4fe626::t_b51b98808958d1 130,148-153,264-303,669-769,1789-1916,2722-2803,2806,2823-2824
+src/packages/popup/popup.taro.tsx
+  s_e9c0dacd4fe626::t_b51b98808958d1 822-824,829-836,935,941-942,1025-1028,1118,1120-1124,1205-1209,1211,1232-1235,1258-1260,1271,1415,1474-1486,1611-1633,1684-1691,1696-1699,1701,1712-1724,1764,1766,1816,1838-1839,1841-1842,1844,1898-1906,1918-1922,1973,1982-1983,1993,2001,2003,2008-2009,2016-2018,2024,2069-2080,2082
+src/packages/popup/popup-dynamic.taro.tsx
+  s_e9c0dacd4fe626::t_b51b98808958d1 57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "823423744d08dc2d10f2d53d2d628fd373f42d9d",
+  "prompts": {},
+  "sessions": {
+    "s_e9c0dacd4fe626": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25fe9-241a-7110-b275-94b4aa45aa4e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}

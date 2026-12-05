@@ -1,0 +1,27 @@
+src/packages/popup/doc.md
+  s_a15314e0dbfb5f::t_01a5337554c478 77
+src/packages/popup/doc.taro.md
+  s_a15314e0dbfb5f::t_01a5337554c478 83,151
+src/packages/popup/__tests__/popup.taro.spec.tsx
+  s_a15314e0dbfb5f::t_01a5337554c478 1163-1169,1174,1176-1177,1179-1181
+src/packages/popup/popup.taro.tsx
+  s_a15314e0dbfb5f::t_01a5337554c478 267
+src/packages/popup/popup.tsx
+  s_a15314e0dbfb5f::t_01a5337554c478 106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "c16c011d88303915bfa0de3ff3b4c9ad78ccfb79",
+  "prompts": {},
+  "sessions": {
+    "s_a15314e0dbfb5f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a278b2-94de-7a92-a393-6f9a6ff5b439",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}

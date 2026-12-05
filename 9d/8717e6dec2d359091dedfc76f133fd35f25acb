@@ -1,0 +1,39 @@
+src/packages/popup/utils.ts
+  s_3c4782d566f140::t_5033ec72140745 120-130
+  s_3c4782d566f140::t_cc47cea95c1075 3,251-260,262-263,265,290-292,434,438-439,449
+  s_ec73ad24c458ed::t_daeab6e615a8bd 140-150,402
+src/packages/popup/__tests__/popup-gesture.spec.tsx
+  s_ec73ad24c458ed::t_daeab6e615a8bd 26,88-93,95,97-98
+src/hooks/use-panel-transition.ts
+  s_3c4782d566f140::t_cc47cea95c1075 1-32,34-37,41-79
+  s_3c4782d566f140::t_dbed3e77c23d9f 33,38-40
+src/packages/popup/__tests__/popup.web.spec.tsx
+  s_3c4782d566f140::t_8452068ea52c03 49-72
+src/utils/taro/ConfigurableCSSTransition.tsx
+  s_3c4782d566f140::t_5033ec72140745 13
+  s_3c4782d566f140::t_cc47cea95c1075 1-3,5,7,14,17-18,20,23,25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "9d8717e6dec2d359091dedfc76f133fd35f25acb",
+  "prompts": {},
+  "sessions": {
+    "s_3c4782d566f140": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2828a-b3e6-7881-a10b-16576f09e53d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    },
+    "s_ec73ad24c458ed": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27346-89a3-7391-9040-10944be043f4",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}

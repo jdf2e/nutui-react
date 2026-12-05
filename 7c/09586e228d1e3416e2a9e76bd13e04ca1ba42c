@@ -1,5 +1,5 @@
-package.json
-  s_ce0563318a91d7::t_b28806ece97b4c 115
+CHANGELOG.md
+  s_2b657b76ea9843::t_062dfd2b6f9993 13,15,18
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -7,13 +7,13 @@ package.json
   "base_commit_sha": "7c09586e228d1e3416e2a9e76bd13e04ca1ba42c",
   "prompts": {},
   "sessions": {
-    "s_ce0563318a91d7": {
+    "s_2b657b76ea9843": {
       "agent_id": {
-        "tool": "claude",
-        "id": "06051eea-230e-4bda-89e6-133d41088db3",
-        "model": "claude-opus-4-6"
+        "tool": "cursor",
+        "id": "840d6e63-018d-4edb-857b-da9c781a9ce3",
+        "model": "default"
       },
-      "human_author": null
+      "human_author": "songchenglin3 <353833373@qq.com>"
     }
   }
 }
