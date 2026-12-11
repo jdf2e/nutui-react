@@ -28,7 +28,7 @@
   "dependencies": {
     "chalk": "^5.6.2",
     "is-git-clean": "^1.1.0",
-    "jscodeshift": "^17.4.0"
+    "jscodeshift": "^17.4.1"
   },
   "devDependencies": {
     "jest": "^30.4.2",
