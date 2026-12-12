@@ -14,9 +14,9 @@ const Demo3 = () => {
   return (
     <>
       <div style={{ display: 'flex', flexWrap: 'wrap' }}>
-        {positions.map((i) => {
+        {positions.map((i, index) => {
           return (
-            <div key={i} style={{ width: 98 }}>
+            <div key={`${i}-${index}`} style={{ width: 98 }}>
               <Image
                 src={src}
                 width="80"

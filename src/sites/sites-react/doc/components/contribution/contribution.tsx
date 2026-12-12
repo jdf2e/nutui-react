@@ -25,8 +25,8 @@ const Contribution: FunctionComponent<ContributionMDXProps> = (props) => {
             </a>
           </div>
         ))}
-        {logs[name].map((item) => (
-          <div key={item.version} className='qa-list'>
+        {logs[name].map((item, index) => (
+          <div key={`${item.version}-${index}`} className='qa-list'>
             <a
               href={item.content.match(/\(\[(#\d+)\]\(([^)]+)\)\)/)?.[2]}
                className='qa-list-item'

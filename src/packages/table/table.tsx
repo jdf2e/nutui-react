@@ -146,7 +146,11 @@ export const Table: FunctionComponent<
       const inner = renderBodyTds(item, index)
       const { rowRender } = item
       if (rowRender && typeof rowRender === 'function') {
-        return rowRender(item, index, { inner })
+        return (
+          <React.Fragment key={index}>
+            {rowRender(item, index, { inner })}
+          </React.Fragment>
+        )
       }
       return (
         <div className={bodyClassPrefix} key={index}>

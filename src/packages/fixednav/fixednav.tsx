@@ -96,16 +96,17 @@ export const FixedNav: FunctionComponent<
         {children || (
           <div className={`${classPrefix}-list`}>
             {list.map((item: any, index) => {
-              return (
-                <>
-                  {item.num ? (
-                    <Badge value={item.num} top={8} right={6}>
-                      {renderListItem(item, index)}
-                    </Badge>
-                  ) : (
-                    <>{renderListItem(item, index)}</>
-                  )}
-                </>
+              return item.num ? (
+                <Badge
+                  key={item.id ?? index}
+                  value={item.num}
+                  top={8}
+                  right={6}
+                >
+                  {renderListItem(item, index)}
+                </Badge>
+              ) : (
+                renderListItem(item, index)
               )
             })}
           </div>
