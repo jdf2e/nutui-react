@@ -1,17 +1,17 @@
-src/locales/en-US.ts
-  s_57e031e22d3702::t_94dbb4dfda55bc 151
+src/locales/zh-TW.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 152
 src/locales/base.ts
   s_57e031e22d3702::t_94dbb4dfda55bc 152
 src/locales/ja-JP.ts
   s_57e031e22d3702::t_94dbb4dfda55bc 154
+src/locales/zh-CN.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 152
 src/locales/tr-TR.ts
   s_57e031e22d3702::t_94dbb4dfda55bc 160
 src/locales/zh-UG.ts
   s_57e031e22d3702::t_94dbb4dfda55bc 146,150
-src/locales/zh-CN.ts
-  s_57e031e22d3702::t_94dbb4dfda55bc 152
-src/locales/zh-TW.ts
-  s_57e031e22d3702::t_94dbb4dfda55bc 152
+src/locales/en-US.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 151
 src/locales/id-ID.ts
   s_57e031e22d3702::t_94dbb4dfda55bc 152
 ---
