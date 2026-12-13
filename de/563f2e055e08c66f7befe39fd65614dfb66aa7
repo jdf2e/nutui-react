@@ -1,11 +1,11 @@
-src/locales/id-ID.ts
-  s_57e031e22d3702::t_94dbb4dfda55bc 147
-src/locales/ja-JP.ts
-  s_57e031e22d3702::t_94dbb4dfda55bc 148
-src/locales/tr-TR.ts
-  s_57e031e22d3702::t_94dbb4dfda55bc 155
 src/locales/zh-UG.ts
   s_57e031e22d3702::t_94dbb4dfda55bc 141,145
+src/locales/tr-TR.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 155
+src/locales/ja-JP.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 148
+src/locales/id-ID.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 147
 ---
 {
   "schema_version": "authorship/3.0.0",
