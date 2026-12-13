@@ -1,0 +1,19 @@
+src/packages/input/input.tsx
+  s_72f38d829b6a06::t_fb40863eb11e7c 217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "d19986c138e61469016022e089dc21b62a9aba6b",
+  "prompts": {},
+  "sessions": {
+    "s_72f38d829b6a06": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1256d-8cdc-7cb0-abfe-c872341ee2a9",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}

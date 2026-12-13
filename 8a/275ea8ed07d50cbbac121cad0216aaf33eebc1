@@ -1,0 +1,33 @@
+src/locales/base.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 149
+src/locales/zh-CN.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 149
+src/locales/en-US.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 148
+src/locales/zh-TW.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 149
+src/locales/tr-TR.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 157
+src/locales/ja-JP.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 151
+src/locales/zh-UG.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 143,147
+src/locales/id-ID.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "8a275ea8ed07d50cbbac121cad0216aaf33eebc1",
+  "prompts": {},
+  "sessions": {
+    "s_57e031e22d3702": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "171c67a7-9573-4647-9696-898c118c4d31",
+        "model": "claude-sonnet-4-6"
+      },
+      "human_author": "hanyuxinting <hanyuxinting@sina.cn>"
+    }
+  }
+}

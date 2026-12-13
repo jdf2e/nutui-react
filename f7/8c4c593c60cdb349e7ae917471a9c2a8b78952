@@ -1,0 +1,19 @@
+src/locales/ja-JP.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "f78c4c593c60cdb349e7ae917471a9c2a8b78952",
+  "prompts": {},
+  "sessions": {
+    "s_57e031e22d3702": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "171c67a7-9573-4647-9696-898c118c4d31",
+        "model": "claude-sonnet-4-6"
+      },
+      "human_author": "hanyuxinting <hanyuxinting@sina.cn>"
+    }
+  }
+}

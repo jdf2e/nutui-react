@@ -1,0 +1,21 @@
+src/packages/dialog/dialog.taro.tsx
+  s_57e031e22d3702::t_79851156d8d448 96
+src/locales/zh-UG.ts
+  s_57e031e22d3702::t_94dbb4dfda55bc 141
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "884d3bc4f14c4585ded6046447ee339c0769ade4",
+  "prompts": {},
+  "sessions": {
+    "s_57e031e22d3702": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "171c67a7-9573-4647-9696-898c118c4d31",
+        "model": "claude-sonnet-4-6"
+      },
+      "human_author": "hanyuxinting <hanyuxinting@sina.cn>"
+    }
+  }
+}
