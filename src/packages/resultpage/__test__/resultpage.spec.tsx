@@ -47,3 +47,19 @@ test('should render custom icon correctly', () => {
     'https://static-ftcms.jd.com/p/files/61a9e3313985005b3958672e.png'
   )
 })
+
+test('keeps custom icon semantics and hides only the default decorative icon', () => {
+  const { container, getByAltText } = render(
+    <ResultPage icon={<img src="status.png" alt="支付成功" />} />
+  )
+
+  expect(getByAltText('支付成功')).toBeInTheDocument()
+  expect(container.querySelector('.nut-resultpage-icon')).not.toHaveAttribute(
+    'aria-hidden'
+  )
+
+  const { container: defaultContainer } = render(<ResultPage />)
+  expect(
+    defaultContainer.querySelector('.nut-resultpage-icon')
+  ).toHaveAttribute('aria-hidden', 'true')
+})

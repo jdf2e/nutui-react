@@ -18,6 +18,19 @@ import { usePropsValue } from '@/hooks/use-props-value'
 import { useTheme } from '@/hooks/taro/use-theme'
 import { InputFormatTrigger, TaroInputProps } from '@/types'
 
+const ENV_TYPE = {
+  WEAPP: 'WEAPP',
+  SWAN: 'SWAN',
+  ALIPAY: 'ALIPAY',
+  TT: 'TT',
+  QQ: 'QQ',
+  JD: 'JD',
+  WEB: 'WEB',
+  RN: 'RN',
+  HARMONY: 'HARMONY',
+  QUICKAPP: 'QUICKAPP',
+}
+
 const defaultProps = {
   ...ComponentDefaults,
   type: 'text',
@@ -230,6 +243,17 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
     }
     return align
   }
+  const renderClearIcon = () => {
+    if (React.isValidElement(clearIcon)) {
+      return React.cloneElement(clearIcon as any, {
+        ariaHidden: true,
+      })
+    }
+    if (clearIcon) return clearIcon
+    return <MaskClose ariaHidden className="nut-input-clear" />
+  }
+  const inputAriaLabel =
+    props.ariaLabel || (value ? undefined : (placeholder ?? locale.placeholder))
   return (
     <View
       className={inputClass}
@@ -270,6 +294,7 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
         onBlur={handleBlur}
         onFocus={handleFocus}
         onInput={handleInput}
+        ariaLabel={inputAriaLabel}
       />
       <View
         style={{
@@ -280,15 +305,17 @@ export const Input = forwardRef((props: Partial<TaroInputProps>, ref) => {
           alignItems: 'center',
           cursor: 'pointer',
         }}
-        onClick={(e) => {
+        onClick={(e: any) => {
           e.stopPropagation()
           if (!disabled) {
             setValue('')
             onClear?.('')
           }
         }}
+        ariaRole="button"
+        ariaLabel={(locale as any).clear || '清除'}
       >
-        {clearIcon || <MaskClose className="nut-input-clear" />}
+        {renderClearIcon()}
       </View>
     </View>
   )

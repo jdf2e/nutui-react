@@ -128,7 +128,7 @@ export const Button = React.forwardRef<
       onClick={(e) => handleClick(e as any)}
     >
       <View className="nut-button-wrap">
-        {loading && <Loading className="nut-icon-loading" />}
+        {loading && <Loading ariaHidden className="nut-icon-loading" />}
         {!loading && icon}
         {children && (
           <View

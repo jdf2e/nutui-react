@@ -59,6 +59,7 @@ export const Input = forwardRef(
       inputStyle,
       onChange,
       onFocus,
+      onBlur,
       onClear,
       formatter,
       onClick,
@@ -118,9 +119,8 @@ export const Input = forwardRef(
 
       setValue(updatedValue)
 
-      if (trigger !== 'onChange') {
-        const eventHandler = props[trigger]
-        eventHandler?.(updatedValue)
+      if (trigger === 'onBlur') {
+        onBlur?.(updatedValue)
       }
     }
 
@@ -129,9 +129,27 @@ export const Input = forwardRef(
       setActive(true)
     }
 
-    const handleBlur = (event: React.FocusEvent<HTMLInputElement>) => {
-      handleValueUpdate(event.target.value, 'onBlur')
-      setTimeout(() => setActive(false), 200)
+    const handleBlur = (event: React.FocusEvent<HTMLDivElement>) => {
+      const nextTarget = event.relatedTarget as Node | null
+      if (nextTarget && event.currentTarget.contains(nextTarget)) return
+      handleValueUpdate(inputRef.current?.value ?? '', 'onBlur')
+      setActive(false)
+    }
+
+    const handleClear = (
+      event:
+        | React.MouseEvent<HTMLSpanElement>
+        | React.KeyboardEvent<HTMLSpanElement>
+    ) => {
+      if (disabled) return
+      if (event.type === 'keydown') {
+        const key = (event as React.KeyboardEvent<HTMLSpanElement>).key
+        if (key !== 'Enter' && key !== ' ') return
+        event.preventDefault()
+      }
+      setValue('')
+      onClear?.('')
+      inputRef.current?.focus()
     }
 
     const handleInputChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -152,11 +170,22 @@ export const Input = forwardRef(
       return align
     }
 
+    const renderClearIcon = () => {
+      if (React.isValidElement(clearIcon)) {
+        return React.cloneElement(clearIcon as any, {
+          'aria-hidden': 'true',
+        })
+      }
+      if (clearIcon) return clearIcon
+      return <MaskClose aria-hidden="true" className="nut-input-clear" />
+    }
+
     return (
       <div
         className={`${getInputClass()} ${className || ''}`}
         style={style}
         onClick={onClick}
+        onBlur={handleBlur}
       >
         <input
           {...rest}
@@ -175,7 +204,6 @@ export const Input = forwardRef(
           autoFocus={autoFocus}
           enterKeyHint={confirmType}
           onFocus={handleFocus}
-          onBlur={handleBlur}
           onChange={handleInputChange}
           onCompositionStart={(e) => {
             composingRef.current = true
@@ -189,14 +217,13 @@ export const Input = forwardRef(
         {clearable && !readOnly && active && value.length > 0 && (
           <span
             style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}
-            onClick={() => {
-              if (!disabled) {
-                setValue('')
-                onClear?.('')
-              }
-            }}
+            tabIndex={0}
+            onClick={handleClear}
+            onKeyDown={handleClear}
+            role="button"
+            aria-label={(locale as any).clear || '清除'}
           >
-            {clearIcon || <MaskClose className="nut-input-clear" />}
+            {renderClearIcon()}
           </span>
         )}
       </div>

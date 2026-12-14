@@ -35,6 +35,18 @@ export const getRectInMultiPlatform = async (
   element: any,
   harmonyId = ''
 ): Promise<Rect> => {
+  if (!element && harmonyId) {
+    if (inBrowser && typeof document !== 'undefined') {
+      const target = document.querySelector(`#${harmonyId}`)
+      return target ? getRect(target) : makeRect(0, 0)
+    }
+    return new Promise((resolve) => {
+      createScopedSelectorQuery()
+        .select(`#${harmonyId}`)
+        .boundingClientRect()
+        .exec(([rect]) => resolve(rect || makeRect(0, 0)))
+    })
+  }
   if (element) {
     if (inBrowser) {
       return Promise.resolve(getRect(element))

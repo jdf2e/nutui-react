@@ -3,6 +3,7 @@ import { render, fireEvent, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import { useState } from 'react'
 import SearchBar from '@/packages/searchbar'
+import ConfigProvider from '@/packages/configprovider'
 
 test('should render with placeholder', () => {
   const { getByPlaceholderText } = render(
@@ -86,4 +87,31 @@ test('should handle all events correctly', async () => {
   await waitFor(() => {
     expect(inputEl).toHaveValue('')
   })
+})
+
+test('clears with Enter or Space and uses the configured clear label', () => {
+  const onClear = vi.fn()
+  const { container } = render(
+    <ConfigProvider locale={{ clear: '清空搜索' } as any}>
+      <SearchBar defaultValue="奶茶" onClear={onClear} />
+    </ConfigProvider>
+  )
+  const input = container.querySelector('.nut-searchbar-input') as HTMLElement
+  const clear = container.querySelector('.nut-searchbar-clear') as HTMLElement
+
+  expect(clear).toHaveAttribute('aria-label', '清空搜索')
+  fireEvent.keyDown(clear, { key: ' ' })
+  expect(onClear).toHaveBeenCalledTimes(1)
+  expect(input).toHaveValue('')
+})
+
+test('does not expose a button role for a back affordance without an action', () => {
+  const { container } = render(<SearchBar backable />)
+
+  expect(container.querySelector('.nut-searchbar-left')).not.toHaveAttribute(
+    'role'
+  )
+  expect(container.querySelector('.nut-searchbar-left')).not.toHaveAttribute(
+    'tabindex'
+  )
 })

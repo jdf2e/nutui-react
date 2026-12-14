@@ -37,7 +37,7 @@ const defaultProps = {
   left: '',
   right: '',
   rightIn: '',
-  leftIn: <Search />,
+  leftIn: <Search ariaHidden />,
   tag: false,
 } as TaroSearchBarProps
 export const SearchBar: FunctionComponent<
@@ -251,7 +251,7 @@ export const SearchBar: FunctionComponent<
             onClick={(e) => onItemClick?.(item, e)}
           >
             {item}
-            <Close color={theme.disabledColor} />
+            <Close ariaLabel={locale.close} color={theme.disabledColor} />
           </View>
         ))}
       </View>
@@ -268,8 +268,10 @@ export const SearchBar: FunctionComponent<
           pointerEvents: showClear ? 'auto' : 'none',
         }}
         onClick={handleClear}
+        ariaRole="button"
+        ariaLabel={locale.clear}
       >
-        <MaskClose color={theme.maskColor} />
+        <MaskClose color={theme.maskColor} ariaHidden />
       </View>
     )
   }
@@ -278,7 +280,7 @@ export const SearchBar: FunctionComponent<
     <View className={cls} style={style}>
       {(backable || left) && (
         <View className={`${classPrefix}-left`}>
-          {backable ? <ArrowLeft /> : left}
+          {backable ? <ArrowLeft ariaHidden /> : left}
         </View>
       )}
       <View

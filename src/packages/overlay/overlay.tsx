@@ -10,6 +10,7 @@ import classNames from 'classnames'
 import { ComponentDefaults } from '@/utils/typings'
 import { useLockScroll } from '@/hooks/use-lock-scroll'
 import { WebOverlayProps } from '@/types'
+import { useConfig } from '@/packages/configprovider'
 
 export const defaultOverlayProps: WebOverlayProps = {
   ...ComponentDefaults,
@@ -37,12 +38,14 @@ export const Overlay: FunctionComponent<
     afterShow,
     afterClose,
     onClick,
+    ariaLabel,
     ...rest
   } = { ...defaultOverlayProps, ...props }
 
   const classPrefix = 'nut-overlay'
   const [innerVisible, setInnerVisible] = useState(visible)
   const nodeRef = useRef(null)
+  const { locale } = useConfig()
 
   useEffect(() => {
     setInnerVisible(visible)
@@ -51,7 +54,18 @@ export const Overlay: FunctionComponent<
   const shouldLockScroll = !innerVisible ? false : lockScroll
   useLockScroll(nodeRef, shouldLockScroll)
   const classes = classNames(classPrefix, className)
+  const durationMs = Number(duration)
+  // 动画时长与 duration 联动：仅在非默认值时写入 CSS 变量
+  const durationStyle =
+    Number.isFinite(durationMs) &&
+    durationMs >= 0 &&
+    durationMs !== defaultOverlayProps.duration
+      ? ({
+          '--nutui-overlay-animation-duration': `${durationMs}ms`,
+        } as React.CSSProperties)
+      : {}
   const styles = {
+    ...durationStyle,
     ...style,
     zIndex,
   }
@@ -78,6 +92,9 @@ export const Overlay: FunctionComponent<
         style={styles}
         {...rest}
         onClick={handleClick}
+        {...(closeOnOverlayClick
+          ? { 'aria-label': ariaLabel || rest['aria-label'] || locale.mask }
+          : {})}
       >
         {children}
       </div>

@@ -145,6 +145,7 @@ export default defineConfig(async (): Promise<UserConfig> => {
       include: [
         'src/packages/**/*.(test|spec).(ts|tsx)',
         'src/utils/**/*.(test|spec).(ts|tsx)',
+        'src/hooks/**/*.(test|spec).(ts|tsx)',
       ],
       reporters: ['default', 'html'],
     },

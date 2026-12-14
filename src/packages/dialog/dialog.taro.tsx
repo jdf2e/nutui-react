@@ -2,7 +2,6 @@ import React, { FunctionComponent, useState, MouseEvent } from 'react'
 import classNames from 'classnames'
 import { View, ITouchEvent } from '@tarojs/components'
 import { Failure, Close } from '@nutui/icons-react-taro'
-import { CSSTransition } from 'react-transition-group'
 import Button from '@/packages/button/index.taro'
 import { TaroDialogProps } from '@/types'
 import { Content, defaultContentProps } from './content.taro'
@@ -16,10 +15,19 @@ import {
   useParams,
 } from '@/hooks/taro/use-custom-event'
 import { useLockScrollTaro } from '@/hooks/taro/use-lock-scoll'
+import { useDuoLayout } from '@/hooks/taro/use-duo-layout'
+import { resolveDuoMaskColor } from '@/utils/taro/duo-dialog-appearance'
 import { useTheme } from '@/hooks/taro/use-theme'
 import { mergeProps } from '@/utils/merge-props'
-import { harmony } from '@/utils/taro/platform'
-import { useFoldSegment } from './use-fold-segment'
+
+const resolveSegmentSide = (
+  segment: TaroDialogProps['segment']
+): 'left' | 'right' | undefined => {
+  if (segment === 'left' || segment === 'right') {
+    return segment
+  }
+  return undefined
+}
 
 const defaultProps = {
   ...defaultOverlayProps,
@@ -48,6 +56,7 @@ const defaultProps = {
   onClose: () => {},
   onConfirm: () => {},
   onOverlayClick: () => true,
+  duoOverlayScope: 'window',
 } as TaroDialogProps
 
 export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
@@ -88,6 +97,12 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
       onConfirm,
       onOverlayClick,
       segment,
+      microBent,
+      duoOverlayScope,
+      splitSide,
+      centerBase,
+      theme: duoTheme,
+      ariaLabel,
     },
     setParams,
   } = useParams(mergeProps(defaultProps, props))
@@ -95,7 +110,38 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
   const { locale } = useConfig()
   const theme = useTheme()
   const [loading, setLoading] = useState(false)
-  const resolvedSegment = useFoldSegment(segment)
+
+  const duoLayout = useDuoLayout(
+    !!visible,
+    'center',
+    {
+      overlayScope: duoOverlayScope ?? 'window',
+      centerMaxWidth: null,
+      splitSide: splitSide ?? resolveSegmentSide(segment),
+      segment,
+      centerBase: centerBase ?? 'full',
+    },
+    {
+      // 仅在蒙层铺满整窗时屏蔽导航栏（盖住右侧安全区）；base 蒙层只盖内容区
+      enabled: !!overlay && (duoOverlayScope ?? 'window') !== 'base',
+      color: resolveDuoMaskColor(
+        (overlayStyle as React.CSSProperties | undefined)?.backgroundColor,
+        duoTheme
+      ),
+    }
+  )
+
+  const isHalfOpenState = duoLayout.enabled && duoLayout.hingeX !== null
+
+  const effectiveMicroBent = microBent ?? isHalfOpenState
+  let effectiveSegment = segment || 'center'
+  if (segment === 'left' || segment === 'right' || segment === 'center') {
+    effectiveSegment = segment
+  } else if (isHalfOpenState) {
+    effectiveSegment = 'left'
+  } else {
+    effectiveSegment = 'center'
+  }
 
   useCustomEvent(
     id as string,
@@ -251,11 +297,14 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
       [`${classPrefix}-close`]: true,
       [`${classPrefix}-close-${closeIconPosition}`]: true,
     })
-    const systomIcon =
+    const systemIcon =
       closeIconPosition !== 'bottom' ? (
-        <Close />
+        <Close {...({ 'aria-hidden': true } as any)} />
       ) : (
-        <Failure color={theme.disabledColor} />
+        <Failure
+          {...({ 'aria-hidden': true } as any)}
+          color={theme.disabledColor}
+        />
       )
     return (
       <View
@@ -266,7 +315,7 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
         // @ts-ignore
         tabIndex={0}
       >
-        {React.isValidElement(closeIcon) ? closeIcon : systomIcon}
+        {React.isValidElement(closeIcon) ? closeIcon : systemIcon}
       </View>
     )
   }
@@ -279,33 +328,28 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
   }
 
   const renderContent = () => {
-    const contentZIndex = harmony() ? zIndex + 1 : zIndex // 解决harmony层级问题
+    const contentZIndex = (Number(zIndex) || 1200) + 1
     return (
-      <CSSTransition
-        in={visible}
-        timeout={300}
-        classNames="fadeDialog"
-        unmountOnExit
-        appear
+      <Content
+        className={className}
+        style={{
+          zIndex: contentZIndex,
+          ...duoLayout.contentStyle,
+          ...style,
+        }}
+        title={title}
+        header={header}
+        close={renderCloseIcon()}
+        footer={renderFooter()}
+        footerDirection={footerDirection}
+        visible={visible}
+        segment={effectiveSegment}
+        microBent={effectiveMicroBent}
+        ariaRole="dialog"
+        ariaLabel={ariaLabel}
       >
-        <Content
-          className={className}
-          style={{
-            zIndex: contentZIndex,
-            ...style,
-            // display: visible ? 'block' : 'none',
-          }}
-          title={title}
-          header={header}
-          close={renderCloseIcon()}
-          footer={renderFooter()}
-          footerDirection={footerDirection}
-          visible={visible}
-          segment={resolvedSegment}
-        >
-          {content || children}
-        </Content>
-      </CSSTransition>
+        {content || children}
+      </Content>
     )
   }
 
@@ -319,14 +363,17 @@ export const BaseDialog: FunctionComponent<Partial<TaroDialogProps>> & {
         <Overlay
           zIndex={zIndex}
           visible={visible}
-          style={overlayStyle}
+          style={{
+            ...overlayStyle,
+            ...(duoOverlayScope === 'base' ? duoLayout.baseMaskStyle : {}),
+          }}
           className={overlayClassName}
           closeOnOverlayClick={closeOnOverlayClick}
           lockScroll={lockScroll}
           onClick={onHandleClickOverlay}
         />
       )}
-      {renderContent()}
+      {visible && renderContent()}
     </View>
   )
 }

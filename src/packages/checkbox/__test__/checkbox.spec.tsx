@@ -63,6 +63,22 @@ test('round props correctly', () => {
   ).toBeInTheDocument()
 })
 
+test('supports toggling with Enter and Space', () => {
+  const onChange = vi.fn()
+  const { getByTestId } = render(
+    <Checkbox data-testid="keyboard-checkbox" onChange={onChange}>
+      键盘选项
+    </Checkbox>
+  )
+  const checkbox = getByTestId('keyboard-checkbox')
+
+  fireEvent.keyDown(checkbox, { key: 'Enter' })
+  expect(checkbox).toHaveAttribute('aria-checked', 'true')
+  fireEvent.keyDown(checkbox, { key: ' ' })
+  expect(checkbox).toHaveAttribute('aria-checked', 'false')
+  expect(onChange).toHaveBeenCalledTimes(2)
+})
+
 test('should fireEvent correctly', () => {
   const handleChange = vi.fn((value) => {
     value

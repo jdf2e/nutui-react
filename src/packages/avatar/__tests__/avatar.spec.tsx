@@ -74,3 +74,34 @@ test('should emit active-avatarror event', () => {
   fireEvent.click(getByTestId('avatar-click'))
   expect(activeAvatar).toBeCalled()
 })
+
+test('activates a clickable avatar with Enter or Space', () => {
+  const onClick = vi.fn()
+  const { getByTestId } = render(
+    <Avatar data-testid="keyboard-avatar" onClick={onClick} />
+  )
+  const avatar = getByTestId('keyboard-avatar')
+
+  expect(avatar).toHaveAttribute('role', 'button')
+  fireEvent.keyDown(avatar, { key: 'Enter' })
+  fireEvent.keyDown(avatar, { key: ' ' })
+  expect(onClick).toHaveBeenCalledTimes(2)
+})
+
+test('resets the max indicator when the group max increases', () => {
+  const group = (max: number) => (
+    <Avatar.Group max={max}>
+      <Avatar>A</Avatar>
+      <Avatar>B</Avatar>
+      <Avatar>C</Avatar>
+      <Avatar>D</Avatar>
+    </Avatar.Group>
+  )
+  const { getByText, queryByText, rerender } = render(group(2))
+
+  expect(getByText('+ 2')).toBeInTheDocument()
+  rerender(group(4))
+
+  expect(getByText('D')).toBeInTheDocument()
+  expect(queryByText('+ 0')).not.toBeInTheDocument()
+})

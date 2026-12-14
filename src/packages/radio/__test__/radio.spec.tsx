@@ -7,6 +7,22 @@ import Radio from '@/packages/radio'
 import RadioGroup from '@/packages/radiogroup'
 
 describe('radio', () => {
+  test('supports keyboard selection and preserves caller ARIA and tabIndex', () => {
+    const onChange = vi.fn()
+    const { container } = render(
+      <Radio aria-label="配送方式" tabIndex={-1} onChange={onChange}>
+        快递
+      </Radio>
+    )
+    const radio = container.querySelector('.nut-radio') as HTMLElement
+
+    expect(radio).toHaveAttribute('aria-label', '配送方式')
+    expect(radio).toHaveAttribute('tabindex', '-1')
+    fireEvent.keyDown(radio, { key: 'Enter' })
+    expect(onChange).toHaveBeenCalledWith(true)
+    expect(radio).toHaveAttribute('aria-checked', 'true')
+  })
+
   test('radio className', () => {
     const { container } = render(
       <Radio className="test-radio">Test Case</Radio>

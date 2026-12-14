@@ -78,6 +78,10 @@ import { Popup } from '@nutui/nutui-react-taro'
 
 :::
 
+### iPhone Duo 适配
+
+该适配仅在支持折叠字段的 iOS Duo 宿主启用。闭合状态下，顶部和底部弹层按业务窗口宽度布局，避开右侧安全区域；默认遮罩仍覆盖整窗。展开状态下居中展示，最大宽度为 653px，半折叠横屏时收进左侧内容区。折叠状态变化时会自动更新布局。Popup 的 `centerBase` 默认避让安全区，Dialog 则默认以完整分屏为居中基准。
+
 ### 顶部占位
 
 :::demo
@@ -106,8 +110,21 @@ import { Popup } from '@nutui/nutui-react-taro'
 | closeIconPosition | 关闭按钮位置 | `top-left` \| `top-right` \| `bottom-left` \| `bottom-right` | `top-right` |
 | closeIcon | 自定义 Icon | `ReactNode` | `close` |
 | resizable | 上下滑动调整高度，当前只支持从底部弹出 | `boolean` | `false` |
+| closeOnSwipeRight | 允许在面板内从屏幕左半区起手右滑关闭 | `boolean` | `false` |
+| onCloseOnSwipeRight | 右滑达标时触发，返回 `true` 继续关闭，返回 `false` 或不返回则回弹 | `() => boolean \| void` | `-` |
+| expandable | 允许底部弹层上滑展开，展开后可下拉回到初始高度 | `boolean` | `false` |
+| onReachTopChange | 面板实际触顶时回调 `true`，离顶时回调 `false` | `(atTop: boolean) => void` | `-` |
+| expandableBounce | 是否在上滑松手后自动吸附，关闭时保留松手高度 | `boolean` | `true` |
+| closeOnPullDown | 开启向下拖动关闭底部弹层 | `boolean` | `false` |
+| onCloseOnPullDown | 下拉达标时触发，返回 `true` 继续关闭，返回 `false` 或不返回则回弹 | `() => boolean \| void` | `-` |
 | minHeight | 设置最小高度 | `string` | `26%` |
 | closeAriaLabel | 关闭图标的 `aria-label` | `string` | `-` |
+| centerBase | 居中定位基准 | `safeArea` \| `full` | `safeArea` |
+| segment | 弹层分段位置，`auto` 随折叠姿态更新 | `left` \| `right` \| `center` \| `full` \| `auto` | `auto` |
+| splitSide | 分屏所在侧，未设置时自动判断 | `left` \| `right` | `-` |
+| duoOverlayScope | Duo 遮罩覆盖范围 | `window` \| `base` | `window` |
+| overlayProps | 透传给遮罩的属性，受控属性以 Popup 为准 | `Partial<BaseOverlay>` | `{}` |
+| animated | 是否启用打开和关闭动画 | `boolean` | `true` |
 | left | 标题左侧部分 | `ReactNode` | `-` |
 | title | 标题中间部分 | `ReactNode` | `-` |
 | top | 顶部占位 | `ReactNode` | `-` |
@@ -125,6 +142,20 @@ import { Popup } from '@nutui/nutui-react-taro'
 | onTouchStart | 开始触碰时触发 | `(height: number, event: ITouchEvent) => void` | `-` |
 | onTouchMove | 滑动时触发 | `(height: number, event: ITouchEvent, direction: 'up' \| 'down') => void` | `-` |
 | onTouchEnd | 结束触碰时触发 | `(height: number, event: ITouchEvent) => void` | `-` |
+
+### Dynamic 与鸿蒙底部弹层手势
+
+底部弹层开启手势后，iOS 通过原生滚动容器移动面板，Android 和鸿蒙通过触摸事件控制面板位移。开启 `resizable` 或配置自定义 `transition` 时沿用原来的弹层实现。未传对应的关闭拦截回调时，手势达标即可关闭。传入回调后，只有明确返回 `true` 才会关闭，返回 `false` 或没有返回值时面板回弹。
+
+- 在面板内从屏幕左半区（不含中线）起手向右滑动，水平偏角不超过 30°，移动 10 设计像素后开始跟手。松手时，有效右滑距离（手指水平向右位移扣除 10 设计像素）达到当前停靠高度的 30%，或末段右滑速度达到每秒 500 设计像素且方向符合要求，即可请求关闭。Popup 不拦截页面返回，iOS 屏幕边缘的返回手势由宿主处理。
+- 从初始高度下拉，松手时面板实际下移达到初始高度的 30%，或正文在按下时已位于顶部、面板下移至少 10 设计像素且离手时向下速度达到每秒 500 设计像素，即可请求关闭。正文从中间快速滑到顶部时，同一次手势不会关闭弹层。松手后重新下拉才可触发快甩关闭。
+- 开启 `expandable` 后，上滑达到 64 设计像素时松手展开，关闭吸附则保留松手高度。从高于初始高度的位置下拉达到 64 设计像素时，松手先恢复初始高度，再次下拉才可关闭。关闭吸附且停留高度与初始高度相差不足 64 设计像素时，拖回初始高度即可复位。
+
+对可直接访问的原生纵向 `ScrollView`，开启 `nestedScroll` 并按需设置 `scrollForward`、`scrollBackward` 为 `selfFirst`。将需要与面板交接手势的 `ScrollView` 直接放入 Popup，或仅使用 `View`、`Fragment` 包裹。封装在自定义组件内部的列表自行管理滚动，不参与自动交接。一次纵滑只由一方响应。正文滚到边界后，继续滑动或反向滑动仍由正文处理。松手后在底部重新上滑可展开，在顶部重新下拉可收起或关闭。
+
+Android 下，参与下拉交接的纵向 `ScrollView` 会关闭边界回弹，并在列表内部增加一层 `View`，请留意依赖直接子节点的布局。正文从顶部上滑时保留原生滚动和惯性。顶部下拉由面板接管后，正文滚动范围暂时限制在可视区内，松手或取消后恢复。
+
+iOS 下 Popup 会关闭外层容器以及可直接访问的正文 `ScrollView` 的边界回弹。自定义组件内部的 `ScrollView` 可自行设置 `bounces={false}`。
 
 ## 主题定制
 

@@ -109,6 +109,8 @@ export const Avatar: FunctionComponent<Partial<WebAvatarProps>> & {
         children.length > maxCount
       ) {
         setShowMax(true)
+      } else {
+        setShowMax(false)
       }
     },
     [propAvatarGroup?.max]
@@ -129,6 +131,22 @@ export const Avatar: FunctionComponent<Partial<WebAvatarProps>> & {
     onClick && onClick(e)
   }
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    ;(rest as React.HTMLAttributes<HTMLDivElement>).onKeyDown?.(e)
+    if (!onClick || e.defaultPrevented || (e.key !== 'Enter' && e.key !== ' '))
+      return
+    e.preventDefault()
+    onClick?.(e as unknown as MouseEvent<HTMLDivElement>)
+  }
+
+  // @ts-ignore
+  const clickableProps = onClick
+    ? {
+        role: 'button',
+        tabIndex: 0,
+      }
+    : {}
+
   return (
     <>
       {(showMax ||
@@ -136,9 +154,11 @@ export const Avatar: FunctionComponent<Partial<WebAvatarProps>> & {
         avatarIndex <= propAvatarGroup?.max) && (
         <div
           className={cls}
+          {...clickableProps}
           {...rest}
           style={!showMax ? styles : maxStyles}
           onClick={clickAvatar}
+          onKeyDown={handleKeyDown}
           ref={avatarRef}
         >
           {(!propAvatarGroup?.max || avatarIndex <= propAvatarGroup?.max) && (
@@ -160,7 +180,7 @@ export const Avatar: FunctionComponent<Partial<WebAvatarProps>> & {
                 : null}
               {children && <span className="nut-avatar-text">{children}</span>}
               {!src && !icon && !children && (
-                <User className="nut-avatar-icon" />
+                <User aria-hidden="true" className="nut-avatar-icon" />
               )}
             </>
           )}

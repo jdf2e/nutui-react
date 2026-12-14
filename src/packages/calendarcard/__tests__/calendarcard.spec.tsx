@@ -250,3 +250,39 @@ test('test custom weekdays', async () => {
   expect(headers[1].innerHTML).toBe('Mon')
   expect(headers[6].innerHTML).toBe('Sat')
 })
+
+test('test renderDayAriaLabel', async () => {
+  const { container } = render(
+    <CalendarCard
+      defaultValue={new Date('2023-01-25')}
+      renderDayAriaLabel={(day) =>
+        `custom-${day.year}-${day.month}-${day.date}`
+      }
+    />
+  )
+
+  const currentDays = container.querySelectorAll(
+    '.nut-calendarcard-day.current'
+  )
+  expect(currentDays.length).toBeGreaterThan(0)
+  expect(currentDays[0].getAttribute('aria-label')).toBe('custom-2023-1-1')
+})
+
+test('selects a day with the keyboard', () => {
+  const onDayClick = vi.fn()
+  const { container } = render(
+    <CalendarCard
+      defaultValue={new Date('2023-01-25')}
+      onDayClick={onDayClick}
+    />
+  )
+  const day = container.querySelectorAll('.nut-calendarcard-day.current')[1]
+
+  fireEvent.keyDown(day, { key: 'Enter' })
+  expect(onDayClick).toHaveBeenCalledWith({
+    year: 2023,
+    month: 1,
+    date: 2,
+    type: 'current',
+  })
+})

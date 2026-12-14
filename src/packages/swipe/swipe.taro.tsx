@@ -241,6 +241,12 @@ export const Swipe = forwardRef<
 
   useEffect(() => {
     if (harmony()) return
+    if (
+      typeof document === 'undefined' ||
+      typeof document.addEventListener !== 'function'
+    ) {
+      return
+    }
 
     const handler: any = (event: { target: Node | null }) => {
       const targets = [root]
@@ -258,7 +264,9 @@ export const Swipe = forwardRef<
     document.addEventListener('touchstart', handler)
 
     return () => {
-      document.removeEventListener('touchstart', handler)
+      if (typeof document.removeEventListener === 'function') {
+        document.removeEventListener('touchstart', handler)
+      }
     }
   }, [])
 

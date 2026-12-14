@@ -19,13 +19,15 @@
     position: fixed;
     max-height: 100%;
     background-color: $dialog-background;
-    /* #ifndef dynamic*/
-    transition:
-      left 0.3s ease,
-      max-width 0.3s ease;
-    /* #endif */
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    // 与 @jdtaro/ui 保持一致：不使用 CSS transition 过渡 left/transform，避免展开或初始挂载时产生滑动位移动画；
+    // Duo 折叠态变化时由 useDuoOverlayLayout 在 JS 侧精确 rAF 插值过渡。
     -webkit-overflow-scrolling: touch;
     top: 50%;
+    /* 闭合外屏时 / 展开平整内屏时 / 默认：纯正全屏居中展示 */
     left: 50%;
     -webkit-transform: translate(-50%, -50%);
     transform: translate(-50%, -50%);
@@ -36,27 +38,12 @@
     border-radius: $dialog-border-radius;
     animation-name: nut-fade-in;
     animation-duration: 0.3s;
-    animation-fill-mode: backwards;
 
-    /* iPhone Duo：segment 驱动分区展示 */
-    &-segment-left {
-      right: auto;
-      left: 25vw;
-      left: calc(
-        env(safe-area-inset-left, 0px) +
-          (50vw - env(safe-area-inset-left, 0px)) / 2
-      );
-      max-width: calc(50vw - env(safe-area-inset-left, 0px) - 32px);
-    }
-
-    &-segment-right {
-      left: 75vw;
-      left: calc(50vw + (50vw - env(safe-area-inset-right, 0px)) / 2);
-      max-width: calc(50vw - env(safe-area-inset-right, 0px) - 32px);
-    }
-
-    &-segment-center {
+    /* 内横屏平整展开时：严格居中展示 */
+    @media (horizontal-viewport-segments: 2) {
       left: 50%;
+      -webkit-transform: translate(-50%, -50%);
+      transform: translate(-50%, -50%);
       max-width: calc(
         100vw - env(safe-area-inset-left, 0px) - env(
             safe-area-inset-right,
@@ -64,6 +51,160 @@
           ) -
           32px
       );
+    }
+
+    /* 竖屏模式（包括外屏竖屏、内屏竖屏）：严格居中展示 */
+    @media (orientation: portrait) {
+      &:not(.nut-dialog-segment-left):not(.nut-dialog-segment-right):not(
+          .nut-dialog-outer-segment-left
+        ):not(.nut-dialog-outer-segment-right) {
+        left: 50%;
+        -webkit-transform: translate(-50%, -50%);
+        transform: translate(-50%, -50%);
+      }
+    }
+
+    /* 横屏微弯时：居左屏展示 (W3C 标准规范) */
+    @media (device-posture: folded) and (orientation: landscape),
+      (device-posture: folded) and (horizontal-viewport-segments: 2) {
+      &:not(.nut-dialog-segment-center):not(.nut-dialog-outer-segment-center) {
+        left: 25vw;
+        max-width: calc(
+          100vw - env(safe-area-inset-left, 0px) - env(
+              safe-area-inset-right,
+              0px
+            ) -
+            32px
+        );
+      }
+    }
+
+    /* 显式支持微弯态类名及 segment 居左屏展示：把安全区域加进去，以左屏全宽为基准居中（25vw） */
+    &.nut-dialog-micro-bent:not(.nut-dialog-segment-center):not(
+        .nut-dialog-outer-segment-center
+      ),
+    &-micro-bent:not(.nut-dialog-segment-center):not(
+        .nut-dialog-outer-segment-center
+      ),
+    &.nut-dialog-segment-left,
+    &-segment-left {
+      left: 25vw;
+      max-width: calc(
+        100vw - env(safe-area-inset-left, 0px) - env(
+            safe-area-inset-right,
+            0px
+          ) -
+          32px
+      );
+    }
+
+    /* 显式支持 segment 居右屏展示：把安全区域加进去，以包含安全区的右屏全宽为基准居中（75vw） */
+    &.nut-dialog-segment-right,
+    &-segment-right {
+      left: 75vw;
+      max-width: calc(
+        100vw - env(safe-area-inset-left, 0px) - env(
+            safe-area-inset-right,
+            0px
+          ) -
+          32px
+      );
+    }
+
+    /* 显式支持 segment 居中展示（闭合与展开平铺态默认居中） */
+    &.nut-dialog-segment-center,
+    &-segment-center {
+      left: 50%;
+      -webkit-transform: translate(-50%, -50%);
+      transform: translate(-50%, -50%);
+      max-width: calc(
+        100vw - env(safe-area-inset-left, 0px) - env(
+            safe-area-inset-right,
+            0px
+          ) -
+          32px
+      );
+    }
+
+    /* 响应根节点 / 全局微弯态属性：微弯下居左屏展示（排除明确居中态） */
+    :root[data-posture='folded']
+      &:not(.nut-dialog-segment-center):not(.nut-dialog-outer-segment-center),
+    [data-posture='folded']
+      &:not(.nut-dialog-segment-center):not(.nut-dialog-outer-segment-center),
+    :root[data-posture='micro-bent']
+      &:not(.nut-dialog-segment-center):not(.nut-dialog-outer-segment-center),
+    [data-posture='micro-bent']
+      &:not(.nut-dialog-segment-center):not(.nut-dialog-outer-segment-center),
+    .nut-posture-folded
+      &:not(.nut-dialog-segment-center):not(.nut-dialog-outer-segment-center),
+    .nut-posture-micro-bent
+      &:not(.nut-dialog-segment-center):not(.nut-dialog-outer-segment-center) {
+      @media screen and (orientation: landscape),
+        screen and (horizontal-viewport-segments: 2) {
+        left: 25vw;
+        max-width: calc(
+          100vw - env(safe-area-inset-left, 0px) - env(
+              safe-area-inset-right,
+              0px
+            ) -
+            32px
+        );
+      }
+    }
+
+    /* 显式平整展开态：未指定 segment 时确保强制居中 */
+    :root[data-posture='flat']
+      &:not(.nut-dialog-segment-left):not(.nut-dialog-segment-right):not(
+        .nut-dialog-outer-segment-left
+      ):not(.nut-dialog-outer-segment-right),
+    [data-posture='flat']
+      &:not(.nut-dialog-segment-left):not(.nut-dialog-segment-right):not(
+        .nut-dialog-outer-segment-left
+      ):not(.nut-dialog-outer-segment-right),
+    :root[data-posture='continuous']
+      &:not(.nut-dialog-segment-left):not(.nut-dialog-segment-right):not(
+        .nut-dialog-outer-segment-left
+      ):not(.nut-dialog-outer-segment-right),
+    [data-posture='continuous']
+      &:not(.nut-dialog-segment-left):not(.nut-dialog-segment-right):not(
+        .nut-dialog-outer-segment-left
+      ):not(.nut-dialog-outer-segment-right),
+    .nut-posture-flat
+      &:not(.nut-dialog-segment-left):not(.nut-dialog-segment-right):not(
+        .nut-dialog-outer-segment-left
+      ):not(.nut-dialog-outer-segment-right),
+    .nut-posture-continuous
+      &:not(.nut-dialog-segment-left):not(.nut-dialog-segment-right):not(
+        .nut-dialog-outer-segment-left
+      ):not(.nut-dialog-outer-segment-right) {
+      left: 50%;
+      -webkit-transform: translate(-50%, -50%);
+      transform: translate(-50%, -50%);
+      max-width: calc(
+        100vw - env(safe-area-inset-left, 0px) - env(
+            safe-area-inset-right,
+            0px
+          ) -
+          32px
+      );
+    }
+
+    &-full {
+      left: 50% !important;
+      max-width: calc(100% - 32px) !important;
+
+      @media (horizontal-viewport-segments: 2) {
+        left: 50% !important;
+        max-width: calc(100% - 32px) !important;
+      }
+    }
+
+    &.nut-dialog-segment-right,
+    &-segment-right {
+      left: auto;
+      right: 25vw;
+      -webkit-transform: translate(50%, -50%);
+      transform: translate(50%, -50%);
     }
   }
 
@@ -239,6 +380,28 @@
         color: $dialog-footer-badge-color-cancel;
       }
     }
+
+    &-cancel-container {
+      position: relative;
+      display: flex;
+      align-items: center;
+      width: 100%;
+      justify-content: space-around;
+
+      .nut-dialog-footer-cancel-badge {
+        position: absolute;
+        right: $dialog-footer-cancel-margin-right;
+        top: $dialog-footer-badge-top;
+        display: flex;
+        align-items: center;
+        height: $dialog-footer-badge-height;
+        padding: $dialog-footer-badge-padding;
+        background: $dialog-footer-badge-bg-cancel;
+        border-radius: $dialog-footer-badge-border-radius;
+        font-size: $dialog-footer-badge-fontsize;
+        color: $dialog-footer-badge-color-cancel;
+      }
+    }
   }
 }
 
@@ -250,24 +413,20 @@
     -webkit-transform: translate(50%, -50%);
     transform: translate(50%, -50%);
 
+    &.nut-dialog-micro-bent,
+    &-micro-bent,
+    &.nut-dialog-segment-left,
     &-segment-left {
-      left: auto;
-      right: 25vw;
-      right: calc(
-        env(safe-area-inset-right, 0px) +
-          (50vw - env(safe-area-inset-right, 0px)) / 2
-      );
-      max-width: calc(50vw - env(safe-area-inset-right, 0px) - 32px);
-    }
-
-    &-segment-right {
-      right: auto;
-      left: 25vw;
-      left: calc(
-        env(safe-area-inset-left, 0px) +
-          (50vw - env(safe-area-inset-left, 0px)) / 2
-      );
-      max-width: calc(50vw - env(safe-area-inset-left, 0px) - 32px);
+      @media screen and (orientation: landscape) and (min-width: 768px),
+        screen and (horizontal-viewport-segments: 2) {
+        left: auto !important;
+        right: 25vw !important;
+        right: calc(
+          env(safe-area-inset-right, 0px) +
+            (50vw - env(safe-area-inset-right, 0px)) / 2
+        ) !important;
+        transform: translate(50%, -50%) !important;
+      }
     }
   }
 

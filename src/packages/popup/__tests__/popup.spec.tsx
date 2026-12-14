@@ -216,3 +216,73 @@ test('handles touch events correctly', () => {
   fireEvent.touchEnd(popup)
   expect(handleTouchEnd).toHaveBeenCalled()
 })
+
+test('overlayProps propagation test', () => {
+  const { container } = render(
+    <Popup
+      visible
+      overlayProps={{ 'aria-label': 'custom-overlay-label', id: 'my-overlay' }}
+    />
+  )
+  const overlay = container.querySelector('.nut-overlay') as HTMLElement
+  expect(overlay).toBeTruthy()
+  expect(overlay).toHaveAttribute('aria-label', 'custom-overlay-label')
+  expect(overlay).toHaveAttribute('id', 'my-overlay')
+})
+
+test('should disable animation when animated prop is false', () => {
+  const { container } = render(<Popup visible animated={false} />)
+  const overlay = container.querySelector('.nut-overlay') as HTMLElement
+  const popup = container.querySelector('.nut-popup') as HTMLElement
+  expect(
+    overlay.style.getPropertyValue('--nutui-overlay-animation-duration')
+  ).toBe('0ms')
+  expect(popup.style.getPropertyValue('--nutui-popup-animation-duration')).toBe(
+    '0ms'
+  )
+})
+
+test('should label the dialog from its visible title and support keyboard close', () => {
+  const onCloseIconClick = vi.fn().mockReturnValue(true)
+  const { container, rerender } = render(
+    <Popup
+      visible
+      position="bottom"
+      title="选择地址"
+      closeable
+      onCloseIconClick={onCloseIconClick}
+    />
+  )
+  const dialog = container.querySelector('.nut-popup') as HTMLElement
+  const title = container.querySelector('.nut-popup-title-title') as HTMLElement
+  expect(dialog).toHaveAttribute('role', 'dialog')
+  expect(dialog).toHaveAttribute('aria-labelledby', title.id)
+
+  rerender(<Popup visible aria-label="地址弹层" />)
+  expect(dialog).toHaveAttribute('aria-label', '地址弹层')
+  expect(dialog).not.toHaveAttribute('aria-labelledby')
+
+  rerender(<Popup visible closeable onCloseIconClick={onCloseIconClick} />)
+  const closeIcon = container.querySelector(
+    '.nut-popup-title-right'
+  ) as HTMLElement
+  fireEvent.keyDown(closeIcon, { key: 'Enter' })
+  fireEvent.keyDown(closeIcon, { key: ' ' })
+  expect(onCloseIconClick).toHaveBeenCalledTimes(2)
+})
+
+test('should sync css animation duration with duration prop', () => {
+  const { container } = render(<Popup visible duration={1000} />)
+  const popup = container.querySelector('.nut-popup') as HTMLElement
+  expect(popup.style.getPropertyValue('--nutui-popup-animation-duration')).toBe(
+    '1000ms'
+  )
+})
+
+test('should not set css animation duration when using default duration', () => {
+  const { container } = render(<Popup visible />)
+  const popup = container.querySelector('.nut-popup') as HTMLElement
+  expect(popup.style.getPropertyValue('--nutui-popup-animation-duration')).toBe(
+    ''
+  )
+})

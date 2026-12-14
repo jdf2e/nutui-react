@@ -45,6 +45,7 @@ const defaultProps = {
   onCancel: () => {},
   onClose: () => {},
   onOverlayClick: () => true,
+  ariaLabel: 'dialog',
 }
 
 const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
@@ -82,6 +83,7 @@ const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
     onCancel,
     onConfirm,
     onOverlayClick,
+    ariaLabel,
     segment,
   } = mergeProps(defaultProps, props)
   const classPrefix = 'nut-dialog'
@@ -238,16 +240,21 @@ const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
       [`${classPrefix}-close`]: true,
       [`${classPrefix}-close-${closeIconPosition}`]: true,
     })
-    const systomIcon = closeIconPosition !== 'bottom' ? <Close /> : <Failure />
+    const systemIcon =
+      closeIconPosition !== 'bottom' ? (
+        <Close aria-hidden="true" />
+      ) : (
+        <Failure aria-hidden="true" />
+      )
     return (
       <div
         className={closeClasses}
         onClick={handleClose}
         role="button"
-        aria-label={locale.close}
         tabIndex={0}
+        aria-label={locale.close}
       >
-        {React.isValidElement(closeIcon) ? closeIcon : systomIcon}
+        {React.isValidElement(closeIcon) ? closeIcon : systemIcon}
       </div>
     )
   }
@@ -277,6 +284,8 @@ const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
           footer={renderFooter()}
           footerDirection={footerDirection}
           visible={visible}
+          ariaLabel={ariaLabel}
+          ariaRole="dialog"
           segment={resolvedSegment}
         >
           {content || children}
