@@ -1,0 +1,42 @@
+src/packages/popup/popup-gesture.taro.ts
+  s_e9c0dacd4fe626::t_cb4036d971700d 77-82
+  s_eb0f5879785a07::t_e596c31346181f 51-53,55
+  s_e9c0dacd4fe626::t_f14d03bd941547 66-69
+  s_e9c0dacd4fe626::t_d3cc742d39e7c2 10,35,54,61-65,70-76,83-87
+src/packages/popup/__tests__/popup.taro.spec.tsx
+  s_e9c0dacd4fe626::t_88a339b1599716 3,786-798,803-818,857,875-890
+  s_eb0f5879785a07::t_e596c31346181f 779-785,799-802,839-845,858-874
+  s_e9c0dacd4fe626::t_8b66f16d612bcb 820-836
+src/packages/popup/__tests__/popup-gesture.spec.tsx
+  s_e9c0dacd4fe626::t_d3cc742d39e7c2 1-5,18,24-46
+src/packages/popup/doc.taro.md
+  s_e9c0dacd4fe626::t_f3149db133b414 151
+src/packages/popup/popup-gesture-panel.taro.tsx
+  s_e9c0dacd4fe626::t_d3cc742d39e7c2 10,819-822,832,834,1021-1026
+  s_e9c0dacd4fe626::t_f3149db133b414 1019,1038
+  s_e9c0dacd4fe626::t_09e4005cf26f82 56-59,69-70,150,211-213,224,241-242,468-474,774,817,891,942,959-971,980,1017,1020,1027-1028,1113,1121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "22d2a50f36c0d0f79d765d515a5534087e80ed0d",
+  "prompts": {},
+  "sessions": {
+    "s_e9c0dacd4fe626": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25fe9-241a-7110-b275-94b4aa45aa4e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    },
+    "s_eb0f5879785a07": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2736e-c786-7d82-83c1-d605bcfa9604",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
