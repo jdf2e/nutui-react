@@ -221,8 +221,13 @@ export function PopupGesturePanel({
     left,
     right,
   ].join('|')
+  const autoContent = useMemo(
+    () => (!height || height === 'auto' ? { children, header } : undefined),
+    [height, children, header]
+  )
   const [measurement, setMeasurement] = useState<{
     key: string
+    content?: typeof autoContent
     height: number
   }>()
   const measured = !measureHost && measurement?.key === measurementKey
@@ -275,20 +280,27 @@ export function PopupGesturePanel({
     nodes: new WeakMap(),
     tops: new Map(),
   })
-  useEffect(() => {
-    if (destroyOnClose && phase === 'hidden') bodyOffsets.current.tops.clear()
-  }, [destroyOnClose, phase])
   const vertical = expandable || closeOnPullDown
-  const body = useMemo(
-    () =>
-      applyBodyScrollOptions(
-        children,
-        viewport.platform,
-        bodyLock,
-        vertical ? bodyOffsets.current : undefined
-      ),
-    [children, viewport.platform, bodyLock, vertical]
-  )
+  const { body, paths } = useMemo(() => {
+    const paths = new Set<string>()
+    const body = applyBodyScrollOptions(
+      children,
+      viewport.platform,
+      bodyLock,
+      vertical ? { ...bodyOffsets.current, paths } : undefined
+    )
+    return { body, paths }
+  }, [children, viewport.platform, bodyLock, vertical])
+
+  // 只保留当前列表的位置，已移除的列表不能阻止标题区快甩。
+  useEffect(() => {
+    const { tops } = bodyOffsets.current
+    if (destroyOnClose && phase === 'hidden') tops.clear()
+    else
+      tops.forEach((_, path) => {
+        if (!paths.has(path)) tops.delete(path)
+      })
+  }, [paths, destroyOnClose, phase])
   const scroll = useRef<ScrollHandle | null>(null)
   const setScroll = useCallback((node: unknown) => {
     scroll.current = node as ScrollHandle | null
@@ -302,6 +314,13 @@ export function PopupGesturePanel({
   const motion = useRef<{ target: number; finish?: () => void }>()
   const lifecycle = useRef({ afterShow, afterClose, onReachTopChange })
   lifecycle.current = { afterShow, afterClose, onReachTopChange }
+
+  useEffect(
+    () => () => {
+      if (atTop.current) lifecycle.current.onReachTopChange?.(false)
+    },
+    []
+  )
 
   function publish(next: number) {
     offset.current = next
@@ -366,11 +385,23 @@ export function PopupGesturePanel({
   commands.current = move
   const shown = useRef(false)
   const hasMounted = useRef(visible)
+  const layoutHeight = swipeHeight ?? visibleHeight
+  // 首次测量才隐藏面板。内容更新时仅释放高度约束，拖动或展开期间推迟到复位后再量。
+  const measuring = visible && !measured
+  const sizing =
+    measuring ||
+    Boolean(
+      visible &&
+      autoContent &&
+      measurement?.content !== autoContent &&
+      phase === 'open' &&
+      !bodyLocked &&
+      transitionTarget === undefined &&
+      layoutHeight <= base
+    )
 
   useEffect(() => {
-    if (!visible) {
-      return
-    }
+    if (!sizing) return
     hasMounted.current = true
     let active = true
     Taro.nextTick(() => {
@@ -400,6 +431,7 @@ export function PopupGesturePanel({
             // still describe the previous, smaller scroll surface in this tick.
             setMeasurement({
               key: measurementKey,
+              content: autoContent,
               height: configuredHeight ?? layoutHeight,
             })
           }
@@ -409,12 +441,13 @@ export function PopupGesturePanel({
       active = false
     }
   }, [
-    visible,
+    sizing,
     full,
     measurementKey,
     measureHost,
     surfaceId,
     panelId,
+    autoContent,
     configuredHeight,
     fallbackHeight,
   ])
@@ -616,22 +649,32 @@ export function PopupGesturePanel({
     return { x: point.pageX, y: point.pageY, time }
   }
 
-  function cancelTouch(animate = true) {
-    const track = touch.current
-    if (!track) return
-    touch.current = undefined
-    drag.current = 'idle'
-    setPauseSurface(false)
-    if (direct) setDragLock('none')
-    if (
-      track.kind === 'side' ||
-      track.kind === 'pull' ||
-      track.owner === 'panel' ||
-      !near(offset.current, settled.current)
-    ) {
-      move(settled.current, animate)
+  const cancelTouch = useCallback(
+    (animate = true) => {
+      const track = touch.current
+      if (!track) return
+      touch.current = undefined
+      drag.current = 'idle'
+      setPauseSurface(false)
+      if (direct) setDragLock('none')
+      if (
+        track.kind === 'side' ||
+        track.kind === 'pull' ||
+        track.owner === 'panel' ||
+        !near(offset.current, settled.current)
+      ) {
+        commands.current(settled.current, animate)
+      }
+    },
+    [direct]
+  )
+
+  useEffect(() => {
+    const kind = touch.current?.kind
+    if (!closeOnSwipeRight && (kind === 'pending' || kind === 'side')) {
+      cancelTouch()
     }
-  }
+  }, [closeOnSwipeRight, cancelTouch])
 
   function startTouch(event: ITouchEvent) {
     if (event.touches.length > 1) {
@@ -850,6 +893,7 @@ export function PopupGesturePanel({
         release.x - track.start.x - popupSideSlop * scale
       )
       if (
+        closeOnSwipeRight &&
         shouldClosePopupOnSwipe(
           distance,
           settled.current,
@@ -903,14 +947,12 @@ export function PopupGesturePanel({
         onDragEnd: finishVerticalDrag,
         onScrollEnd: handleScrollEnd,
       }
-  const measuring = visible && !measured
   const surfaceMotion = direct
     ? {
         transform: `translateY(${length(surfaceHeight - (transitionTarget ?? visibleHeight))})`,
         transition: `transform ${transitionTarget === undefined ? 0 : duration}ms cubic-bezier(0, 0, 0.15, 1)`,
       }
     : undefined
-  const layoutHeight = swipeHeight ?? visibleHeight
   const contentHeight = Math.min(surfaceHeight, Math.max(base, layoutHeight))
   const paddingTop = expandable
     ? Math.max(0, viewport.safeTop - (full - layoutHeight))
@@ -985,11 +1027,11 @@ export function PopupGesturePanel({
           className={`${className} nut-popup-gesture-panel`}
           style={{
             ...panelStyle,
-            height: measuring ? windowLength(height) : length(surfaceHeight),
-            minHeight: measuring ? windowLength(min) : undefined,
+            height: sizing ? windowLength(height) : length(surfaceHeight),
+            minHeight: sizing ? windowLength(min) : undefined,
             // Resolve caller constraints once, during measurement. The native
             // scroll extent must then equal the full travel of the surface.
-            maxHeight: measuring ? windowLength(maxHeight) : length(full),
+            maxHeight: sizing ? windowLength(maxHeight) : length(full),
           }}
           onClick={(event) => onClick?.(event as ITouchEvent)}
           {...touchHandlers}
@@ -997,8 +1039,8 @@ export function PopupGesturePanel({
           <View
             className="nut-popup-gesture-content"
             style={
-              measuring
-                ? { height: height && height !== 'auto' ? '100%' : undefined }
+              sizing
+                ? { height: autoContent ? undefined : '100%' }
                 : {
                     height: length(contentHeight),
                     paddingTop: paddingTop ? length(paddingTop) : undefined,
@@ -1010,9 +1052,7 @@ export function PopupGesturePanel({
             )}
             <View
               className={
-                measuring && (!height || height === 'auto')
-                  ? undefined
-                  : 'nut-popup-gesture-body'
+                sizing && autoContent ? undefined : 'nut-popup-gesture-body'
               }
             >
               {body}
@@ -1023,34 +1063,34 @@ export function PopupGesturePanel({
     </>
   )
 
-  if (!mask) return panel
-
-  // A single fixed host keeps both the mask and the absolute scroll surface
-  // in the same native hit-test tree. Content taps retain their own target.
+  // 保持同一父节点，切换遮罩范围时不重建面板和业务内容。
+  const modal = mask
+    ? {
+        id: rootId,
+        className: 'nut-popup-modal',
+        style: {
+          zIndex: maskZIndex,
+          display: !visible && phase === 'hidden' ? 'none' : undefined,
+          pointerEvents: visible ? ('auto' as const) : ('none' as const),
+        },
+        onTouchStart: stopTouch,
+        onTouchMove: stopTouch,
+        onTouchEnd: stopTouch,
+        onTouchCancel: stopTouch,
+        onClick(event: ITouchEvent) {
+          const target = event.target.id
+          const gap =
+            (expandable || nativeTop) &&
+            offset.current < full - popupScrollTolerance &&
+            (target === surfaceId || target === spacerId)
+          if (visible && phase === 'open' && (target === rootId || gap)) {
+            onMaskClick?.(event)
+          }
+        },
+      }
+    : undefined
   return (
-    <View
-      id={rootId}
-      className="nut-popup-modal"
-      style={{
-        zIndex: maskZIndex,
-        display: !visible && phase === 'hidden' ? 'none' : undefined,
-        pointerEvents: visible ? 'auto' : 'none',
-      }}
-      onTouchStart={stopTouch}
-      onTouchMove={stopTouch}
-      onTouchEnd={stopTouch}
-      onTouchCancel={stopTouch}
-      onClick={(event) => {
-        const target = event.target.id
-        const gap =
-          (expandable || nativeTop) &&
-          offset.current < full - popupScrollTolerance &&
-          (target === surfaceId || target === spacerId)
-        if (visible && phase === 'open' && (target === rootId || gap)) {
-          onMaskClick?.(event as ITouchEvent)
-        }
-      }}
-    >
+    <View {...modal}>
       {mask}
       {panel}
     </View>

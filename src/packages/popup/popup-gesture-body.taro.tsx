@@ -47,7 +47,7 @@ export function applyBodyScrollOptions(
   children: React.ReactNode,
   platform: string,
   lock: BodyLock,
-  positions?: BodyRegistry,
+  positions?: BodyRegistry & { paths: Set<string> },
   parent = ''
 ): React.ReactNode {
   return React.Children.map(children, (child, index) => {
@@ -64,11 +64,12 @@ export function applyBodyScrollOptions(
     ) {
       return child
     }
-    const path = `${parent}/${index}`
+    const path = `${parent}/${child.key == null ? index : `$${child.key}`}`
     if (child.type === ScrollView && child.props.scrollY) {
       // 关闭 scrollY 后，容器可能丢失默认的纵向布局，用样式固定排列方向，避免正文变窄。
       const vertical = !child.props.scrollX
       const clamp = typeof lock === 'object' && lock.range === path
+      if (vertical && child.props.nestedScroll) positions?.paths.add(path)
       return React.cloneElement(child, {
         ...(platform === 'ios' ? { bounces: false } : {}),
         ...(vertical

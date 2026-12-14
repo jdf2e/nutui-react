@@ -237,7 +237,15 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       windowHeight: 800,
     })
     const onClose = vi.fn()
-    const view = render(
+    const body = (
+      <ScrollView id="body" scrollY {...{ nestedScroll: true }}>
+        正文
+      </ScrollView>
+    )
+    const popup = (
+      overrides: typeof props = {},
+      content: React.ReactNode = body
+    ) => (
       <Popup
         visible
         position="bottom"
@@ -245,12 +253,14 @@ describe('Popup Taro Component & Duo Adaptation', () => {
         closeOnPullDown
         onClose={onClose}
         {...props}
+        {...overrides}
       >
-        <ScrollView id="body" scrollY {...{ nestedScroll: true }}>
-          正文
-        </ScrollView>
+        {content}
       </Popup>
     )
+    const view = render(popup())
+    const update = (overrides: typeof props, content?: React.ReactNode) =>
+      view.rerender(popup(overrides, content))
     act(() => {
       vi.runAllTimers()
     })
@@ -271,8 +281,96 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       target: { id: surface.id },
       detail: { scrollTop },
     })
-    return { ...view, panel, surface, events, scroll, onClose }
+    return { ...view, panel, surface, events, scroll, onClose, update }
   }
+
+  test('reports leaving the top when the last gesture is disabled', () => {
+    const onReachTopChange = vi.fn()
+    const { panel, update } = openPanel(
+      { expandable: true, closeOnPullDown: false, onReachTopChange },
+      'android'
+    )
+    pullEvent(panel, 'touchStart', 0, 0)
+    pullEvent(panel, 'touchMove', -100, 120)
+    pullEvent(panel, 'touchEnd', -100, 140)
+    update({ expandable: false })
+    expect(onReachTopChange.mock.calls).toEqual([[true], [false]])
+  })
+
+  test('cancels an active swipe when disabled', () => {
+    const { panel, surface, update, onClose } = openPanel(
+      { closeOnSwipeRight: true },
+      'android'
+    )
+    pullEvent(panel, 'touchStart', 0, 0, 15)
+    pullEvent(panel, 'touchMove', 0, 120, 180)
+    expect(surface.style.transform).toBe('translateY(155vp)')
+    update({ closeOnSwipeRight: false })
+    expect(surface.style.transform).toBe('translateY(0vp)')
+    expect(panel.querySelector('#body')).toHaveAttribute(
+      'data-scroll-y',
+      'true'
+    )
+    pullEvent(panel, 'touchEnd', 0, 140, 180)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  test('preserves the form when switching between default and custom masks', () => {
+    const { update, container } = openPanel({}, 'android')
+    const form = <input defaultValue="initial" />
+    update({}, form)
+    const input = container.querySelector('input')!
+    input.value = 'business draft'
+    update({ overlayStyle: { backgroundColor: 'red' } }, form)
+    expect(container.querySelector('input')).toBe(input)
+    update({}, form)
+    expect(container.querySelector('input')!.value).toBe('business draft')
+  })
+
+  test('ignores removed lists when checking a header flick', () => {
+    const { panel, update, onClose } = openPanel({ title: '配送' }, 'android')
+    scrollHandlers.get('body')!.onScroll({
+      currentTarget: panel.querySelector('#body'),
+      detail: { scrollTop: 100 },
+    })
+    update({}, '短正文')
+    const header = panel.querySelector('.nut-popup-gesture-header')!
+    pullEvent(header, 'touchStart', 0, 100)
+    pullEvent(header, 'touchMove', 20, 120)
+    pullEvent(header, 'touchEnd', 50, 140)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('updates auto height as content grows or shrinks without reopening', () => {
+    const afterShow = vi.fn()
+    const { panel, update } = openPanel(
+      { style: { height: 'auto' }, afterShow },
+      'android'
+    )
+    expect(panel).toHaveAttribute('data-height', '400vp')
+    for (const height of [540, 300]) {
+      ;(Taro as any).__setMockSystemInfo({ panelRectHeight: height })
+      update({}, height)
+      expect(panel).toHaveAttribute('data-height', 'auto')
+      act(() => vi.runAllTimers())
+      expect(panel).toHaveAttribute('data-height', `${height}vp`)
+    }
+    expect(afterShow).toHaveBeenCalledTimes(1)
+  })
+
+  test('defers auto measurement until a drag settles', () => {
+    const { panel, update, surface } = openPanel({}, 'android')
+    pullEvent(panel, 'touchStart', 0, 100)
+    pullEvent(panel, 'touchMove', 60, 300)
+    ;(Taro as any).__setMockSystemInfo({ panelRectHeight: 540 })
+    update({}, '加载完成')
+    act(() => vi.runAllTimers())
+    expect(surface.style.transform).toBe('translateY(60vp)')
+    expect(panel).toHaveAttribute('data-height', '400vp')
+    fireEvent.touchCancel(panel)
+    act(() => vi.runAllTimers())
+    expect(panel).toHaveAttribute('data-height', '540vp')
+  })
 
   test('uses the dialog name on the panel only', () => {
     const { panel, rerender, container } = openPanel({ title: '配送' })
@@ -320,6 +418,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     )
     expect(surface.style.transform).toBe('translateY(0vp)')
     rerender(<Popup {...props} visible position="bottom" expandable={false} />)
+    act(() => vi.runAllTimers())
     expect(surface.style.transform).toBe('translateY(0vp)')
     expect(panel.querySelector('.nut-popup-gesture-content')).toHaveAttribute(
       'data-height',

@@ -422,7 +422,7 @@ export const Popup: FunctionComponent<
     )
   }, [top, topBottom])
 
-  const renderTitle = useCallback(() => {
+  const header = useMemo(() => {
     const hasTitle = Boolean(title) || title === 0
     if (left || hasTitle || description) {
       return (
@@ -592,7 +592,7 @@ export const Popup: FunctionComponent<
           mask={modal ? mask : undefined}
           maskZIndex={index}
           onMaskClick={closeOnOverlayClick ? handleOverlayClick : undefined}
-          header={renderTitle()}
+          header={header}
           top={top}
           closeOnSwipeRight={closeOnSwipeRight}
           onCloseOnSwipeRight={onCloseOnSwipeRight}
@@ -651,7 +651,7 @@ export const Popup: FunctionComponent<
           ariaLabel={dialogLabel}
         >
           {renderTop()}
-          {renderTitle()}
+          {header}
           {showChildren && scrollLayout && (
             <View className="nut-popup-scroll-body">{children}</View>
           )}
