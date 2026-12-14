@@ -110,6 +110,13 @@ import { Popup } from '@nutui/nutui-react-taro'
 | closeIconPosition | 关闭按钮位置 | `top-left` \| `top-right` \| `bottom-left` \| `bottom-right` | `top-right` |
 | closeIcon | 自定义 Icon | `ReactNode` | `close` |
 | resizable | 上下滑动调整高度，当前只支持从底部弹出 | `boolean` | `false` |
+| closeOnSwipeRight | 开启从面板左缘向右滑动关闭 | `boolean` | `false` |
+| onCloseOnSwipeRight | 右滑达标时触发，返回 `true` 继续关闭，返回 `false` 或不返回则回弹 | `() => boolean \| void` | `-` |
+| expandable | 允许底部弹层上滑展开，展开后可下拉回到初始高度 | `boolean` | `false` |
+| onReachTopChange | 面板实际触顶时回调 `true`，离顶时回调 `false` | `(atTop: boolean) => void` | `-` |
+| expandableBounce | 是否在上滑松手后自动吸附，关闭时保留松手高度 | `boolean` | `true` |
+| closeOnPullDown | 开启向下拖动关闭底部弹层 | `boolean` | `false` |
+| onCloseOnPullDown | 下拉达标时触发，返回 `true` 继续关闭，返回 `false` 或不返回则回弹 | `() => boolean \| void` | `-` |
 | minHeight | 设置最小高度 | `string` | `26%` |
 | closeAriaLabel | 关闭图标的 `aria-label` | `string` | `-` |
 | centerBase | 居中定位基准 | `safeArea` \| `full` | `safeArea` |
@@ -135,6 +142,20 @@ import { Popup } from '@nutui/nutui-react-taro'
 | onTouchStart | 开始触碰时触发 | `(height: number, event: ITouchEvent) => void` | `-` |
 | onTouchMove | 滑动时触发 | `(height: number, event: ITouchEvent, direction: 'up' \| 'down') => void` | `-` |
 | onTouchEnd | 结束触碰时触发 | `(height: number, event: ITouchEvent) => void` | `-` |
+
+### Dynamic 与鸿蒙底部弹层手势
+
+底部弹层开启手势后，iOS 通过原生滚动容器移动面板，Android 和鸿蒙通过触摸事件控制面板位移。开启 `resizable` 或配置自定义 `transition` 时沿用原来的弹层实现。未传对应的关闭拦截回调时，手势达标即可关闭。
+
+- 从面板左缘 44 设计像素内向右滑动，水平偏角不超过 30°，移动 10 设计像素后开始跟手。松手时面板下移达到当前停靠高度的 30%，或末段右滑速度达到每秒 500 设计像素且方向符合要求，即可请求关闭。
+- 从初始高度下拉，松手时面板实际下移达到初始高度的 30% 才请求关闭。正文滚动距离和下拉速度不计入判定。
+- 开启 `expandable` 后，上滑达到 64 设计像素时松手展开，关闭吸附则保留松手高度。从高于初始高度的位置下拉达到 64 设计像素时，松手先恢复初始高度，再次下拉才可关闭。
+
+对可直接访问的原生纵向 `ScrollView`，开启 `nestedScroll` 并按需设置 `scrollForward`、`scrollBackward` 为 `selfFirst`。一次纵滑只由一方响应。正文滚到边界后，继续滑动或反向滑动仍由正文处理。松手后在底部重新上滑可展开，在顶部重新下拉可收起或关闭。
+
+Android 下，参与下拉交接的纵向 `ScrollView` 会关闭边界回弹。正文从顶部上滑时保留原生滚动和惯性。顶部下拉由面板接管后，正文滚动范围暂时限制在可视区内，松手或取消后恢复。
+
+iOS 下 Popup 会关闭外层容器以及可直接访问的正文 `ScrollView` 的边界回弹。自定义组件内部的 `ScrollView` 可自行设置 `bounces={false}`。
 
 ## 主题定制
 
