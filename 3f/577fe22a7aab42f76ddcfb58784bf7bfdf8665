@@ -1,8 +1,8 @@
-src/packages/dialog/dialog.taro.tsx
-  s_57e031e22d3702::t_79851156d8d448 100,119,129
 CHANGELOG.md
   s_2b657b76ea9843::t_062dfd2b6f9993 30,32,35,4,11
   s_da4570d64aa763::t_e84c12ed21e328 3
+src/packages/dialog/dialog.taro.tsx
+  s_57e031e22d3702::t_79851156d8d448 100,119,129
 ---
 {
   "schema_version": "authorship/3.0.0",
