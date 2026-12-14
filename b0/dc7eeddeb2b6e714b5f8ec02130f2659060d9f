@@ -1,44 +1,53 @@
-src/packages/popup/popup-viewport.taro.ts
-  s_eb0f5879785a07::t_18601cce109996 1-28
 src/packages/popup/__tests__/popup.taro.spec.tsx
-  s_eb0f5879785a07::t_3dec2a7ebe9cbe 281-283,285-287,303-312,318-320,324-327,332-358,360-363,365-367,372-375
-  s_eb0f5879785a07::t_e5658f18d1ea1c 45,277-280,284,288-302,313-317,321-323,328-331,359,364,368-371,376
-  s_eb0f5879785a07::t_b77dc6dc9d53bc 1256-1259
   s_eb0f5879785a07::t_1776ee7bf15696 379,383-385,390-400
   s_eb0f5879785a07::t_ae59dabbf50de6 619-637
   s_eb0f5879785a07::t_6c53b225233f77 378,380-382,386-389,401-421
+  s_eb0f5879785a07::t_e5658f18d1ea1c 45,277-280,284,288-302,313-317,321-323,328-331,359,364,368-371,376
+  s_eb0f5879785a07::t_3dec2a7ebe9cbe 281-283,285-287,303-312,318-320,324-327,332-358,360-363,365-367,372-375
+  s_eb0f5879785a07::t_b77dc6dc9d53bc 1256-1259
+src/packages/popup/popup.taro.tsx
+  s_eb0f5879785a07::t_18601cce109996 27-28,34-42,135,579,581,606
+  s_c88f05a01639e4::t_ce9b8fa69f515b 170-171,221,224,553,582,651
+  s_eb0f5879785a07::t_707ae97c02fca6 33,220,545
+  s_eb0f5879785a07::t_3dec2a7ebe9cbe 214,576-577
+  s_eb0f5879785a07::t_ae59dabbf50de6 215-216,218,222-223
+  s_eb0f5879785a07::t_152a8763500448 382
+  s_eb0f5879785a07::t_1776ee7bf15696 383-388
 src/packages/popup/popup.scss
   s_eb0f5879785a07::t_6c53b225233f77 49-51
-  s_eb0f5879785a07::t_f81249d7a93e6c 696-697,713
   s_eb0f5879785a07::t_5b302f47b6c79a 682-688
-src/packages/popup/popup-gesture-body.taro.tsx
-  s_eb0f5879785a07::t_18601cce109996 1-209
-src/packages/popup/popup-gesture.taro.ts
-  s_c88f05a01639e4::t_ce9b8fa69f515b 48-52
-src/packages/popup/popup.taro.tsx
-  s_eb0f5879785a07::t_1776ee7bf15696 383-388
-  s_eb0f5879785a07::t_3dec2a7ebe9cbe 215,576-577
-  s_eb0f5879785a07::t_18601cce109996 27-28,33-43,136,579,581,606
-  s_c88f05a01639e4::t_ce9b8fa69f515b 171-172,222,225,553,582,651
-  s_eb0f5879785a07::t_ae59dabbf50de6 216-217,219,221,223-224
-src/types/spec/popup/taro.ts
-  s_eb0f5879785a07::t_f81249d7a93e6c 4-8,10-14,16-20,22-26,28-32,34-38,40-44
-src/packages/popup/doc.taro.md
-  s_eb0f5879785a07::t_f81249d7a93e6c 148,150,152,154,156
+  s_eb0f5879785a07::t_707ae97c02fca6 696
+  s_eb0f5879785a07::t_f81249d7a93e6c 697,713
 src/packages/popup/__tests__/popup-gesture.spec.tsx
   s_eb0f5879785a07::t_e5658f18d1ea1c 47-49,53-55
   s_eb0f5879785a07::t_3dec2a7ebe9cbe 50-52
+src/types/spec/popup/taro.ts
+  s_eb0f5879785a07::t_707ae97c02fca6 5,11,23,29,41
+  s_eb0f5879785a07::t_f81249d7a93e6c 4,6-8,10,12-14,16-20,22,24-26,28,30-32,34-38,40,42-44
+src/packages/popup/popup-gesture-body.taro.tsx
+  s_eb0f5879785a07::t_152a8763500448 69
+  s_eb0f5879785a07::t_18601cce109996 1-44,46-68,70-83,86-122,124-128,130-196,198-205
+  s_eb0f5879785a07::t_707ae97c02fca6 45,84-85,123,129,197
+src/packages/popup/doc.taro.md
+  s_eb0f5879785a07::t_f81249d7a93e6c 148,150,152,154,156
+src/packages/popup/popup-gesture.taro.ts
+  s_c88f05a01639e4::t_ce9b8fa69f515b 49-52
+  s_eb0f5879785a07::t_707ae97c02fca6 48
 src/packages/popup/popup-gesture-panel.taro.tsx
-  s_c88f05a01639e4::t_ce9b8fa69f515b 112,131,162,423-424,437-439,452,888-891,918,985-986
-  s_eb0f5879785a07::t_18601cce109996 2,6,70-73,308,425,468,504,704,752,795
-  s_eb0f5879785a07::t_3dec2a7ebe9cbe 7-16,44-56,312,440-451,788-790,893-907,916,964
-  s_eb0f5879785a07::t_6c53b225233f77 973-977
-  s_eb0f5879785a07::t_5b302f47b6c79a 237-240,309-311,923,935,958,978-981,1048
+  s_eb0f5879785a07::t_707ae97c02fca6 44,70,237-238,308,422
+  s_eb0f5879785a07::t_6c53b225233f77 971-975
+  s_c88f05a01639e4::t_ce9b8fa69f515b 112,131,162,435-437,450,886-889,916,983-984
+  s_eb0f5879785a07::t_3dec2a7ebe9cbe 7-16,45-56,311,438-449,786-788,891-905,914,962
+  s_eb0f5879785a07::t_18601cce109996 2,6,71-73,423,466,502,702,750,793
+  s_eb0f5879785a07::t_5b302f47b6c79a 239-240,309-310,921,933,956,976-979,1046
+src/packages/popup/popup-viewport.taro.ts
+  s_eb0f5879785a07::t_18601cce109996 1-21,23-29
+  s_eb0f5879785a07::t_707ae97c02fca6 22
 ---
 {
   "schema_version": "authorship/3.0.0",
   "git_ai_version": "1.5.7",
-  "base_commit_sha": "916396f3e934ef51babb77541b8f8f85f4145554",
+  "base_commit_sha": "b0dc7eeddeb2b6e714b5f8ec02130f2659060d9f",
   "prompts": {},
   "sessions": {
     "s_c88f05a01639e4": {
@@ -55,7 +64,7 @@ src/packages/popup/popup-gesture-panel.taro.tsx
         "id": "01a2736e-c786-7d82-83c1-d605bcfa9604",
         "model": "gpt-6.3-astra"
       },
-      "human_author": "kongxiang01 <1011265301@qq.com>"
+      "human_author": null
     }
   }
 }
