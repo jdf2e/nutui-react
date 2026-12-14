@@ -18,7 +18,7 @@ export interface PopupTouchSample {
 
 export const popupScrollTolerance = 0.5
 export const popupSpeedWindow = 100
-export const popupSideSlop = 10
+export const popupGestureSlop = 10
 const closeRatio = 0.3
 const flickSpeed = 500
 const snapDistance = 64
@@ -55,7 +55,8 @@ export function settlePopupDrag({
   if (
     closeOnPullDown &&
     delta < 0 &&
-    (-delta >= settled * closeRatio || pullSpeed >= flickSpeed)
+    (-delta >= settled * closeRatio ||
+      (-delta >= popupGestureSlop * scale && pullSpeed >= flickSpeed))
   ) {
     return 0
   }
@@ -84,7 +85,7 @@ export function getPopupPullSpeed(
       release.time - from.time >= releaseWindow / 2
     )
       break
-    if (point.y - release.y >= popupSideSlop * scale) return 0
+    if (point.y - release.y >= popupGestureSlop * scale) return 0
     if (age > 0) from = point
   }
   if (!from || release.y <= from.y) return 0

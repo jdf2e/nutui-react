@@ -50,9 +50,11 @@ vi.mock('@tarojs/taro', () => {
     },
     createSelectorQuery: () => {
       let surface = false
+      let content = false
       const query = {
         select: (selector: string) => {
           surface = selector.endsWith('-surface')
+          content = selector.endsWith('-content')
           return query
         },
         boundingClientRect: () => query,
@@ -61,7 +63,11 @@ vi.mock('@tarojs/taro', () => {
         ) => {
           callback([
             {
-              height: surface ? 720 : (systemInfo.panelRectHeight ?? 400),
+              height: surface
+                ? 720
+                : ((content
+                    ? systemInfo.contentRectHeight
+                    : systemInfo.panelRectHeight) ?? 400),
               left: 0,
             },
           ])
@@ -348,21 +354,34 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       'android'
     )
     expect(panel).toHaveAttribute('data-height', '400vp')
-    for (const height of [540, 300]) {
-      ;(Taro as any).__setMockSystemInfo({ panelRectHeight: height })
+    let previous = 400
+    const body = panel.querySelector('.nut-popup-gesture-body')
+    for (const height of [400, 540, 300, 540]) {
+      ;(Taro as any).__setMockSystemInfo({ contentRectHeight: height })
       update({}, height)
-      expect(panel).toHaveAttribute('data-height', 'auto')
+      expect(panel).toHaveAttribute('data-height', `${previous}vp`)
+      expect(panel.querySelector('.nut-popup-gesture-body')).toBe(body)
       act(() => vi.runAllTimers())
       expect(panel).toHaveAttribute('data-height', `${height}vp`)
+      previous = height
     }
     expect(afterShow).toHaveBeenCalledTimes(1)
+  })
+
+  test('converts measured auto height to window units only once', () => {
+    ;(Taro as any).__setMockSystemInfo({
+      lengthScaleRatio: 1.25,
+      contentRectHeight: 300,
+    })
+    const { panel } = openPanel({ style: { height: 'auto' } }, 'android')
+    expect(panel).toHaveAttribute('data-height', '300vp')
   })
 
   test('defers auto measurement until a drag settles', () => {
     const { panel, update, surface } = openPanel({}, 'android')
     pullEvent(panel, 'touchStart', 0, 100)
     pullEvent(panel, 'touchMove', 60, 300)
-    ;(Taro as any).__setMockSystemInfo({ panelRectHeight: 540 })
+    ;(Taro as any).__setMockSystemInfo({ contentRectHeight: 540 })
     update({}, '加载完成')
     act(() => vi.runAllTimers())
     expect(surface.style.transform).toBe('translateY(60vp)')
@@ -420,10 +439,10 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     rerender(<Popup {...props} visible position="bottom" expandable={false} />)
     act(() => vi.runAllTimers())
     expect(surface.style.transform).toBe('translateY(0vp)')
-    expect(panel.querySelector('.nut-popup-gesture-content')).toHaveAttribute(
-      'data-height',
-      '400vp'
-    )
+    expect(panel).toHaveAttribute('data-height', '400vp')
+    expect(
+      panel.querySelector('.nut-popup-gesture-content')
+    ).not.toHaveAttribute('data-height')
     expect(onReachTopChange).toHaveBeenLastCalledWith(false)
     expect(afterShow).toHaveBeenCalledTimes(1)
   })
@@ -548,6 +567,16 @@ describe('Popup Taro Component & Duo Adaptation', () => {
   ])('respects mask restrictions %o', (props) => {
     const { surface, onClose } = openPanel({ expandable: true, ...props })
     fireEvent.click(surface)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  test('does not close on a tiny but fast native drag', () => {
+    const { panel, events, scroll, onClose } = openPanel()
+    pullEvent(panel, 'touchStart', 0, 100)
+    act(() => events.onDragStart(scroll(400)))
+    pullEvent(panel, 'touchMove', 1, 101)
+    pullEvent(panel, 'touchEnd', 2, 102)
+    act(() => events.onDragEnd(scroll(398)))
     expect(onClose).not.toHaveBeenCalled()
   })
 

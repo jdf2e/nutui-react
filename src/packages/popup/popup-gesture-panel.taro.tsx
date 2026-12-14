@@ -20,7 +20,7 @@ import {
   getPopupPullSpeed,
   isPopupRightSwipe,
   popupScrollTolerance,
-  popupSideSlop,
+  popupGestureSlop,
   popupSpeedWindow,
   settlePopupDrag,
   shouldClosePopupOnSwipe,
@@ -157,6 +157,7 @@ export function PopupGesturePanel({
   const rootId = `${panelId}-root`
   const spacerId = `${panelId}-spacer`
   const surfaceId = `${panelId}-surface`
+  const contentId = `${panelId}-content`
   const [viewport, setViewport] = useState(readPopupViewport)
   const [hostHeight, setHostHeight] = useState<number>()
   Taro.useResize?.(() => {
@@ -178,12 +179,12 @@ export function PopupGesturePanel({
     maxHeight,
     ...panelStyle
   } = style
+  const { length, platform, ratio } = viewport
   // Harmony reports a window that may include the native navigation bar.
   // Measure the fixed surface before resolving percentage heights.
-  const measureHost = viewport.platform === 'harmony' && hostHeight == null
+  const measureHost = platform === 'harmony' && hostHeight == null
   const full = Math.max(1, hostHeight ?? viewport.height)
   const scale = viewport.width / 375 || 1
-  const { length } = viewport
   const windowLength = (value: React.CSSProperties['height']) => {
     const pixels = percentageHeight(value, full)
     return pixels === undefined ? value : length(pixels)
@@ -191,11 +192,11 @@ export function PopupGesturePanel({
 
   const preferredHeight = percentageHeight(height, full)
   const min = minHeight === '' || minHeight == null ? '26%' : minHeight
-  const minimumHeight = heightConstraint(min, full, viewport.ratio)
+  const minimumHeight = heightConstraint(min, full, ratio)
   const maximumHeight =
     maxHeight == null || maxHeight === 'none'
       ? full
-      : heightConstraint(maxHeight, full, viewport.ratio)
+      : heightConstraint(maxHeight, full, ratio)
   const configuredHeight =
     preferredHeight !== undefined &&
     minimumHeight !== undefined &&
@@ -213,7 +214,7 @@ export function PopupGesturePanel({
   const measurementKey = [
     full,
     viewport.width,
-    viewport.ratio,
+    ratio,
     width,
     height,
     minHeight,
@@ -221,13 +222,10 @@ export function PopupGesturePanel({
     left,
     right,
   ].join('|')
-  const autoContent = useMemo(
-    () => (!height || height === 'auto' ? { children, header } : undefined),
-    [height, children, header]
-  )
+  const auto = !height || height === 'auto'
+  const measureId = auto ? contentId : panelId
   const [measurement, setMeasurement] = useState<{
     key: string
-    content?: typeof autoContent
     height: number
   }>()
   const measured = !measureHost && measurement?.key === measurementKey
@@ -237,7 +235,7 @@ export function PopupGesturePanel({
   const surfaceHeight = expandable ? full : base
   // Android and Harmony use a translated View so only the body can initiate native
   // scrolling. The panel never needs to acquire an in-flight native drag.
-  const direct = usesDirectSurface(viewport.platform)
+  const direct = usesDirectSurface(platform)
   const Surface = direct ? View : ScrollView
   // iOS 让顶部挂件随面板原生滚动，避免等 JS 回调再更新位置造成滞后。
   // 视口和占位区增加相同的高度，保持可滚动距离不变。
@@ -285,12 +283,12 @@ export function PopupGesturePanel({
     const paths = new Set<string>()
     const body = applyBodyScrollOptions(
       children,
-      viewport.platform,
+      platform,
       bodyLock,
       vertical ? { ...bodyOffsets.current, paths } : undefined
     )
     return { body, paths }
-  }, [children, viewport.platform, bodyLock, vertical])
+  }, [children, platform, bodyLock, vertical])
 
   // 只保留当前列表的位置，已移除的列表不能阻止标题区快甩。
   useEffect(() => {
@@ -386,22 +384,22 @@ export function PopupGesturePanel({
   const shown = useRef(false)
   const hasMounted = useRef(visible)
   const layoutHeight = swipeHeight ?? visibleHeight
-  // 首次测量才隐藏面板。内容更新时仅释放高度约束，拖动或展开期间推迟到复位后再量。
   const measuring = visible && !measured
-  const sizing =
-    measuring ||
-    Boolean(
-      visible &&
-      autoContent &&
-      measurement?.content !== autoContent &&
-      phase === 'open' &&
-      !bodyLocked &&
-      transitionTarget === undefined &&
-      layoutHeight <= base
-    )
+  // 自然内容高度独立于面板的停靠高度。展开时才让正文填满可见区域。
+  const natural =
+    auto &&
+    (measuring || !expandable || layoutHeight <= base + popupScrollTolerance)
+  const watchContent =
+    natural &&
+    visible &&
+    phase === 'open' &&
+    !bodyLocked &&
+    transitionTarget === undefined
+  const autoChildren = watchContent && children
+  const autoHeader = watchContent && header
 
   useEffect(() => {
-    if (!sizing) return
+    if (!measuring && !watchContent) return
     hasMounted.current = true
     let active = true
     Taro.nextTick(() => {
@@ -409,31 +407,32 @@ export function PopupGesturePanel({
         return
       }
       Taro.createSelectorQuery()
-        .select(`#${measureHost ? surfaceId : panelId}`)
+        .select(`#${measureHost ? surfaceId : measureId}`)
         .boundingClientRect()
         .exec(([rect]) => {
           if (active) {
             panelLeft.current = rect?.left ?? 0
             const measuredHeight = Number(rect?.height)
+            const valid = Number.isFinite(measuredHeight) && measuredHeight > 0
             if (measureHost) {
-              setHostHeight(
-                Number.isFinite(measuredHeight) && measuredHeight > 0
-                  ? Math.min(full, measuredHeight)
-                  : full
-              )
+              setHostHeight(valid ? Math.min(full, measuredHeight) : full)
               return
             }
-            const layoutHeight =
-              Number.isFinite(measuredHeight) && measuredHeight > 0
-                ? Math.min(full, measuredHeight)
-                : fallbackHeight
-            // Percentage heights are relative to the window. The native rect may
-            // still describe the previous, smaller scroll surface in this tick.
-            setMeasurement({
-              key: measurementKey,
-              content: autoContent,
-              height: configuredHeight ?? layoutHeight,
-            })
+            // Dynamic 的节点尺寸以 vp 返回，停靠点与窗口高度使用同一坐标系。
+            const next =
+              configuredHeight ??
+              (valid
+                ? Math.min(full, measuredHeight * (auto ? ratio : 1))
+                : fallbackHeight)
+            if (
+              measuring ||
+              (valid &&
+                !motion.current &&
+                drag.current === 'idle' &&
+                !near(next, settled.current))
+            ) {
+              setMeasurement({ key: measurementKey, height: next })
+            }
           }
         })
     })
@@ -441,13 +440,17 @@ export function PopupGesturePanel({
       active = false
     }
   }, [
-    sizing,
+    measuring,
+    watchContent,
+    ratio,
     full,
     measurementKey,
     measureHost,
     surfaceId,
-    panelId,
-    autoContent,
+    measureId,
+    auto,
+    autoChildren,
+    autoHeader,
     configuredHeight,
     fallbackHeight,
   ])
@@ -770,7 +773,7 @@ export function PopupGesturePanel({
     if (point.identifier !== track.id) return
     if (track.owner === 'body' || track.kind === 'blocked') return
     const current = sample(point, event.timeStamp)
-    if (track.canFlick && track.kind !== 'side') {
+    if (track.canFlick || track.kind === 'side') {
       track.samples.push(current)
       while (
         track.samples.length > 1 &&
@@ -782,14 +785,14 @@ export function PopupGesturePanel({
     if (track.owner === 'panel') return
     const dx = current.x - track.start.x
     const dy = current.y - track.start.y
-    const slop = popupSideSlop * scale
+    const slop = popupGestureSlop * scale
     if (track.kind === 'vertical' || track.kind === 'pending') {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < slop) return
       if (track.kind === 'pending' && isPopupRightSwipe(dx, dy)) {
         drag.current = 'idle'
         interruptMotion()
         track.kind = 'side'
-        track.samples = [track.start]
+        track.samples = [track.start, current]
         commitOwnership(() => setSwipeHeight(track.startOffset))
       } else if (track.unmanaged) {
         track.kind = 'blocked'
@@ -822,7 +825,7 @@ export function PopupGesturePanel({
         track.kind = 'pull'
         drag.current = 'dragging'
         const clamp =
-          viewport.platform === 'android' &&
+          platform === 'android' &&
           dy > 0 &&
           list &&
           list.top <= popupScrollTolerance
@@ -849,10 +852,6 @@ export function PopupGesturePanel({
       return
     }
     follow(Math.max(0, settled.current - Math.max(0, dx - slop)))
-    track.samples.push(current)
-    track.samples = track.samples.filter(
-      ({ time }) => current.time - time <= popupSpeedWindow
-    )
   }
 
   function endTouch(event: ITouchEvent) {
@@ -865,8 +864,9 @@ export function PopupGesturePanel({
       if (direct && !event.touches?.length) cancelTouch()
       return
     }
+    const release = sample(point, event.timeStamp)
     if (track.kind === 'pull') {
-      track.release = sample(point, event.timeStamp)
+      track.release = release
       if (direct) setDragLock('none')
       if (Number.isFinite(point.pageY)) followPull(track, point.pageY)
       setPauseSurface(false)
@@ -874,7 +874,7 @@ export function PopupGesturePanel({
       return
     }
     if (!direct && track.kind === 'vertical' && !track.body) {
-      track.release = sample(point, event.timeStamp)
+      track.release = release
       if (drag.current === 'ended' || drag.current === 'stopped')
         settleVertical()
       return
@@ -883,14 +883,13 @@ export function PopupGesturePanel({
     drag.current = 'idle'
     setPauseSurface(false)
     if (track.kind === 'side') {
-      const release = sample(point, event.timeStamp)
       const recent = track.samples.find(
         ({ time }) =>
           release.time > time && release.time - time <= popupSpeedWindow
       )
       const distance = Math.max(
         0,
-        release.x - track.start.x - popupSideSlop * scale
+        release.x - track.start.x - popupGestureSlop * scale
       )
       if (
         closeOnSwipeRight &&
@@ -923,13 +922,11 @@ export function PopupGesturePanel({
     return null
   }
 
-  const touchHandlers: Record<
-    'onTouchStart' | 'onTouchMove' | 'onTouchEnd' | 'onTouchCancel',
-    CommonEventFunction
-  > = {
-    onTouchStart: (event) => startTouch(event as ITouchEvent),
-    onTouchMove: (event) => moveTouch(event as ITouchEvent),
-    onTouchEnd: (event) => endTouch(event as ITouchEvent),
+  // Taro View 的触摸属性声明为通用事件，宿主实际派发触摸事件。
+  const touchHandlers = {
+    onTouchStart: startTouch as CommonEventFunction,
+    onTouchMove: moveTouch as CommonEventFunction,
+    onTouchEnd: endTouch as CommonEventFunction,
     onTouchCancel: () => cancelTouch(),
   }
   const nativeSurface: NativeSurfaceProps | undefined = direct
@@ -953,29 +950,34 @@ export function PopupGesturePanel({
         transition: `transform ${transitionTarget === undefined ? 0 : duration}ms cubic-bezier(0, 0, 0.15, 1)`,
       }
     : undefined
-  const contentHeight = Math.min(surfaceHeight, Math.max(base, layoutHeight))
+  const contentHeight = measuring
+    ? '100%'
+    : length(Math.min(surfaceHeight, Math.max(base, layoutHeight)))
+  const contentMin = windowLength(min)
+  const contentLimit =
+    maximumHeight === full ? length(full) : windowLength(maxHeight)
   const paddingTop = expandable
     ? Math.max(0, viewport.safeTop - (full - layoutHeight))
     : 0
 
+  const frame = {
+    width,
+    minWidth,
+    maxWidth,
+    left,
+    right,
+    marginLeft,
+    marginRight,
+    zIndex,
+    position: mask ? 'absolute' : 'fixed',
+    ...surfaceMotion,
+  } as const
   const panel = (
     <>
       {direct && top && phase !== 'hidden' && visibleHeight > 0 && (
         <View
           className="nut-popup-gesture-top"
-          style={{
-            width,
-            minWidth,
-            maxWidth,
-            left,
-            right,
-            marginLeft,
-            marginRight,
-            zIndex,
-            bottom: length(surfaceHeight),
-            ...surfaceMotion,
-            position: mask ? 'absolute' : 'fixed',
-          }}
+          style={{ ...frame, bottom: length(surfaceHeight) }}
         >
           {top}
         </View>
@@ -984,19 +986,10 @@ export function PopupGesturePanel({
         id={surfaceId}
         className="nut-popup-gesture-surface"
         style={{
-          width,
-          minWidth,
-          maxWidth,
-          left,
-          right,
-          marginLeft,
-          marginRight,
-          zIndex,
-          position: mask ? 'absolute' : 'fixed',
+          ...frame,
           height: measureHost
             ? '100%'
             : length(measuring ? full : viewportHeight),
-          ...surfaceMotion,
           opacity: measuring || phase === 'hidden' ? 0 : 1,
           display: !visible && phase === 'hidden' ? 'none' : undefined,
           pointerEvents: visible && phase === 'open' ? 'auto' : 'none',
@@ -1027,32 +1020,33 @@ export function PopupGesturePanel({
           className={`${className} nut-popup-gesture-panel`}
           style={{
             ...panelStyle,
-            height: sizing ? windowLength(height) : length(surfaceHeight),
-            minHeight: sizing ? windowLength(min) : undefined,
+            height: measuring ? windowLength(height) : length(surfaceHeight),
+            minHeight: measuring ? contentMin : undefined,
             // Resolve caller constraints once, during measurement. The native
             // scroll extent must then equal the full travel of the surface.
-            maxHeight: sizing ? windowLength(maxHeight) : length(full),
+            maxHeight: measuring ? contentLimit : length(full),
           }}
-          onClick={(event) => onClick?.(event as ITouchEvent)}
+          onClick={onClick}
           {...touchHandlers}
         >
           <View
+            id={contentId}
             className="nut-popup-gesture-content"
-            style={
-              sizing
-                ? { height: autoContent ? undefined : '100%' }
-                : {
-                    height: length(contentHeight),
-                    paddingTop: paddingTop ? length(paddingTop) : undefined,
-                  }
-            }
+            style={{
+              height: natural ? undefined : contentHeight,
+              minHeight: natural ? contentMin : undefined,
+              maxHeight: natural ? contentLimit : undefined,
+              paddingTop: paddingTop ? length(paddingTop) : undefined,
+            }}
           >
             {header && (
               <View className="nut-popup-gesture-header">{header}</View>
             )}
             <View
               className={
-                sizing && autoContent ? undefined : 'nut-popup-gesture-body'
+                natural
+                  ? 'nut-popup-gesture-body'
+                  : 'nut-popup-gesture-body nut-popup-scroll-body'
               }
             >
               {body}

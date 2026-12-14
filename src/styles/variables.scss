@@ -1126,6 +1126,7 @@ $overlay-animation-duration: var(
 //popup（✅）
 $popup-border-radius: var(--nutui-popup-border-radius, $radius-xl) !default;
 $popup-icon-size: var(--nutui-popup-icon-size, scale-px(20px)) !default;
+$popup-dismiss-size: var(--nutui-popup-icon-size, scale-icon-px(20px)) !default;
 $popup-title-padding: var(--nutui-popup-title-padding, scale-px(16px)) !default;
 $popup-title-font-size: var(
   --nutui-popup-title-font-size,

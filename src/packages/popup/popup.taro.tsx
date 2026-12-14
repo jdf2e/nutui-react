@@ -31,14 +31,19 @@ import { useConfig } from '@/packages/configprovider/configprovider.taro'
 import { useUuid } from '@/hooks/use-uuid'
 
 // 让构建工具在不支持手势的端裁掉手势模块。无法在编译时确定的环境仍由运行时判断。
-const GesturePanel =
+const skipNative =
   process.env.TARO_ENV === 'weapp' ||
   process.env.TARO_ENV === 'alipay' ||
   process.env.TARO_ENV === 'jd' ||
+  process.env.TARO_ENV === 'tt' ||
+  process.env.TARO_ENV === 'swan' ||
+  process.env.TARO_ENV === 'qq' ||
+  process.env.TARO_ENV === 'kwai' ||
+  process.env.TARO_ENV === 'lark' ||
+  process.env.TARO_ENV === 'xhs' ||
   process.env.TARO_ENV === 'h5' ||
   process.env.TARO_ENV === 'rn'
-    ? null
-    : PopupGesturePanel
+const GesturePanel = skipNative ? null : PopupGesturePanel
 
 const defaultProps: TaroPopupProps = {
   ...defaultOverlayProps,
@@ -210,7 +215,9 @@ export const Popup: FunctionComponent<
   }, [durationMs])
 
   const dynamicEdge =
-    (position === 'top' || position === 'left' || position === 'right') && td()
+    !skipNative &&
+    (position === 'top' || position === 'left' || position === 'right') &&
+    td()
   const autoEdge = dynamicEdge && style?.top == null
   const [resizedEdge, setResizedEdge] =
     useState<ReturnType<typeof readPopupViewport>>()
@@ -381,7 +388,7 @@ export const Popup: FunctionComponent<
     if (!closeable) return null
     // Dynamic iOS 上曾出现 SVG 图标能点击却看不见的情况，Dynamic 和鸿蒙统一用文本叉号。
     const defaultIcon =
-      td() || harmony() ? (
+      !skipNative && (td() || harmony()) ? (
         <Text className={`${classPrefix}-title-dismiss`}>×</Text>
       ) : (
         <Close {...({ 'aria-hidden': true } as any)} />
