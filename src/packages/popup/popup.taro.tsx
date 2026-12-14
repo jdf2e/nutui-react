@@ -8,11 +8,11 @@ import React, {
   useMemo,
   useCallback,
 } from 'react'
-import { nextTick } from '@tarojs/taro'
+import Taro, { nextTick } from '@tarojs/taro'
 import { createPortal } from 'react-dom'
 import classNames from 'classnames'
 import { Close } from '@nutui/icons-react-taro'
-import { View } from '@tarojs/components'
+import { ScrollView, Text, View } from '@tarojs/components'
 import type { ITouchEvent, CommonEventFunction } from '@tarojs/components'
 import ConfigurableCSSTransition from '@/utils/taro/ConfigurableCSSTransition'
 import { useDuoLayout } from '@/hooks/taro/use-duo-layout'
@@ -22,8 +22,26 @@ import { defaultOverlayProps } from '@/packages/overlay/overlay.taro'
 import Overlay from '@/packages/overlay/index.taro'
 import { useLockScrollTaro } from '@/hooks/taro/use-lock-scoll'
 import { TaroPopupProps } from '@/types'
+import { harmony, td } from '@/utils/taro/platform'
+import { PopupGesturePanel } from './popup-gesture-panel.taro'
+import { readPopupViewport } from './popup-viewport.taro'
 import { pxTransform } from '@/utils/taro/px-transform'
 import { useConfig } from '@/packages/configprovider/configprovider.taro'
+
+// 让构建工具在不支持手势的端裁掉手势模块。无法在编译时确定的环境仍由运行时判断。
+const skipNative =
+  process.env.TARO_ENV === 'weapp' ||
+  process.env.TARO_ENV === 'alipay' ||
+  process.env.TARO_ENV === 'jd' ||
+  process.env.TARO_ENV === 'tt' ||
+  process.env.TARO_ENV === 'swan' ||
+  process.env.TARO_ENV === 'qq' ||
+  process.env.TARO_ENV === 'kwai' ||
+  process.env.TARO_ENV === 'lark' ||
+  process.env.TARO_ENV === 'xhs' ||
+  process.env.TARO_ENV === 'h5' ||
+  process.env.TARO_ENV === 'rn'
+const GesturePanel = skipNative ? null : PopupGesturePanel
 
 const defaultProps: TaroPopupProps = {
   ...defaultOverlayProps,
@@ -90,7 +108,15 @@ export const Popup: FunctionComponent<
     centerBase,
     segment,
     duoOverlayScope,
+    ariaLabel,
     resizable,
+    closeOnSwipeRight,
+    onCloseOnSwipeRight,
+    expandable,
+    onReachTopChange,
+    expandableBounce,
+    closeOnPullDown,
+    onCloseOnPullDown,
     minHeight,
     onOpen,
     onClose,
@@ -106,6 +132,13 @@ export const Popup: FunctionComponent<
     overlayProps,
     animated,
   } = { ...defaultProps, ...props }
+  const gesturePanel =
+    GesturePanel !== null &&
+    position === 'bottom' &&
+    !resizable &&
+    !transition &&
+    Boolean(closeOnSwipeRight || expandable || closeOnPullDown) &&
+    (td() || harmony())
   const { locale } = useConfig()
   const transitionDuration = useMemo(() => {
     return animated ? Number(duration) : 0
@@ -116,7 +149,7 @@ export const Popup: FunctionComponent<
   const [showChildren, setShowChildren] = useState(true)
 
   const nodeRef = useLockScrollTaro(
-    innerVisible && lockScroll
+    innerVisible && lockScroll && !gesturePanel
   ) as React.MutableRefObject<any>
   const topNodeRef = useRef<HTMLDivElement | null>(null)
   const rootRect = useRef<any>(null)
@@ -133,8 +166,8 @@ export const Popup: FunctionComponent<
   }, [transition, position])
 
   const overlayStyles = useMemo(() => {
-    return { ...overlayStyle }
-  }, [overlayStyle])
+    return { ...overlayStyle, ...overlayProps?.style }
+  }, [overlayStyle, overlayProps?.style])
 
   const duoPopupKind =
     position === 'center' ||
@@ -166,7 +199,7 @@ export const Popup: FunctionComponent<
     return (Number(index) || _zIndex) + 1
   }, [index])
 
-  const durationMs = Number(duration)
+  const durationMs = Number(transitionDuration)
   const durationStyle = useMemo(() => {
     return Number.isFinite(durationMs) &&
       durationMs >= 0 &&
@@ -177,12 +210,39 @@ export const Popup: FunctionComponent<
       : {}
   }, [durationMs])
 
+  const dynamicEdge =
+    !skipNative &&
+    (position === 'top' || position === 'left' || position === 'right') &&
+    td()
+  const autoEdge = dynamicEdge && style?.top == null
+  const [resizedEdge, setResizedEdge] =
+    useState<ReturnType<typeof readPopupViewport>>()
+  Taro.useResize?.(() => {
+    setResizedEdge(autoEdge ? readPopupViewport() : undefined)
+  })
+  // 退场时仍需保留安全区偏移，避免面板在动画结束前跳到屏幕顶端。
+  const edge = useMemo(
+    () => (autoEdge ? (resizedEdge ?? readPopupViewport()) : null),
+    [autoEdge, resizedEdge]
+  )
+  const edgeTop = edge?.safeTop ? edge.length(edge.safeTop) : undefined
+  const edgeMaxHeight = edge?.safeTop
+    ? edge.length(edge.height - edge.safeTop)
+    : undefined
+
   const popStyles = useMemo(() => {
     return {
       ...durationStyle,
       zIndex: contentZIndex,
       minHeight,
       ...(duoLayout.enabled ? duoLayout.contentStyle : {}),
+      ...(edgeTop
+        ? {
+            top: edgeTop,
+            maxHeight: edgeMaxHeight,
+            ...(position === 'top' ? { paddingTop: 0 } : {}),
+          }
+        : {}),
       ...style,
     }
   }, [
@@ -191,6 +251,9 @@ export const Popup: FunctionComponent<
     minHeight,
     duoLayout.enabled,
     duoLayout.contentStyle,
+    edgeTop,
+    edgeMaxHeight,
+    position,
     style,
   ])
 
@@ -226,6 +289,7 @@ export const Popup: FunctionComponent<
     setTopBottom(pxTransform(height))
   }, [nodeRef])
 
+  const notifiedOpen = useRef(false)
   const open = useCallback(() => {
     if (!innerVisible) {
       // 当高度改变后，再次打开时，将高度置为初始高度
@@ -243,8 +307,12 @@ export const Popup: FunctionComponent<
     if (destroyOnClose) {
       setShowChildren(true)
     }
-    onOpen?.()
+    if (!gesturePanel || !notifiedOpen.current) {
+      notifiedOpen.current = true
+      onOpen?.()
+    }
   }, [
+    gesturePanel,
     innerVisible,
     position,
     resizable,
@@ -259,7 +327,7 @@ export const Popup: FunctionComponent<
   const close = useCallback(() => {
     if (innerVisible) {
       setInnerVisible(false)
-      if (destroyOnClose) {
+      if (destroyOnClose && !gesturePanel) {
         setTimeout(() => {
           setShowChildren(false)
         }, transitionDuration)
@@ -269,15 +337,21 @@ export const Popup: FunctionComponent<
   }, [
     innerVisible,
     destroyOnClose,
+    gesturePanel,
     transitionDuration,
     onClose,
     setInnerVisible,
     setShowChildren,
   ])
 
+  const openRef = useRef(open)
+  const closeRef = useRef(close)
+  openRef.current = open
+  closeRef.current = close
   useEffect(() => {
-    visible ? open() : close()
-  }, [visible, open, close])
+    if (!visible) notifiedOpen.current = false
+    visible ? openRef.current() : closeRef.current()
+  }, [visible])
 
   useEffect(() => {
     if (innerVisible && topNodeRef.current && nodeRef.current) {
@@ -308,6 +382,13 @@ export const Popup: FunctionComponent<
 
   const renderCloseIcon = useCallback(() => {
     if (!closeable) return null
+    // Dynamic iOS 上曾出现 SVG 图标能点击却看不见的情况，Dynamic 和鸿蒙统一用文本叉号。
+    const defaultIcon =
+      !skipNative && (td() || harmony()) ? (
+        <Text className={`${classPrefix}-title-dismiss`}>×</Text>
+      ) : (
+        <Close {...({ 'aria-hidden': true } as any)} />
+      )
     const closeClasses = classNames(
       `${classPrefix}-title-right`,
       `${classPrefix}-title-right-${closeIconPosition}`
@@ -319,11 +400,7 @@ export const Popup: FunctionComponent<
         ariaRole="button"
         ariaLabel={closeAriaLabel || locale.close}
       >
-        {React.isValidElement(closeIcon) ? (
-          closeIcon
-        ) : (
-          <Close {...({ 'aria-hidden': true } as any)} />
-        )}
+        {React.isValidElement(closeIcon) ? closeIcon : defaultIcon}
       </View>
     )
   }, [
@@ -348,8 +425,9 @@ export const Popup: FunctionComponent<
     )
   }, [top, topBottom])
 
-  const renderTitle = useCallback(() => {
-    if (left || title || description) {
+  const header = useMemo(() => {
+    const hasTitle = Boolean(title) || title === 0
+    if (left || hasTitle || description) {
       return (
         <View className={`${classPrefix}-title`}>
           {position === 'bottom' && (
@@ -357,16 +435,16 @@ export const Popup: FunctionComponent<
               {left && (
                 <View className={`${classPrefix}-title-left`}>{left}</View>
               )}
-              {(title || description) && (
+              {(hasTitle || description) && (
                 <View className={`${classPrefix}-title-wrapper`}>
-                  {title && (
+                  {hasTitle && (
                     <View className={`${classPrefix}-title-title`}>
                       {title}
                     </View>
                   )}
                   {description && (
                     <View
-                      className={`${classPrefix}-title-description ${title ? `${classPrefix}-title-description-gap` : ''}`}
+                      className={`${classPrefix}-title-description ${hasTitle ? `${classPrefix}-title-description-gap` : ''}`}
                     >
                       {description}
                     </View>
@@ -467,7 +545,80 @@ export const Popup: FunctionComponent<
     [position, resizable, minHeight, onTouchEnd, nodeRef]
   )
 
+  // 自定义遮罩可能只覆盖部分区域，全屏容器会拦截遮罩外的点击。
+  const modal =
+    gesturePanel &&
+    overlay &&
+    overlayProps?.visible !== false &&
+    !overlayClassName &&
+    !overlayProps?.className &&
+    !(duoLayout.enabled && duoOverlayScope === 'base') &&
+    Object.keys(overlayStyles).length === 0
+  const mask = overlay ? (
+    <Overlay
+      {...overlayProps}
+      zIndex={index}
+      style={{
+        ...(modal
+          ? { position: 'absolute' as const, pointerEvents: 'auto' as const }
+          : {}),
+        ...overlayStyles,
+        ...(duoLayout.enabled && duoOverlayScope === 'base'
+          ? duoLayout.baseMaskStyle
+          : {}),
+      }}
+      className={overlayClassName}
+      visible={innerVisible}
+      closeOnOverlayClick={closeOnOverlayClick}
+      lockScroll={lockScroll && !modal}
+      duration={transitionDuration}
+      onClick={handleOverlayClick}
+    />
+  ) : null
+
+  const dialogLabel =
+    ariaLabel || (typeof title === 'string' ? title : undefined)
   const renderPop = () => {
+    if (gesturePanel && GesturePanel) {
+      return (
+        <GesturePanel
+          ariaLabel={dialogLabel}
+          visible={Boolean(innerVisible)}
+          className={popClassName}
+          style={popStyles}
+          duration={transitionDuration}
+          destroyOnClose={destroyOnClose}
+          onClose={close}
+          afterShow={afterShow}
+          afterClose={afterClose}
+          onClick={onClick}
+          mask={modal ? mask : undefined}
+          maskZIndex={index}
+          onMaskClick={closeOnOverlayClick ? handleOverlayClick : undefined}
+          header={header}
+          top={top}
+          closeOnSwipeRight={closeOnSwipeRight}
+          onCloseOnSwipeRight={onCloseOnSwipeRight}
+          expandable={expandable}
+          onReachTopChange={onReachTopChange}
+          expandableBounce={expandableBounce}
+          closeOnPullDown={closeOnPullDown}
+          onCloseOnPullDown={onCloseOnPullDown}
+        >
+          {children}
+        </GesturePanel>
+      )
+    }
+
+    // A percentage-height scroll view must size against the space left
+    // after the header, otherwise the header adds to the panel height.
+    const scrollLayout =
+      dynamicEdge &&
+      React.isValidElement<{ scrollY?: boolean }>(children) &&
+      children.type === ScrollView &&
+      children.props.scrollY &&
+      popStyles.height !== 'auto' &&
+      (popStyles.height != null || position !== 'top')
     return (
       <ConfigurableCSSTransition
         nodeRef={nodeRef}
@@ -490,17 +641,24 @@ export const Popup: FunctionComponent<
             ...popStyles,
             ...(popupHeight ? { height: popupHeight } : {}),
           }}
-          className={popClassName}
+          className={classNames(popClassName, {
+            'nut-popup-scroll-layout': scrollLayout,
+          })}
           onClick={onClick}
           catchMove={lockScroll}
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
+          ariaRole="dialog"
+          ariaLabel={dialogLabel}
         >
           {renderTop()}
-          {renderTitle()}
-          {showChildren ? children : null}
+          {header}
+          {showChildren && scrollLayout && (
+            <View className="nut-popup-scroll-body">{children}</View>
+          )}
+          {showChildren && !scrollLayout && children}
         </View>
       </ConfigurableCSSTransition>
     )
@@ -509,24 +667,7 @@ export const Popup: FunctionComponent<
   const renderNode = () => {
     return (
       <>
-        {overlay ? (
-          <Overlay
-            zIndex={index}
-            style={{
-              ...overlayStyles,
-              ...(duoLayout.enabled && duoOverlayScope === 'base'
-                ? duoLayout.baseMaskStyle
-                : {}),
-            }}
-            className={overlayClassName}
-            visible={innerVisible}
-            closeOnOverlayClick={closeOnOverlayClick}
-            lockScroll={lockScroll}
-            duration={transitionDuration}
-            onClick={handleOverlayClick}
-            {...overlayProps}
-          />
-        ) : null}
+        {!modal && mask}
         {renderPop()}
       </>
     )
