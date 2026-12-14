@@ -1,0 +1,24 @@
+src/packages/popup/doc.taro.md
+  s_e9c0dacd4fe626::t_5cf553fab30149 113,150
+src/packages/popup/popup-gesture-panel.taro.tsx
+  s_e9c0dacd4fe626::t_5cf553fab30149 710
+src/packages/popup/__tests__/popup.taro.spec.tsx
+  s_e9c0dacd4fe626::t_d9e5c8967e7fb5 982-985
+  s_e9c0dacd4fe626::t_5cf553fab30149 961,963-964,967-969,971-972,979-981,986-1000,1496,1499-1501
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "991b734d46a88f1504a2d1d85ef1e5ae2d11532d",
+  "prompts": {},
+  "sessions": {
+    "s_e9c0dacd4fe626": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25fe9-241a-7110-b275-94b4aa45aa4e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
