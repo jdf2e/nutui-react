@@ -20,7 +20,10 @@ const defaultProps = {
 
 const classPrefix = 'nut-checkbox'
 export const Checkbox: FC<
-  Partial<TaroCheckboxProps & Pick<TCheckboxProps, 'nativeProps' | 'ariaLabel'>>
+  Partial<TaroCheckboxProps & Pick<TCheckboxProps, 'nativeProps' | 'ariaLabel'>> & {
+    /** Custom icon shown when the checkbox is disabled. */
+    disabledIcon?: React.ReactNode
+  }
 > = (props) => {
   const { children } = {
     ...defaultProps,
@@ -36,6 +39,7 @@ export const Checkbox: FC<
     defaultChecked,
     shape,
     disabled,
+    disabledIcon,
     onChange,
     indeterminate,
     indeterminateIcon,
@@ -68,6 +72,9 @@ export const Checkbox: FC<
 
   const renderIcon = () => {
     if (innerDisabled) {
+      if (React.isValidElement(disabledIcon)) {
+        return disabledIcon
+      }
       if (innerIndeterminate) {
         // @ts-ignore
         return <CheckDisabled className={color()} ariaHidden />
