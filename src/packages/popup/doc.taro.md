@@ -110,7 +110,7 @@ import { Popup } from '@nutui/nutui-react-taro'
 | closeIconPosition | 关闭按钮位置 | `top-left` \| `top-right` \| `bottom-left` \| `bottom-right` | `top-right` |
 | closeIcon | 自定义 Icon | `ReactNode` | `close` |
 | resizable | 上下滑动调整高度，当前只支持从底部弹出 | `boolean` | `false` |
-| closeOnSwipeRight | 开启从面板左缘向右滑动关闭 | `boolean` | `false` |
+| closeOnSwipeRight | 允许在面板内从屏幕左半区起手右滑关闭 | `boolean` | `false` |
 | onCloseOnSwipeRight | 右滑达标时触发，返回 `true` 继续关闭，返回 `false` 或不返回则回弹 | `() => boolean \| void` | `-` |
 | expandable | 允许底部弹层上滑展开，展开后可下拉回到初始高度 | `boolean` | `false` |
 | onReachTopChange | 面板实际触顶时回调 `true`，离顶时回调 `false` | `(atTop: boolean) => void` | `-` |
@@ -147,7 +147,7 @@ import { Popup } from '@nutui/nutui-react-taro'
 
 底部弹层开启手势后，iOS 通过原生滚动容器移动面板，Android 和鸿蒙通过触摸事件控制面板位移。开启 `resizable` 或配置自定义 `transition` 时沿用原来的弹层实现。未传对应的关闭拦截回调时，手势达标即可关闭。传入回调后，只有明确返回 `true` 才会关闭，返回 `false` 或没有返回值时面板回弹。
 
-- 从面板左缘 44 设计像素内向右滑动，水平偏角不超过 30°，移动 10 设计像素后开始跟手。松手时，有效右滑距离（手指水平向右位移扣除 10 设计像素）达到当前停靠高度的 30%，或末段右滑速度达到每秒 500 设计像素且方向符合要求，即可请求关闭。
+- 在面板内从屏幕左半区（不含中线）起手向右滑动，水平偏角不超过 30°，移动 10 设计像素后开始跟手。松手时，有效右滑距离（手指水平向右位移扣除 10 设计像素）达到当前停靠高度的 30%，或末段右滑速度达到每秒 500 设计像素且方向符合要求，即可请求关闭。Popup 不拦截页面返回，iOS 屏幕边缘的返回手势由宿主处理。
 - 从初始高度下拉，松手时面板实际下移达到初始高度的 30%，或正文在按下时已位于顶部、面板下移至少 10 设计像素且离手时向下速度达到每秒 500 设计像素，即可请求关闭。正文从中间快速滑到顶部时，同一次手势不会关闭弹层。松手后重新下拉才可触发快甩关闭。
 - 开启 `expandable` 后，上滑达到 64 设计像素时松手展开，关闭吸附则保留松手高度。从高于初始高度的位置下拉达到 64 设计像素时，松手先恢复初始高度，再次下拉才可关闭。关闭吸附且停留高度与初始高度相差不足 64 设计像素时，拖回初始高度即可复位。
 

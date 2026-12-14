@@ -256,23 +256,6 @@ export function PopupGesturePanel({
   const bodyLocked = bodyLock !== 'none'
   const touch = useRef<TouchTrack>()
 
-  // On iOS the page's edge-back request can arrive before the first
-  // touchmove. Reserve only a live Popup edge candidate or confirmed swipe.
-  useEffect(() => {
-    if (!visible || !closeOnSwipeRight || viewport.platform !== 'ios') return
-    const host = Taro as typeof Taro & {
-      onNavigateBack?: (listener: () => boolean) => void
-      offNavigateBack?: (listener: () => boolean) => void
-    }
-    if (!host.onNavigateBack || !host.offNavigateBack) return
-    const interceptEdge = () => {
-      const kind = touch.current?.kind
-      return kind === 'pending' || kind === 'side'
-    }
-    host.onNavigateBack(interceptEdge)
-    return () => host.offNavigateBack?.(interceptEdge)
-  }, [visible, closeOnSwipeRight, viewport.platform])
-
   const drag = useRef<'idle' | 'dragging' | 'stopped' | 'ended'>('idle')
   const bodyOffsets = useRef<BodyRegistry>({
     nodes: new WeakMap(),
@@ -305,7 +288,6 @@ export function PopupGesturePanel({
   }, [])
   const offset = useRef(0)
   const settled = useRef(0)
-  const panelLeft = useRef(0)
   const atTop = useRef(false)
   const closeRequested = useRef(false)
   const motionTimer = useRef<ReturnType<typeof setTimeout>>()
@@ -411,7 +393,6 @@ export function PopupGesturePanel({
         .boundingClientRect()
         .exec(([rect]) => {
           if (active) {
-            panelLeft.current = rect?.left ?? 0
             const measuredHeight = Number(rect?.height)
             const valid = Number.isFinite(measuredHeight) && measuredHeight > 0
             if (measureHost) {
@@ -712,7 +693,6 @@ export function PopupGesturePanel({
     }
     const point = event.touches[0]
     const start = sample(point, event.timeStamp)
-    const fromLeft = start.x - panelLeft.current
     const origin = readTouchOrigin(event, bodyOffsets.current.nodes)
     // A header drag has no scroll-view ancestor. Snapshot the body before
     // movement so reaching the top mid-gesture never enables a flick.
@@ -727,7 +707,7 @@ export function PopupGesturePanel({
             (top) => top <= popupScrollTolerance
           ))
     let kind: TouchTrack['kind'] = 'vertical'
-    if (closeOnSwipeRight && fromLeft >= 0 && fromLeft < 44 * scale) {
+    if (closeOnSwipeRight && start.x >= 0 && start.x < viewport.width / 2) {
       kind = 'pending'
     } else if (origin.horizontal || (direct && origin.unmanaged)) {
       kind = 'blocked'

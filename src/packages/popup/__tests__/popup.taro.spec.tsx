@@ -958,38 +958,45 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  test('reserves iOS navigation only during a live edge swipe and removes its own listener', () => {
-    const onNavigateBack = vi.fn()
-    const offNavigateBack = vi.fn()
+  test('leaves iOS back navigation to the host', () => {
     const host = Taro as any
-    host.onNavigateBack = onNavigateBack
-    host.offNavigateBack = offNavigateBack
+    host.onNavigateBack = vi.fn()
+    host.offNavigateBack = vi.fn()
     try {
       const { panel, unmount } = openPanel({ closeOnSwipeRight: true })
-      const [intercept] = onNavigateBack.mock.calls[0]
-      const point = (pageX: number, pageY: number) => ({
-        identifier: 1,
-        pageX,
-        pageY,
-      })
-      expect(intercept()).toBe(false)
-      fireEvent.touchStart(panel, { touches: [point(15, 100)] })
-      expect(intercept()).toBe(true)
-      fireEvent.touchMove(panel, { touches: [point(15, 170)] })
-      expect(intercept()).toBe(false)
-      fireEvent.touchCancel(panel)
-      fireEvent.touchStart(panel, { touches: [point(15, 100)] })
-      fireEvent.touchMove(panel, { touches: [point(90, 100)] })
-      expect(intercept()).toBe(true)
-      fireEvent.touchCancel(panel)
-      expect(intercept()).toBe(false)
+      pullEvent(panel, 'touchStart', 0, 0, 15)
+      pullEvent(panel, 'touchMove', 0, 120, 160)
+      pullEvent(panel, 'touchEnd', 0, 140, 160)
       unmount()
-      expect(offNavigateBack).toHaveBeenCalledWith(intercept)
+      expect(host.onNavigateBack).not.toHaveBeenCalled()
+      expect(host.offNavigateBack).not.toHaveBeenCalled()
     } finally {
       delete host.onNavigateBack
       delete host.offNavigateBack
     }
   })
+
+  test.each(['ios', 'android', 'harmony'])(
+    '%s accepts a right swipe only when it starts in the left half of the window',
+    (platform) => {
+      const { panel, onClose } = openPanel(
+        { closeOnSwipeRight: true },
+        platform
+      )
+      const body = panel.querySelector('#body')!
+      const swipe = (x: number) => {
+        pullEvent(body, 'touchStart', 0, 0, x)
+        pullEvent(body, 'touchMove', 0, 250, x + 150)
+        pullEvent(body, 'touchEnd', 0, 300, x + 150)
+      }
+      // openPanel uses a 375px window. Crossing the midpoint after start is valid.
+      swipe(205)
+      swipe(187.5)
+      expect(onClose).not.toHaveBeenCalled()
+      swipe(187)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
 
   test.each([200, 0])(
     'body owns the drag through boundary %s and reversal until release',
@@ -1486,13 +1493,12 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       closeOnSwipeRight: true,
       onCloseOnSwipeRight: guard,
     })
-    for (const pageX of [20, 44, 100]) {
+    for (const pageX of [20, 100]) {
       const finger = { identifier: 1, pageX, pageY: 50 }
       fireEvent.touchStart(panel, { touches: [finger] })
-      if (pageX === 20)
-        fireEvent.touchMove(panel, {
-          touches: [{ ...finger, pageX: 40, pageY: 70 }],
-        })
+      fireEvent.touchMove(panel, {
+        touches: [{ ...finger, pageX: pageX === 20 ? 40 : pageX, pageY: 70 }],
+      })
       fireEvent.touchMove(panel, { touches: [{ ...finger, pageX: 260 }] })
       fireEvent.touchEnd(panel, { changedTouches: [{ ...finger, pageX: 260 }] })
     }
