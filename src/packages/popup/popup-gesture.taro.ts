@@ -7,6 +7,7 @@ export interface PopupDrag {
   expandable: boolean
   expandableBounce: boolean
   closeOnPullDown: boolean
+  pullSpeed?: number
 }
 
 export interface PopupTouchSample {
@@ -31,6 +32,7 @@ export function settlePopupDrag({
   expandable,
   expandableBounce,
   closeOnPullDown,
+  pullSpeed = 0,
 }: PopupDrag) {
   const delta = offset - settled
   const atFullHeight = settled >= full - popupScrollTolerance
@@ -46,10 +48,43 @@ export function settlePopupDrag({
     return -delta >= snapDistance * scale ? base : settled
   }
 
-  if (closeOnPullDown && -delta >= settled * closeRatio) {
+  if (
+    closeOnPullDown &&
+    delta < 0 &&
+    (-delta >= settled * closeRatio || pullSpeed >= flickSpeed)
+  ) {
     return 0
   }
   return settled
+}
+
+// Use roughly two frames of travel. Android may duplicate, round or
+// slightly reverse the last move on release, even during a steady pull.
+const releaseWindow = 32
+
+export function getPopupPullSpeed(
+  samples: PopupTouchSample[],
+  release: PopupTouchSample,
+  scale: number
+) {
+  let from: PopupTouchSample | undefined
+  for (let i = samples.length - 1; i >= 0; i--) {
+    const point = samples[i]
+    const age = release.time - point.time
+    if (age < 0 || age > popupSpeedWindow) break
+    // Sparse events can straddle the window. Never reuse motion before
+    // a pause or a deliberate reversal.
+    if (
+      age > releaseWindow &&
+      from &&
+      release.time - from.time >= releaseWindow / 2
+    )
+      break
+    if (point.y - release.y >= popupSideSlop * scale) return 0
+    if (age > 0) from = point
+  }
+  if (!from || release.y <= from.y) return 0
+  return ((release.y - from.y) * 1000) / ((release.time - from.time) * scale)
 }
 
 export function isPopupRightSwipe(dx: number, dy: number) {

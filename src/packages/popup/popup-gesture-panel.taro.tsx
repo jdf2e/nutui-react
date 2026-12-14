@@ -7,6 +7,7 @@ import type { CommonEventFunction, ITouchEvent } from '@tarojs/components'
 import { useUuid } from '@/hooks/use-uuid'
 import type { TaroPopupProps } from '@/types'
 import {
+  getPopupPullSpeed,
   isPopupRightSwipe,
   popupScrollTolerance,
   popupSideSlop,
@@ -52,6 +53,10 @@ type BodyPosition = {
   backward: boolean
 }
 type BodyState = { top?: number; scrollHeight?: number; start?: BodyPosition }
+type BodyRegistry = {
+  nodes: WeakMap<object, BodyState>
+  tops: Map<string, number>
+}
 type TouchTrack = {
   unmanaged?: boolean
   body?: BodyPosition
@@ -61,7 +66,8 @@ type TouchTrack = {
   start: PopupTouchSample
   startOffset: number
   samples: PopupTouchSample[]
-  ended?: boolean
+  canFlick: boolean
+  release?: PopupTouchSample
 }
 type TouchNode = {
   uid?: string | number
@@ -141,7 +147,7 @@ function applyBodyScrollOptions(
   children: React.ReactNode,
   platform: string,
   lock: BodyLock,
-  positions?: WeakMap<object, BodyState>,
+  positions?: BodyRegistry,
   parent = ''
 ): React.ReactNode {
   return React.Children.map(children, (child, index) => {
@@ -202,8 +208,9 @@ function applyBodyScrollOptions(
                       typeof top === 'number' &&
                       Number.isFinite(top)
                     ) {
-                      positions.set(node, {
-                        ...positions.get(node),
+                      positions.tops.set(path, top)
+                      positions.nodes.set(node, {
+                        ...positions.nodes.get(node),
                         top,
                         scrollHeight: event.detail?.scrollHeight,
                       })
@@ -214,7 +221,7 @@ function applyBodyScrollOptions(
                     const node = event.currentTarget as unknown as TouchNode
                     const { scrollTop } = node
                     const height = node.clientHeight || node.offsetHeight
-                    const state = positions.get(node)
+                    const state = positions.nodes.get(node)
                     // Pull-down needs only the initial offset. Native layout
                     // dimensions may be unavailable until the first scroll.
                     const top =
@@ -231,7 +238,8 @@ function applyBodyScrollOptions(
                       height && scrollHeight && typeof scrollTop === 'number'
                         ? scrollHeight - height - scrollTop
                         : undefined
-                    positions.set(node, {
+                    positions.tops.set(path, top)
+                    positions.nodes.set(node, {
                       scrollHeight: state?.scrollHeight,
                       top,
                       start: {
@@ -457,7 +465,13 @@ export function PopupGesturePanel({
   }, [visible, closeOnSwipeRight, viewport.platform])
 
   const drag = useRef<'idle' | 'dragging' | 'stopped' | 'ended'>('idle')
-  const bodyOffsets = useRef(new WeakMap<object, BodyState>())
+  const bodyOffsets = useRef<BodyRegistry>({
+    nodes: new WeakMap(),
+    tops: new Map(),
+  })
+  useEffect(() => {
+    if (destroyOnClose && phase === 'hidden') bodyOffsets.current.tops.clear()
+  }, [destroyOnClose, phase])
   const vertical = expandable || closeOnPullDown
   const body = useMemo(
     () =>
@@ -757,7 +771,7 @@ export function PopupGesturePanel({
     if (
       track?.kind === 'vertical' &&
       !track.owner &&
-      !track.ended &&
+      !track.release &&
       !motion.current &&
       !near(next, track.startOffset)
     ) {
@@ -800,7 +814,12 @@ export function PopupGesturePanel({
       return
     }
     drag.current = 'idle'
+    const track = touch.current
     touch.current = undefined
+    const pullSpeed =
+      track?.canFlick && track.release
+        ? getPopupPullSpeed(track.samples, track.release, scale)
+        : undefined
     const target = settlePopupDrag({
       base,
       settled: settled.current,
@@ -810,8 +829,9 @@ export function PopupGesturePanel({
       expandable,
       expandableBounce,
       closeOnPullDown,
+      pullSpeed,
     })
-    trace(`settle=${target}`)
+    trace(`settle=${target} pullSpeed=${pullSpeed ?? '-'}`)
     if (target === 0) {
       requestClose('pull')
     } else {
@@ -868,7 +888,7 @@ export function PopupGesturePanel({
     // invalidates this provisional endpoint while the finger is still down.
     drag.current = stopped ? 'stopped' : 'ended'
     // The native drag and JS touch can finish in either order.
-    if (!touch.current || touch.current.ended) {
+    if (!touch.current || touch.current.release) {
       settleVertical()
     }
   }
@@ -919,7 +939,7 @@ export function PopupGesturePanel({
       publish(motion.current.target)
       finishMotion()
     }
-    if (touch.current && !touch.current.ended) {
+    if (touch.current && !touch.current.release) {
       // A fresh pointer supersedes an unfinished drag. Do not start a
       // return animation underneath the new Android gesture.
       cancelTouch(!direct)
@@ -936,7 +956,19 @@ export function PopupGesturePanel({
     const point = event.touches[0]
     const start = sample(point, event.timeStamp)
     const fromLeft = start.x - panelLeft.current
-    const origin = readTouchOrigin(event, bodyOffsets.current)
+    const origin = readTouchOrigin(event, bodyOffsets.current.nodes)
+    // A header drag has no scroll-view ancestor. Snapshot the body before
+    // movement so reaching the top mid-gesture never enables a flick.
+    const canFlick =
+      closeOnPullDown &&
+      near(settled.current, base) &&
+      !origin.unmanaged &&
+      !origin.horizontal &&
+      (origin.body
+        ? origin.body.backward && origin.body.top <= popupScrollTolerance
+        : Array.from(bodyOffsets.current.tops.values()).every(
+            (top) => top <= popupScrollTolerance
+          ))
     let kind: TouchTrack['kind'] = 'vertical'
     if (closeOnSwipeRight && fromLeft >= 0 && fromLeft < 44 * scale) {
       kind = 'pending'
@@ -945,6 +977,7 @@ export function PopupGesturePanel({
     }
     touch.current = {
       id: point.identifier,
+      canFlick,
       body: origin.body,
       unmanaged: direct && (origin.unmanaged || origin.horizontal),
       kind,
@@ -981,8 +1014,18 @@ export function PopupGesturePanel({
     }
     const point = event.touches[0]
     if (point.identifier !== track.id) return
-    if (track.owner || track.kind === 'blocked') return
+    if (track.owner === 'body' || track.kind === 'blocked') return
     const current = sample(point, event.timeStamp)
+    if (track.canFlick && track.kind !== 'side') {
+      track.samples.push(current)
+      while (
+        track.samples.length > 1 &&
+        current.time - track.samples[0].time > popupSpeedWindow
+      ) {
+        track.samples.shift()
+      }
+    }
+    if (track.owner === 'panel') return
     const dx = current.x - track.start.x
     const dy = current.y - track.start.y
     const slop = popupSideSlop * scale
@@ -992,6 +1035,7 @@ export function PopupGesturePanel({
         drag.current = 'idle'
         interruptMotion()
         track.kind = 'side'
+        track.samples = [track.start]
         flushSync(() => setSwipeHeight(track.startOffset))
       } else if (track.unmanaged) {
         track.kind = 'blocked'
@@ -1066,6 +1110,7 @@ export function PopupGesturePanel({
       return
     }
     if (track.kind === 'pull') {
+      track.release = sample(point, event.timeStamp)
       if (direct) setDragLock('none')
       if (Number.isFinite(point.pageY)) followPull(track, point.pageY)
       setPauseSurface(false)
@@ -1073,7 +1118,7 @@ export function PopupGesturePanel({
       return
     }
     if (!direct && track.kind === 'vertical' && !track.body) {
-      track.ended = true
+      track.release = sample(point, event.timeStamp)
       if (drag.current === 'ended' || drag.current === 'stopped')
         settleVertical()
       return

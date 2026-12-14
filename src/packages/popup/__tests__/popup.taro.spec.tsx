@@ -1,6 +1,6 @@
 /* eslint-disable global-require, @typescript-eslint/no-var-requires */
 import * as React from 'react'
-import { render, act, fireEvent } from '@testing-library/react'
+import { render, act, createEvent, fireEvent } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import Taro from '@tarojs/taro'
 import { ScrollView } from '@tarojs/components'
@@ -775,6 +775,119 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       expect(onClose).toHaveBeenCalledTimes(1)
     }
   )
+
+  function pullEvent(
+    target: Element,
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    dy: number,
+    time: number,
+    pageX = 110
+  ) {
+    const finger = { identifier: 1, pageX, pageY: 200 + dy }
+    const event = createEvent[type](target, {
+      touches: type === 'touchEnd' ? [] : [finger],
+      changedTouches: [finger],
+    })
+    Object.defineProperty(event, 'timeStamp', { value: time })
+    fireEvent(target, event)
+  }
+
+  test.each(['android', 'ios', 'harmony'])(
+    '%s ignores a fast return to the top and accepts a fresh downward flick there',
+    (platform) => {
+      const guard = vi.fn(() => true)
+      const { container, onClose } = openPanel(
+        { onCloseOnPullDown: guard },
+        platform
+      )
+      const body = container.querySelector('#body')!
+      body.scrollTop = 40
+      pullEvent(body, 'touchStart', 0, 100)
+      body.scrollTop = 0
+      pullEvent(body, 'touchMove', 60, 130)
+      pullEvent(body, 'touchEnd', 75, 140)
+      expect(guard).not.toHaveBeenCalled()
+      expect(onClose).not.toHaveBeenCalled()
+
+      pullEvent(body, 'touchStart', 0, 200)
+      pullEvent(body, 'touchMove', 20, 220)
+      pullEvent(body, 'touchEnd', 30, 240)
+      expect(guard).toHaveBeenCalledTimes(1)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test.each([
+    ['small final movement', 79.5, 192],
+    ['duplicate coordinates', 80, 196],
+    ['duplicate timestamp', 79, 200],
+    ['release jitter', 82, 196],
+  ] as const)('uses the final drag trajectory despite %s', (_, y, time) => {
+    const { container, onClose } = openPanel({}, 'android')
+    const body = container.querySelector('#body')!
+    pullEvent(body, 'touchStart', 0, 100)
+    pullEvent(body, 'touchMove', 48, 160)
+    pullEvent(body, 'touchMove', 64, 180)
+    pullEvent(body, 'touchMove', 80, 190)
+    pullEvent(body, 'touchMove', y, time)
+    pullEvent(body, 'touchEnd', 80, 200)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('a left-edge pull respects a rejected flick and does not reuse its speed', () => {
+    const guard = vi.fn(() => false)
+    const { container, onClose } = openPanel(
+      {
+        closeOnSwipeRight: true,
+        onCloseOnPullDown: guard,
+      },
+      'android'
+    )
+    const body = container.querySelector('#body')!
+    pullEvent(body, 'touchStart', 0, 100, 15)
+    pullEvent(body, 'touchMove', 30, 130, 15)
+    pullEvent(body, 'touchEnd', 30, 135, 15)
+    expect(guard).toHaveBeenCalledTimes(1)
+    pullEvent(body, 'touchStart', 0, 200)
+    pullEvent(body, 'touchMove', 30, 230)
+    pullEvent(body, 'touchEnd', 30, 450)
+    expect(guard).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  test.each([true, false])(
+    'iOS waits for both release and native drag end (release first: %s)',
+    (releaseFirst) => {
+      const { panel, events, scroll, onClose } = openPanel()
+      const release = () => pullEvent(panel, 'touchEnd', 40, 160)
+      const finish = () => act(() => events.onDragEnd(scroll(360)))
+      pullEvent(panel, 'touchStart', 0, 100)
+      act(() => events.onDragStart(scroll(400)))
+      pullEvent(panel, 'touchMove', 25, 140)
+      if (releaseFirst) release()
+      else finish()
+      expect(onClose).not.toHaveBeenCalled()
+      if (releaseFirst) finish()
+      else release()
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test('a header flick above a scrolled list cannot bypass the distance threshold', () => {
+    const { panel, container, onClose } = openPanel({}, 'android')
+    scrollHandlers.get('body')!.onScroll({
+      currentTarget: container.querySelector('#body'),
+      detail: { scrollTop: 100 },
+    })
+    pullEvent(panel, 'touchStart', 0, 100)
+    pullEvent(panel, 'touchMove', 20, 120)
+    pullEvent(panel, 'touchEnd', 50, 140)
+    expect(onClose).not.toHaveBeenCalled()
+    pullEvent(panel, 'touchStart', 0, 200)
+    pullEvent(panel, 'touchMove', 130, 450)
+    pullEvent(panel, 'touchEnd', 130, 600)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 
   test('Android preserves native scrolling and limits range only for an active pull from the top', () => {
     const { container, onClose } = openPanel({}, 'android')
