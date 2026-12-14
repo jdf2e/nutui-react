@@ -3,6 +3,7 @@
  */
 const fse = require('fs-extra')
 const config = require('../../src/config.json')
+const { generateDynamicDemoRegistry } = require('../taro/generate-dynamic-demo')
 const param = process.env.C
 // G=nav pnpm dev:jdtaro:jdharmonycpp
 // base | layout | nav | dentry | dataentry | feedback | exhibition | business
@@ -59,12 +60,13 @@ const createConfig = async () => {
 
 const create = async () => {
   const subpackages = await createConfig()
+  generateDynamicDemoRegistry()
   fse.writeFileSync(
     `${process.cwd()}/packages/nutui-taro-demo/src/app.config.ts`,
     `
 const subPackages = ${JSON.stringify(subpackages, null, 2)};\n
 export default defineAppConfig({
-  pages: ['pages/index/index'],
+  pages: ['pages/index/index', 'pages/demo/index'],
   subPackages,
   window: {
     backgroundTextStyle: 'light',

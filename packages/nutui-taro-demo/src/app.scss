@@ -1,5 +1,3 @@
-@import '../../../src/styles/jd-font.scss';
-
 body {
   font-size: 14px;
 }
@@ -9,6 +7,11 @@ body {
 }
 
 .demo {
+  /* #ifdef dynamic */
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  /* #endif */
   box-sizing: border-box;
   &.web {
     padding-top: 57px !important;
