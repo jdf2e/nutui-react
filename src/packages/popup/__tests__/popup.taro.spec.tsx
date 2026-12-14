@@ -42,6 +42,7 @@ vi.mock('@tarojs/taro', () => {
       ;[...resizeCallbacks].forEach((cb) => cb())
     },
     getEnv: () => {
+      if (systemInfo.env) return systemInfo.env
       if (systemInfo.platform === 'harmony') return 'HARMONY'
       return ['ios', 'android'].includes(systemInfo.platform)
         ? 'DYNAMIC'
@@ -273,6 +274,151 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     return { ...view, panel, surface, events, scroll, onClose }
   }
 
+  test('uses the dialog name on the panel only', () => {
+    const { panel, rerender, container } = openPanel({ title: '配送' })
+    expect(panel).toHaveAttribute('role', 'dialog')
+    expect(panel).toHaveAttribute('aria-label', '配送')
+    rerender(
+      <Popup visible position="bottom" closeOnPullDown ariaLabel="配送地址" />
+    )
+    expect(panel).toHaveAttribute('aria-label', '配送地址')
+    expect(container.querySelector('.nut-popup-modal')).not.toHaveAttribute(
+      'role'
+    )
+  })
+
+  test('uses the effective overlay bounds even when overlayProps.style is empty', () => {
+    const { container, onClose } = openPanel({
+      overlayStyle: { top: '50%' },
+      overlayProps: { style: {} },
+    })
+    expect(container.querySelector('.nut-popup-modal')).toBeNull()
+    fireEvent.click(container.querySelector('.nut-overlay')!)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('restores base height when expansion is disabled without reopening', () => {
+    const afterShow = vi.fn()
+    const onReachTopChange = vi.fn()
+    const props = {
+      afterShow,
+      onReachTopChange,
+      animated: false,
+      closeOnPullDown: true,
+    }
+    const { rerender, surface, panel } = openPanel(
+      { ...props, expandable: true },
+      'android'
+    )
+    const point = (pageY: number) => ({ identifier: 1, pageX: 110, pageY })
+    fireEvent.touchStart(panel, { touches: [point(500)] })
+    fireEvent.touchMove(panel, { touches: [point(400)] })
+    fireEvent.touchEnd(panel, { changedTouches: [point(400)] })
+    expect(onReachTopChange).toHaveBeenLastCalledWith(true)
+    rerender(
+      <Popup {...props} visible position="bottom" expandable title="更新" />
+    )
+    expect(surface.style.transform).toBe('translateY(0vp)')
+    rerender(<Popup {...props} visible position="bottom" expandable={false} />)
+    expect(surface.style.transform).toBe('translateY(0vp)')
+    expect(panel.querySelector('.nut-popup-gesture-content')).toHaveAttribute(
+      'data-height',
+      '400vp'
+    )
+    expect(onReachTopChange).toHaveBeenLastCalledWith(false)
+    expect(afterShow).toHaveBeenCalledTimes(1)
+  })
+
+  test('cancels a pending snap when the expansion range changes', () => {
+    const afterShow = vi.fn()
+    const onReachTopChange = vi.fn()
+    const props = {
+      afterShow,
+      onReachTopChange,
+      duration: 300,
+      animated: true,
+      closeOnPullDown: true,
+    }
+    const { rerender, surface, panel } = openPanel(
+      { ...props, expandable: true },
+      'android'
+    )
+    const point = (pageY: number) => ({ identifier: 1, pageX: 110, pageY })
+    fireEvent.touchStart(panel, { touches: [point(500)] })
+    fireEvent.touchMove(panel, { touches: [point(400)] })
+    fireEvent.touchEnd(panel, { changedTouches: [point(400)] })
+    rerender(<Popup {...props} visible position="bottom" expandable={false} />)
+    act(() => {
+      vi.runAllTimers()
+    })
+    expect(surface.style.transform).toBe('translateY(0vp)')
+    expect(onReachTopChange).not.toHaveBeenCalled()
+    expect(afterShow).toHaveBeenCalledTimes(1)
+  })
+
+  test('uses the Harmony host bounds even when the OS platform is reported as ohos', () => {
+    ;(Taro as any).__setMockSystemInfo({
+      env: 'JDHARMONY',
+      safeArea: { top: 40, bottom: 780 },
+    })
+    const { surface, panel } = openPanel({ expandable: true }, 'ohos')
+    act(() => {
+      vi.runAllTimers()
+    })
+    expect(surface.style.transform).toBe('translateY(320vp)')
+    const point = (pageY: number) => ({ identifier: 1, pageX: 110, pageY })
+    fireEvent.touchStart(panel, { touches: [point(600)] })
+    fireEvent.touchMove(panel, { touches: [point(280)] })
+    expect(panel.querySelector('.nut-popup-gesture-content')).toHaveAttribute(
+      'data-padding-top',
+      '40vp'
+    )
+  })
+
+  test.each(['ios', 'android', 'harmony'])(
+    'uses a text default close icon on %s',
+    (platform) => {
+      const { panel, onClose } = openPanel({ closeable: true }, platform)
+      const button = panel.querySelector('.nut-popup-title-right')!
+      expect(
+        button.querySelector('.nut-popup-title-dismiss')
+      ).toHaveTextContent('×')
+      fireEvent.click(button)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test('preserves a custom close icon on Harmony', () => {
+    const { panel } = openPanel(
+      { closeable: true, closeIcon: <span>关闭</span> },
+      'harmony'
+    )
+    expect(panel.querySelector('.nut-popup-title-right')).toHaveTextContent(
+      '关闭'
+    )
+    expect(panel.querySelector('.nut-popup-title-dismiss')).toBeNull()
+  })
+
+  test.each([false, true])(
+    'keeps the iOS accessory in the scroll surface (expandable %s)',
+    (expandable) => {
+      const { surface, panel, onClose } = openPanel({
+        expandable,
+        top: <div id="accessory">挂件</div>,
+      })
+      const spacer = surface.querySelector('.nut-popup-gesture-accessory')!
+      expect(spacer).toHaveAttribute('data-height', '800vp')
+      expect(panel).toHaveAttribute(
+        'data-height',
+        expandable ? '800vp' : '400vp'
+      )
+      fireEvent.click(spacer.querySelector('#accessory')!)
+      expect(onClose).not.toHaveBeenCalled()
+      fireEvent.click(spacer)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
+
   test.each(['overlay', 'root', 'surface', 'spacer'] as const)(
     'closes once from the %s without treating content as a mask',
     (area) => {
@@ -469,6 +615,25 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       ).toBeInTheDocument()
     }
   )
+
+  test('updates the edge inset on window resize', () => {
+    const taro = Taro as any
+    taro.__setMockSystemInfo({
+      platform: 'ios',
+      windowHeight: 800,
+      safeArea: { top: 50, bottom: 780 },
+    })
+    const { container } = render(<Popup visible position="left" />)
+    const panel = container.querySelector('.nut-popup')!
+    expect(panel).toHaveAttribute('data-top', '50vp')
+    taro.__setMockSystemInfo({
+      windowHeight: 400,
+      safeArea: { top: 20, bottom: 380 },
+    })
+    act(() => taro.__triggerResize())
+    expect(panel).toHaveAttribute('data-top', '20vp')
+    expect(panel).toHaveAttribute('data-max-height', '380vp')
+  })
 
   test.each(['50%', '70%', '80%', '90%'])(
     'expands from %s with a window-sized surface independent of the initial cap',
@@ -1088,9 +1253,10 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       expandable: true,
       closeable: true,
     })
-    expect(
-      container.querySelector('.nut-popup-title-dismiss')
-    ).toHaveTextContent('×')
+    expect(container.querySelector('.nut-popup-title-right')).toHaveAttribute(
+      'role',
+      'button'
+    )
     const body = container.querySelector('#body')!
     Object.defineProperties(body, {
       clientHeight: { value: 391.38 },

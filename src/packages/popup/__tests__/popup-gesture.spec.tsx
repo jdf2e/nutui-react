@@ -44,6 +44,15 @@ describe('Popup gesture thresholds', () => {
     expect(settlePopupDrag({ ...flick, settled: 800, offset: 780 })).toBe(800)
   })
 
+  test('allows a small unsnapped expansion to return to base without closing', () => {
+    const drag = { ...halfScreen, settled: 430, expandableBounce: false }
+    expect(settlePopupDrag({ ...drag, offset: 401 })).toBe(430)
+    expect(
+      settlePopupDrag({ ...drag, offset: 400, closeOnPullDown: false })
+    ).toBe(400)
+    expect(settlePopupDrag({ ...drag, offset: 200, pullSpeed: 800 })).toBe(400)
+  })
+
   test('does not snap at an endpoint before the threshold', () => {
     expect(settlePopupDrag({ ...halfScreen, full: 450, offset: 450 })).toBe(400)
     expect(settlePopupDrag({ ...halfScreen, settled: 450, offset: 400 })).toBe(

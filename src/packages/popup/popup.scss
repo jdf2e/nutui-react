@@ -46,8 +46,9 @@
     }
 
     &-dismiss {
-      font-size: $popup-icon-size;
-      line-height: $popup-icon-size;
+      $dismiss-size: var(--nutui-popup-icon-size, scale-icon-px(20px));
+      font-size: $dismiss-size;
+      line-height: $dismiss-size;
       color: $color-title;
     }
 
@@ -678,6 +679,13 @@
   overflow: hidden;
 }
 
+.nut-popup-gesture-accessory {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
 .nut-popup-gesture-spacer {
   flex-shrink: 0;
   visibility: hidden;
@@ -685,6 +693,8 @@
 }
 
 .nut-popup.nut-popup-gesture-panel {
+  // 面板底边可能在屏幕外，底部安全区应留在可见的内容区内。
+  padding-bottom: 0;
   position: relative;
   top: auto;
   right: auto;
@@ -700,6 +710,7 @@
 }
 
 .nut-popup-gesture-content {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   position: relative;
   display: flex;
   flex-direction: column;

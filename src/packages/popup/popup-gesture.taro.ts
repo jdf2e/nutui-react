@@ -45,7 +45,11 @@ export function settlePopupDrag({
   }
 
   if (expandable && settled > base + popupScrollTolerance) {
-    return -delta >= snapDistance * scale ? base : settled
+    // 关闭吸附后，展开距离可能不足一个阈值。此时拉回初始高度即可复位。
+    const threshold = expandableBounce
+      ? snapDistance * scale
+      : Math.min(snapDistance * scale, settled - base)
+    return -delta >= threshold ? base : settled
   }
 
   if (

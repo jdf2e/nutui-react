@@ -24,13 +24,21 @@ import { useLockScrollTaro } from '@/hooks/taro/use-lock-scoll'
 import { TaroPopupProps } from '@/types'
 import { isSkyline } from '@/utils/taro/is-skyline'
 import { harmony, td } from '@/utils/taro/platform'
-import {
-  PopupGesturePanel,
-  readPopupViewport,
-} from './popup-gesture-panel.taro'
+import { PopupGesturePanel } from './popup-gesture-panel.taro'
+import { readPopupViewport } from './popup-viewport.taro'
 import { pxTransform } from '@/utils/taro/px-transform'
 import { useConfig } from '@/packages/configprovider/configprovider.taro'
 import { useUuid } from '@/hooks/use-uuid'
+
+// 让构建工具在不支持手势的端裁掉手势模块。无法在编译时确定的环境仍由运行时判断。
+const GesturePanel =
+  process.env.TARO_ENV === 'weapp' ||
+  process.env.TARO_ENV === 'alipay' ||
+  process.env.TARO_ENV === 'jd' ||
+  process.env.TARO_ENV === 'h5' ||
+  process.env.TARO_ENV === 'rn'
+    ? null
+    : PopupGesturePanel
 
 const defaultProps: TaroPopupProps = {
   ...defaultOverlayProps,
@@ -124,30 +132,12 @@ export const Popup: FunctionComponent<
     animated,
   } = { ...defaultProps, ...props }
   const gesturePanel =
+    GesturePanel !== null &&
     position === 'bottom' &&
     !resizable &&
     !transition &&
     Boolean(closeOnSwipeRight || expandable || closeOnPullDown) &&
     (td() || harmony())
-  // Temporary Dynamic demo diagnostic, including the legacy render path.
-  useEffect(() => {
-    if (!visible) return
-    const runtime = globalThis as typeof globalThis & {
-      __nutPopupDemoTrace?: (line: string) => void
-    }
-    runtime.__nutPopupDemoTrace?.(
-      `popup entry env=${Taro.getEnv()} gesturePanel=${gesturePanel} position=${position} resize=${!!resizable} transition=${!!transition} swipe=${!!closeOnSwipeRight} pull=${!!closeOnPullDown} expand=${!!expandable}`
-    )
-  }, [
-    visible,
-    gesturePanel,
-    position,
-    resizable,
-    transition,
-    closeOnSwipeRight,
-    closeOnPullDown,
-    expandable,
-  ])
   const { locale } = useConfig()
   const titleId = `nut-popup-title-${useUuid()}`
   const transitionDuration = useMemo(() => {
@@ -177,8 +167,8 @@ export const Popup: FunctionComponent<
   }, [transition, position])
 
   const overlayStyles = useMemo(() => {
-    return { ...overlayStyle }
-  }, [overlayStyle])
+    return { ...overlayStyle, ...overlayProps?.style }
+  }, [overlayStyle, overlayProps?.style])
 
   const duoPopupKind =
     position === 'center' ||
@@ -221,13 +211,17 @@ export const Popup: FunctionComponent<
 
   const dynamicEdge =
     (position === 'top' || position === 'left' || position === 'right') && td()
-  const [, refreshEdge] = React.useReducer((value: number) => value + 1, 0)
+  const autoEdge = dynamicEdge && style?.top == null
+  const [resizedEdge, setResizedEdge] =
+    useState<ReturnType<typeof readPopupViewport>>()
   Taro.useResize?.(() => {
-    if (dynamicEdge) refreshEdge()
+    setResizedEdge(autoEdge ? readPopupViewport() : undefined)
   })
-  // The edge stays anchored through the exit transition. Dynamic lengths
-  // use vp, whereas getSystemInfoSync reports the scaled window coordinates.
-  const edge = dynamicEdge && style?.top == null ? readPopupViewport() : null
+  // 退场时仍需保留安全区偏移，避免面板在动画结束前跳到屏幕顶端。
+  const edge = useMemo(
+    () => (autoEdge ? (resizedEdge ?? readPopupViewport()) : null),
+    [autoEdge, resizedEdge]
+  )
   const edgeTop = edge?.safeTop ? edge.length(edge.safeTop) : undefined
   const edgeMaxHeight = edge?.safeTop
     ? edge.length(edge.height - edge.safeTop)
@@ -385,11 +379,13 @@ export const Popup: FunctionComponent<
 
   const renderCloseIcon = useCallback(() => {
     if (!closeable) return null
-    const defaultIcon = td() ? (
-      <Text className={`${classPrefix}-title-dismiss`}>×</Text>
-    ) : (
-      <Close {...({ 'aria-hidden': true } as any)} />
-    )
+    // Dynamic iOS 上曾出现 SVG 图标能点击却看不见的情况，Dynamic 和鸿蒙统一用文本叉号。
+    const defaultIcon =
+      td() || harmony() ? (
+        <Text className={`${classPrefix}-title-dismiss`}>×</Text>
+      ) : (
+        <Close {...({ 'aria-hidden': true } as any)} />
+      )
     const closeClasses = classNames(
       `${classPrefix}-title-right`,
       `${classPrefix}-title-right-${closeIconPosition}`
@@ -546,7 +542,7 @@ export const Popup: FunctionComponent<
     [position, resizable, minHeight, onTouchEnd, nodeRef]
   )
 
-  // Custom overlays own their exact bounds and hit testing.
+  // 自定义遮罩可能只覆盖部分区域，全屏容器会拦截遮罩外的点击。
   const modal =
     gesturePanel &&
     overlay &&
@@ -554,7 +550,7 @@ export const Popup: FunctionComponent<
     !overlayClassName &&
     !overlayProps?.className &&
     !(duoLayout.enabled && duoOverlayScope === 'base') &&
-    Object.keys(overlayProps?.style ?? overlayStyles).length === 0
+    Object.keys(overlayStyles).length === 0
   const mask = overlay ? (
     <Overlay
       {...overlayProps}
@@ -564,7 +560,6 @@ export const Popup: FunctionComponent<
           ? { position: 'absolute' as const, pointerEvents: 'auto' as const }
           : {}),
         ...overlayStyles,
-        ...overlayProps?.style,
         ...(duoLayout.enabled && duoOverlayScope === 'base'
           ? duoLayout.baseMaskStyle
           : {}),
@@ -578,10 +573,13 @@ export const Popup: FunctionComponent<
     />
   ) : null
 
+  const dialogLabel =
+    ariaLabel || (typeof title === 'string' ? title : undefined)
   const renderPop = () => {
-    if (gesturePanel) {
+    if (gesturePanel && GesturePanel) {
       return (
-        <PopupGesturePanel
+        <GesturePanel
+          ariaLabel={dialogLabel}
           visible={Boolean(innerVisible)}
           className={popClassName}
           style={popStyles}
@@ -605,7 +603,7 @@ export const Popup: FunctionComponent<
           onCloseOnPullDown={onCloseOnPullDown}
         >
           {children}
-        </PopupGesturePanel>
+        </GesturePanel>
       )
     }
 
@@ -650,9 +648,7 @@ export const Popup: FunctionComponent<
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
           ariaRole="dialog"
-          ariaLabel={
-            ariaLabel || (typeof title === 'string' ? title : undefined)
-          }
+          ariaLabel={dialogLabel}
         >
           {renderTop()}
           {renderTitle()}
