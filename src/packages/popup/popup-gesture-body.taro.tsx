@@ -2,7 +2,6 @@ import React from 'react'
 import classNames from 'classnames'
 import { ScrollView, View } from '@tarojs/components'
 import type { ITouchEvent } from '@tarojs/components'
-import { usesDirectSurface } from './popup-viewport.taro'
 
 export type ScrollEvent = {
   target?: { id?: string; uid?: string | number }
@@ -10,16 +9,22 @@ export type ScrollEvent = {
   detail?: { scrollTop?: number; scrollHeight?: number }
 }
 type BodyScrollProps = {
+  children?: React.ReactNode
+  bounces?: boolean
+  scrollY?: boolean
+  scrollX?: boolean
+  className?: string
   nestedScroll?: boolean
   scrollTop?: number
   onScroll?: (event: ScrollEvent) => void
   scrollForward?: string
   scrollBackward?: string
   onTouchStart?: (event: ITouchEvent) => void
+  onTouchMove?: (event: ITouchEvent) => void
+  onTouchEnd?: (event: ITouchEvent) => void
+  onTouchCancel?: (event: ITouchEvent) => void
 }
-export type BodyLock = 'none' | 'disabled' | { range: string }
 export type BodyPosition = {
-  path: string
   top: number
   remaining?: number
   forward: boolean
@@ -35,6 +40,9 @@ type TouchNode = {
   tagName?: string
   nodeName?: string
   props?: { scrollX?: boolean }
+  getAttribute?: (name: string) => unknown
+  querySelectorAll?: (selector: string) => ArrayLike<TouchNode>
+  getBoundingClientRect?: () => DOMRect
   scrollTop?: number
   scrollHeight?: number
   clientHeight?: number
@@ -42,165 +50,167 @@ type TouchNode = {
   parentNode?: TouchNode
 }
 
+type BodyScrollOptions = {
+  platform: string
+  locked: boolean
+  closeOnSwipeRight: boolean
+  positions?: BodyRegistry & { paths: Set<string> }
+}
+
+// 鸿蒙 ScrollView 按事件类型订阅后才向上冒泡，面板需要收到完整的触摸序列。
+const bubbleTouch = () => {}
+
 // 只遍历原生容器和 Fragment，业务组件内部的滚动交给它自己处理。
 export function applyBodyScrollOptions(
   children: React.ReactNode,
-  platform: string,
-  lock: BodyLock,
-  positions?: BodyRegistry & { paths: Set<string> },
+  options: BodyScrollOptions,
   parent = ''
 ): React.ReactNode {
+  const { platform, locked, closeOnSwipeRight, positions } = options
   return React.Children.map(children, (child, index) => {
-    if (
-      !React.isValidElement<
-        BodyScrollProps & {
-          children?: React.ReactNode
-          bounces?: boolean
-          scrollY?: boolean
-          scrollX?: boolean
-          className?: string
-        }
-      >(child)
-    ) {
-      return child
-    }
+    if (!React.isValidElement<BodyScrollProps>(child)) return child
+    const props = child.props
     const path = `${parent}/${child.key == null ? index : `$${child.key}`}`
-    if (child.type === ScrollView && child.props.scrollY) {
-      // 关闭 scrollY 后，容器可能丢失默认的纵向布局，用样式固定排列方向，避免正文变窄。
-      const vertical = !child.props.scrollX
-      const clamp = typeof lock === 'object' && lock.range === path
-      if (vertical && child.props.nestedScroll) positions?.paths.add(path)
-      return React.cloneElement(child, {
-        ...(platform === 'ios' ? { bounces: false } : {}),
-        ...(vertical
-          ? {
-              className: classNames(
-                'nut-popup-gesture-scroll',
-                child.props.className
-              ),
-              scrollY: lock !== 'disabled',
-              ...(positions &&
-                child.props.nestedScroll && {
-                  ...(usesDirectSurface(platform) && { nestedScroll: false }),
-                  // Android 在边缘回弹或切换 scrollY 后可能取消下一次触摸。
-                  // 从顶部下拉时只限制内容高度，保留原生滚动和惯性。
-                  ...(platform === 'android' &&
-                    child.props.scrollBackward !== 'selfOnly' && {
-                      bounces: false,
-                      children: (
-                        <View
-                          style={{
-                            flexShrink: 0,
-                            height: clamp ? '100%' : undefined,
-                            overflow: clamp ? 'hidden' : undefined,
-                          }}
-                        >
-                          {child.props.children}
-                        </View>
-                      ),
-                    }),
-                  onScroll(event: ScrollEvent) {
-                    const node = event.currentTarget
-                    const top = event.detail?.scrollTop
-                    if (
-                      node &&
-                      typeof top === 'number' &&
-                      Number.isFinite(top)
-                    ) {
-                      positions.tops.set(path, top)
-                      positions.nodes.set(node, {
-                        ...positions.nodes.get(node),
-                        top,
-                        scrollHeight: event.detail?.scrollHeight,
-                      })
-                    }
-                    child.props.onScroll?.(event)
-                  },
-                  onTouchStart(event: ITouchEvent) {
-                    const node = event.currentTarget as unknown as TouchNode
-                    const { scrollTop } = node
-                    const height = node.clientHeight || node.offsetHeight
-                    const state = positions.nodes.get(node)
-                    // 首次滚动前可能读不到内容高度。判断能否下拉只需要按下时的滚动位置。
-                    const top =
-                      typeof scrollTop === 'number' &&
-                      Number.isFinite(scrollTop)
-                        ? scrollTop
-                        : (state?.top ?? child.props.scrollTop ?? 0)
-                    // 鸿蒙需从滚动事件获取内容高度，滚动距离和可视高度都以 vp 为单位。
-                    const scrollHeight =
-                      node.scrollHeight ||
-                      (platform === 'harmony' ? state?.scrollHeight : undefined)
-                    const remaining =
-                      height && scrollHeight && typeof scrollTop === 'number'
-                        ? scrollHeight - height - scrollTop
-                        : undefined
-                    positions.tops.set(path, top)
-                    positions.nodes.set(node, {
-                      scrollHeight: state?.scrollHeight,
-                      top,
-                      start: {
-                        path,
-                        top,
-                        remaining,
-                        forward: child.props.scrollForward !== 'selfOnly',
-                        backward: child.props.scrollBackward !== 'selfOnly',
-                      },
-                    })
-                    child.props.onTouchStart?.(event)
-                  },
-                }),
-            }
-          : {}),
-      })
+    if (child.type === ScrollView && props.scrollY) {
+      const attrs: BodyScrollProps = {}
+      if (platform === 'ios') attrs.bounces = false
+      if (props.scrollX) return React.cloneElement(child, attrs)
+
+      // 禁用滚动时保持纵向布局，避免正文变窄。
+      attrs.className = classNames('nut-popup-gesture-scroll', props.className)
+      attrs.scrollY = !locked
+      const nested = props.nestedScroll && positions
+      if (platform === 'harmony' && (closeOnSwipeRight || nested)) {
+        attrs.onTouchStart = props.onTouchStart || bubbleTouch
+        attrs.onTouchMove = props.onTouchMove || bubbleTouch
+        attrs.onTouchEnd = props.onTouchEnd || bubbleTouch
+        attrs.onTouchCancel = props.onTouchCancel || bubbleTouch
+      }
+      if (nested) {
+        const { paths, nodes, tops } = nested
+        paths.add(path)
+        const forward = props.scrollForward !== 'selfOnly'
+        const backward = props.scrollBackward !== 'selfOnly'
+        if (backward) {
+          // 下拉先滚正文，反向时先把面板送回停靠点。
+          attrs.bounces = false
+          attrs.scrollBackward = 'selfFirst'
+          attrs.scrollForward = 'parentFirst'
+        }
+        attrs.onScroll = (event) => {
+          const { currentTarget: node, detail } = event
+          const top = detail?.scrollTop
+          if (node && typeof top === 'number' && Number.isFinite(top)) {
+            tops.set(path, top)
+            const state = nodes.get(node) || {}
+            state.top = top
+            state.scrollHeight = detail?.scrollHeight
+            nodes.set(node, state)
+          }
+          props.onScroll?.(event)
+        }
+        attrs.onTouchStart = (event) => {
+          const node = event.currentTarget as unknown as TouchNode
+          const state = nodes.get(node) || {}
+          const { scrollTop } = node
+          const top =
+            typeof scrollTop === 'number' && Number.isFinite(scrollTop)
+              ? scrollTop
+              : (state.top ?? props.scrollTop ?? 0)
+          const height = node.clientHeight || node.offsetHeight
+          // 鸿蒙首次滚动前可能读不到内容高度，不能据此断言已到底。
+          const total =
+            node.scrollHeight || (platform === 'harmony' && state.scrollHeight)
+          const remaining =
+            height && total && typeof scrollTop === 'number'
+              ? total - height - scrollTop
+              : undefined
+          tops.set(path, top)
+          state.top = top
+          state.start = { top, remaining, forward, backward }
+          nodes.set(node, state)
+          props.onTouchStart?.(event)
+        }
+      }
+      return React.cloneElement(child, attrs)
     }
     if (
       (child.type === React.Fragment || child.type === View) &&
-      child.props.children
+      props.children
     ) {
       return React.cloneElement(
         child,
         {},
-        applyBodyScrollOptions(
-          child.props.children,
-          platform,
-          lock,
-          positions,
-          path
-        )
+        applyBodyScrollOptions(props.children, options, path)
       )
     }
     return child
   })
 }
 
+function touchTag(node: TouchNode) {
+  return (node.tagName || node.nodeName || '').toLowerCase()
+}
+
+function isHorizontal(node: TouchNode, tag = touchTag(node)) {
+  if (tag === 'swiper') return true
+  if (tag !== 'scrollview' && tag !== 'scroll-view') return false
+  // Dynamic 的 getAttribute 返回字符串，鸿蒙返回布尔值。
+  const scrollX = node.props?.scrollX ?? node.getAttribute?.('scrollX')
+  return scrollX === true || scrollX === 'true'
+}
+
+// 鸿蒙可能把 touchstart 发给订阅事件的外层列表。client 坐标相对该节点，
+// 只在起手时查它内部的横向区域，避免把同一列表里的普通行也排除掉。
+function hitsHorizontalChild(
+  target: TouchNode,
+  point: ITouchEvent['touches'][number]
+) {
+  const nodes = target.querySelectorAll?.('[scrollX],swiper')
+  if (!nodes?.length) return false
+  const rect = target.getBoundingClientRect?.()
+  if (!rect) return false
+  const x = rect.left + point.clientX
+  const y = rect.top + point.clientY
+  return Array.from(nodes).some((node) => {
+    if (!isHorizontal(node)) return false
+    const bounds = node.getBoundingClientRect?.()
+    return (
+      bounds &&
+      x >= bounds.left &&
+      x < bounds.right &&
+      y >= bounds.top &&
+      y < bounds.bottom
+    )
+  })
+}
+
 export function readTouchOrigin(
   event: ITouchEvent,
-  positions: WeakMap<object, BodyState>
+  positions: WeakMap<object, BodyState>,
+  checkChildren: boolean
 ) {
   let body: BodyPosition | undefined
+  let unmanaged = false
+  const target = event.target as unknown as TouchNode
+  let horizontal =
+    checkChildren && hitsHorizontalChild(target, event.touches[0])
   const boundary = event.currentTarget as unknown as TouchNode | undefined
-  for (
-    let node = event.target as unknown as TouchNode | undefined;
-    node;
-    node = node.parentNode
-  ) {
+  for (let node: TouchNode | undefined = target; node; node = node.parentNode) {
     if (
       node === boundary ||
       (boundary?.uid != null && node.uid === boundary.uid)
     ) {
       break
     }
-    const tag = (node.tagName || node.nodeName || '').toLowerCase()
-    if (tag === 'swiper' || (tag === 'scroll-view' && node.props?.scrollX)) {
-      return { horizontal: true }
+    // 横向控件只占用横滑，继续查找包裹它的纵向正文。
+    const tag = touchTag(node)
+    if (isHorizontal(node, tag)) {
+      horizontal = true
+    } else if (!body && !unmanaged) {
+      body = positions.get(node)?.start
+      unmanaged = tag === 'scroll-view' && !body
     }
-    // 没有记录起点的滚动容器自行处理拖动，避免面板抢走手势。
-    const start = positions.get(node)?.start
-    if (tag === 'scroll-view' && !start && !body) {
-      return { unmanaged: true }
-    }
-    body ??= start
   }
-  return { horizontal: false, body }
+  return { horizontal, unmanaged, body }
 }

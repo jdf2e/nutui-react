@@ -121,9 +121,11 @@ const { MockView, MockScroll, scrollHandlers } = vi.hoisted(() => {
           className,
           onClick: handlers.onClick,
           onTouchStart: handlers.onTouchStart,
+          onTouchMove: handlers.onTouchMove,
           'data-bounces': String(bounces),
           'data-scroll-y': String(scrollY),
           'data-height': style?.height,
+          style,
           'data-transform': style?.transform,
         },
         children
@@ -594,6 +596,50 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  test.each(['ios', 'android'])(
+    'keeps the existing panel-level move listener on %s',
+    (platform) => {
+      openPanel({ closeOnSwipeRight: true }, platform)
+      expect(scrollHandlers.get('body')?.onTouchMove).toBeUndefined()
+    }
+  )
+
+  test('subscribes to Harmony touch events for nested vertical drags even without side swipes', () => {
+    const { update, panel, onClose } = openPanel({}, 'harmony')
+    const sequence = {
+      onTouchStart: expect.any(Function),
+      onTouchMove: expect.any(Function),
+      onTouchEnd: expect.any(Function),
+      onTouchCancel: expect.any(Function),
+    }
+    expect(scrollHandlers.get('body')).toMatchObject(sequence)
+    update({ closeOnSwipeRight: false }, <ScrollView id="body" scrollY />)
+    expect(scrollHandlers.get('body')?.onTouchMove).toBeUndefined()
+    expect(scrollHandlers.get('body')?.onTouchEnd).toBeUndefined()
+    expect(scrollHandlers.get('body')?.onTouchCancel).toBeUndefined()
+    update({ closeOnSwipeRight: true }, <ScrollView id="body" scrollY />)
+    expect(scrollHandlers.get('body')).toMatchObject(sequence)
+
+    const onTouchMove = vi.fn()
+    const onTouchEnd = vi.fn()
+    update(
+      { closeOnSwipeRight: true, closeOnPullDown: false },
+      <ScrollView
+        id="body"
+        scrollY
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+      />
+    )
+    expect(scrollHandlers.get('body')?.onTouchEnd).toBe(onTouchEnd)
+    const body = panel.querySelector('#body')!
+    pullEvent(body, 'touchStart', 0, 0, 20)
+    pullEvent(body, 'touchMove', 0, 250, 200)
+    pullEvent(body, 'touchEnd', 0, 300, 200)
+    expect(onTouchMove).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   test('locks the vertical body only after confirming a right swipe and restores it on cancel', () => {
     const { panel, surface, container, onClose } = openPanel({
       closeOnSwipeRight: true,
@@ -969,6 +1015,78 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     }
   })
 
+  test.each([
+    ['ios', 'ScrollView', 'true'],
+    ['android', 'ScrollView', 'true'],
+    ['harmony', 'SCROLL-VIEW', true],
+    ['ios', 'Swiper', undefined],
+  ] as const)(
+    '%s keeps a right swipe starting in %s with that child, even at the left boundary',
+    (platform, tag, scrollX) => {
+      const guard = vi.fn(() => true)
+      const { panel, surface, onClose } = openPanel(
+        { closeOnSwipeRight: true, onCloseOnSwipeRight: guard },
+        platform
+      )
+      const body = panel.querySelector('#body')!
+      const strip = document.createElement(tag)
+      const item = document.createElement('span')
+      // 安卓和 iOS 的原生属性为字符串，鸿蒙为布尔值。
+      Object.defineProperty(strip, 'getAttribute', {
+        value: (key: string) => key === 'scrollX' && scrollX,
+      })
+      body.appendChild(strip).appendChild(item)
+      pullEvent(item, 'touchStart', 0, 0, 20)
+      expect(surface).toHaveAttribute('data-scroll-y', 'true')
+      pullEvent(body, 'touchMove', 5, 200, 220)
+      expect(body).toHaveAttribute('data-scroll-y', 'true')
+      pullEvent(body, 'touchEnd', 5, 240, 240)
+      expect(guard).not.toHaveBeenCalled()
+      expect(onClose).not.toHaveBeenCalled()
+
+      pullEvent(body, 'touchStart', 0, 0, 20)
+      pullEvent(body, 'touchMove', 0, 200, 220)
+      pullEvent(body, 'touchEnd', 0, 240, 240)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test('a dual-axis list reserves right swipes only while scrollX is enabled', () => {
+    const { panel, onClose } = openPanel({ closeOnSwipeRight: true }, 'android')
+    const list = document.createElement('scrollview')
+    panel.appendChild(list)
+    list.setAttribute('scrollY', 'true')
+    const swipe = (enabled: boolean) => {
+      list.setAttribute('scrollX', String(enabled))
+      pullEvent(list, 'touchStart', 0, 0, 35)
+      pullEvent(list, 'touchMove', 0, 200, 220)
+      pullEvent(list, 'touchEnd', 0, 240, 220)
+    }
+    swipe(true)
+    expect(onClose).not.toHaveBeenCalled()
+    swipe(false)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('harmony resolves a horizontal child when the native event targets the vertical list', () => {
+    const { panel, onClose } = openPanel({ closeOnSwipeRight: true }, 'harmony')
+    const body = panel.querySelector('#body')!
+    const strip = document.createElement('swiper')
+    body.appendChild(strip)
+    body.getBoundingClientRect = () => new DOMRect(10, 300, 320, 400)
+    strip.getBoundingClientRect = () => new DOMRect(30, 350, 280, 80)
+    const swipe = (clientX: number, clientY: number) => {
+      const finger = { identifier: 1, pageX: 60, pageY: 460, clientX, clientY }
+      fireEvent.touchStart(body, { touches: [finger] })
+      pullEvent(body, 'touchMove', 260, 200, 270)
+      pullEvent(body, 'touchEnd', 260, 250, 270)
+    }
+    swipe(50, 60)
+    expect(onClose).not.toHaveBeenCalled()
+    swipe(50, 140)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   test.each(['ios', 'android', 'harmony'])(
     '%s accepts a right swipe only when it starts in the left half of the window',
     (platform) => {
@@ -991,83 +1109,140 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     }
   )
 
-  test.each([200, 0])(
-    'body owns the drag through boundary %s and reversal until release',
-    (edge) => {
-      const { panel, surface, events, scroll, onClose, container } = openPanel({
-        expandable: true,
-      })
+  test.each([
+    ['android', 800],
+    ['ios', 400],
+    ['harmony', 720],
+  ] as const)(
+    '%s hands off in both directions in one drag and counts only panel travel',
+    (platform, dock) => {
+      const guard = vi.fn(() => true)
+      const { container, surface, events, scroll, onClose } = openPanel(
+        { expandable: true, onCloseOnPullDown: guard },
+        platform
+      )
       const body = container.querySelector('#body')!
-      const finger = { identifier: 1, pageX: 110, pageY: 200 }
-      Object.defineProperty(body, 'clientHeight', { value: 400 })
-      Object.defineProperty(body, 'scrollHeight', { value: 600 })
-      const moveBody = (scrollTop: number) => {
-        body.scrollTop = scrollTop
-        fireEvent.touchMove(body, {
-          touches: [{ ...finger, pageY: 200 + 100 - scrollTop }],
+      const list = scrollHandlers.get('body')!
+      expect(list.nestedScroll).toBe(true)
+      expect(list.scrollBackward).toBe('selfFirst')
+      expect(list.scrollForward).toBe('parentFirst')
+      for (const distance of [0, 119, 120]) {
+        body.scrollTop = 100
+        pullEvent(body, 'touchStart', 0, 0)
+        expect(surface).toHaveAttribute('data-scroll-y', 'true')
+        if (platform !== 'harmony') act(() => events.onDragStart(scroll(dock)))
+        body.scrollTop = 0
+        if (platform === 'android') {
+          fireEvent.touchCancel(body)
+        } else {
+          pullEvent(body, 'touchMove', 250, 230)
+        }
+        act(() => {
+          events.onScroll?.(scroll(dock - 150))
+          events.onScrollEnd(scroll(dock - 150))
         })
+        expect(onClose).not.toHaveBeenCalled()
+        expect(body).toHaveAttribute('data-scroll-y', 'true')
+        if (!distance) body.scrollTop = 30
+        if (platform !== 'android') {
+          pullEvent(body, 'touchEnd', 100 + distance, 260)
+        }
+        act(() => {
+          events.onDragEnd(scroll(dock - distance))
+          events.onDragEnd(scroll(dock - distance))
+        })
+        expect(guard).toHaveBeenCalledTimes(distance === 120 ? 1 : 0)
       }
-      body.scrollTop = 100
-      fireEvent.touchStart(body, { touches: [finger] })
-      expect(surface).toHaveAttribute('data-scroll-y', 'false')
-      moveBody(edge)
-      expect(surface).toHaveAttribute('data-scroll-y', 'false')
-      moveBody(90)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test.each(['android', 'ios'])(
+    '%s reports leaving and reaching full height during a reversal',
+    (platform) => {
+      const onReachTopChange = vi.fn()
+      const { panel, events, scroll, onClose } = openPanel(
+        { expandable: true, onReachTopChange },
+        platform
+      )
+      const body = panel.querySelector('#body')!
+      if (platform === 'ios') {
+        act(() => {
+          events.onDragStart(scroll(400))
+          events.onDragEnd(scroll(600))
+        })
+      } else {
+        pullEvent(panel, 'touchStart', 0, 0)
+        pullEvent(panel, 'touchMove', -200, 250)
+        pullEvent(panel, 'touchEnd', -200, 270)
+      }
+      body.scrollTop = 60
+      pullEvent(body, 'touchStart', 0, 300)
       act(() => {
-        events.onDragStart(scroll(400))
-        events.onScroll(scroll(200))
-        events.onDragEnd(scroll(200))
+        events.onDragStart(scroll(800))
+        events.onScroll(scroll(760))
+        events.onScroll(scroll(730))
+        events.onScroll(scroll(800))
+        events.onDragEnd(scroll(800))
       })
-      expect(surface).toHaveAttribute('data-scroll-y', 'false')
-      expect(body).toHaveAttribute('data-scroll-y', 'true')
-      moveBody(edge)
-      fireEvent.touchEnd(panel, { changedTouches: [finger] })
-      expect(onClose).not.toHaveBeenCalled()
-      expect(surface).toHaveAttribute('data-scroll-y', 'true')
-      fireEvent.touchStart(body, { touches: [finger] })
-      expect(surface).toHaveAttribute('data-scroll-y', 'false')
-      fireEvent.touchMove(body, {
-        touches: [{ ...finger, pageY: edge ? 100 : 300 }],
-      })
-      expect(events.scrollTo).toHaveBeenLastCalledWith({
-        top: edge ? 500 : 300,
-        animated: false,
-      })
-      expect(body).toHaveAttribute('data-scroll-y', 'false')
-      fireEvent.touchCancel(panel)
-      expect(body).toHaveAttribute('data-scroll-y', 'true')
-      // Restart at the same edge, this time in the direction of the list.
-      fireEvent.touchStart(body, { touches: [finger] })
-      fireEvent.touchMove(body, {
-        touches: [{ ...finger, pageY: edge ? 250 : 150 }],
-      })
-      expect(surface).toHaveAttribute('data-scroll-y', 'false')
-      fireEvent.touchCancel(body)
-      expect(surface).toHaveAttribute('data-scroll-y', 'true')
+      pullEvent(body, 'touchEnd', 0, 920)
+      expect(onReachTopChange.mock.calls).toEqual([[true], [false], [true]])
       expect(onClose).not.toHaveBeenCalled()
     }
   )
 
-  test.each(['android', 'harmony'])(
-    '%s keeps native scrolling local and accepts the first pull',
-    (platform) => {
-      const { container, surface, onClose } = openPanel({}, platform)
-      const body = container.querySelector('#body')!
-      expect(scrollHandlers.has(surface.id)).toBe(false)
-      expect(scrollHandlers.get('body')?.nestedScroll).toBe(false)
-      const finger = { identifier: 1, pageX: 110, pageY: 200 }
-      const end = { ...finger, pageY: 350 }
-      fireEvent.touchStart(body, { touches: [finger] })
-      fireEvent.touchMove(body, { touches: [end] })
-      expect(surface.style.transform).toBe('translateY(150vp)')
-      expect(body).toHaveAttribute(
-        'data-scroll-y',
-        String(platform === 'android')
-      )
-      fireEvent.touchEnd(body, { changedTouches: [end] })
-      expect(onClose).toHaveBeenCalledTimes(1)
-    }
-  )
+  test('keeps selfOnly downward scrolling local and ignores a bubbling drag end', () => {
+    const { update, container, events, surface, onClose } = openPanel({})
+    update(
+      {},
+      <ScrollView
+        id="body"
+        scrollY
+        {...{ nestedScroll: true, scrollBackward: 'selfOnly' }}
+      >
+        正文
+      </ScrollView>
+    )
+    const body = container.querySelector('#body')!
+    pullEvent(body, 'touchStart', 0, 10)
+    expect(surface).toHaveAttribute('data-scroll-y', 'false')
+    pullEvent(body, 'touchMove', 180, 250)
+    act(() =>
+      events.onDragEnd({ target: { id: 'body' }, detail: { scrollTop: 0 } })
+    )
+    pullEvent(body, 'touchEnd', 200, 300)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(body).toHaveAttribute('data-scroll-y', 'true')
+  })
+
+  test('iOS caps native travel at the current height and expands only on a fresh drag from the bottom', () => {
+    const { container, panel, events, scroll, onClose } = openPanel({
+      expandable: true,
+    })
+    const body = container.querySelector('#body')!
+    Object.defineProperties(body, {
+      clientHeight: { value: 400 },
+      scrollHeight: { value: 600 },
+    })
+    body.scrollTop = 100
+    pullEvent(body, 'touchStart', 0, 0)
+    expect(panel).toHaveAttribute('data-height', '400vp')
+    body.scrollTop = 200
+    pullEvent(body, 'touchMove', -100, 200)
+    pullEvent(body, 'touchEnd', -100, 300)
+    act(() => events.onDragEnd(scroll(400)))
+    expect(body).toHaveAttribute('data-scroll-y', 'true')
+    pullEvent(body, 'touchStart', 0, 400)
+    pullEvent(body, 'touchMove', -100, 600)
+    expect(panel).toHaveAttribute('data-height', '800vp')
+    expect(events.scrollTo).toHaveBeenLastCalledWith({
+      top: 500,
+      animated: false,
+    })
+    fireEvent.touchCancel(body)
+    expect(body).toHaveAttribute('data-scroll-y', 'true')
+    expect(onClose).not.toHaveBeenCalled()
+  })
 
   function pullEvent(
     target: Element,
@@ -1089,7 +1264,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     '%s ignores a fast return to the top and accepts a fresh downward flick there',
     (platform) => {
       const guard = vi.fn(() => true)
-      const { container, onClose } = openPanel(
+      const { container, events, scroll, onClose } = openPanel(
         { onCloseOnPullDown: guard },
         platform
       )
@@ -1099,12 +1274,14 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       body.scrollTop = 0
       pullEvent(body, 'touchMove', 60, 130)
       pullEvent(body, 'touchEnd', 75, 140)
+      act(() => events.onDragEnd(scroll(375)))
       expect(guard).not.toHaveBeenCalled()
       expect(onClose).not.toHaveBeenCalled()
 
       pullEvent(body, 'touchStart', 0, 200)
       pullEvent(body, 'touchMove', 20, 220)
       pullEvent(body, 'touchEnd', 30, 240)
+      act(() => events.onDragEnd(scroll(370)))
       expect(guard).toHaveBeenCalledTimes(1)
       expect(onClose).toHaveBeenCalledTimes(1)
     }
@@ -1116,7 +1293,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     ['duplicate timestamp', 79, 200],
     ['release jitter', 82, 196],
   ] as const)('uses the final drag trajectory despite %s', (_, y, time) => {
-    const { container, onClose } = openPanel({}, 'android')
+    const { container, events, scroll, onClose } = openPanel({}, 'android')
     const body = container.querySelector('#body')!
     pullEvent(body, 'touchStart', 0, 100)
     pullEvent(body, 'touchMove', 48, 160)
@@ -1124,12 +1301,13 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     pullEvent(body, 'touchMove', 80, 190)
     pullEvent(body, 'touchMove', y, time)
     pullEvent(body, 'touchEnd', 80, 200)
+    act(() => events.onDragEnd(scroll(320)))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   test('a left-edge pull respects a rejected flick and does not reuse its speed', () => {
     const guard = vi.fn(() => false)
-    const { container, onClose } = openPanel(
+    const { container, events, scroll, onClose } = openPanel(
       {
         closeOnSwipeRight: true,
         onCloseOnPullDown: guard,
@@ -1140,11 +1318,164 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     pullEvent(body, 'touchStart', 0, 100, 15)
     pullEvent(body, 'touchMove', 30, 130, 15)
     pullEvent(body, 'touchEnd', 30, 135, 15)
+    act(() => events.onDragEnd(scroll(370)))
     expect(guard).toHaveBeenCalledTimes(1)
     pullEvent(body, 'touchStart', 0, 200)
     pullEvent(body, 'touchMove', 30, 230)
     pullEvent(body, 'touchEnd', 30, 450)
+    act(() => events.onDragEnd(scroll(370)))
     expect(guard).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  test.each(['android', 'ios', 'harmony'])(
+    '%s uses the release speed when nested dragEnd arrives before touchEnd',
+    (platform) => {
+      const guard = vi.fn(() => true)
+      const { panel, events, scroll, onClose } = openPanel(
+        { onCloseOnPullDown: guard },
+        platform
+      )
+      const body = panel.querySelector('#body')!
+      pullEvent(body, 'touchStart', 0, 100)
+      if (platform !== 'harmony') act(() => events.onDragStart(scroll(400)))
+      pullEvent(body, 'touchMove', 24, 130)
+      act(() => events.onDragEnd(scroll(360)))
+      expect(guard).not.toHaveBeenCalled()
+      pullEvent(body, 'touchEnd', 40, 150)
+      act(() => {
+        events.onDragEnd(scroll(360))
+        events.onScrollEnd(scroll(360))
+        vi.runAllTimers()
+      })
+      expect(guard).toHaveBeenCalledTimes(1)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test.each(['android', 'ios', 'harmony'])(
+    '%s settles a nested drag once without dragEnd in either scrollEnd order',
+    (platform) => {
+      const guard = vi.fn(() => false)
+      const { panel, events, scroll, onClose } = openPanel(
+        { onCloseOnPullDown: guard },
+        platform
+      )
+      const body = panel.querySelector('#body')!
+      const stop = () => act(() => events.onScrollEnd(scroll(250)))
+      for (const stoppedFirst of [true, false]) {
+        pullEvent(body, 'touchStart', 0, 100)
+        if (platform !== 'harmony') act(() => events.onDragStart(scroll(400)))
+        pullEvent(body, 'touchMove', 150, 500)
+        if (stoppedFirst) {
+          stop()
+          act(() => vi.runAllTimers())
+          expect(guard).not.toHaveBeenCalled()
+        }
+        pullEvent(body, 'touchEnd', 150, 650)
+        if (!stoppedFirst) stop()
+        act(() => vi.runAllTimers())
+        expect(guard).toHaveBeenCalledTimes(stoppedFirst ? 1 : 2)
+        if (platform === 'ios') {
+          expect(events.scrollTo).toHaveBeenLastCalledWith({
+            top: 400,
+            animated: false,
+          })
+        } else {
+          expect(scrollHandlers.get(panel.parentElement!.id)?.scrollTop).toBe(
+            400
+          )
+        }
+        stop()
+        act(() => events.onDragEnd(scroll(250)))
+        expect(guard).toHaveBeenCalledTimes(stoppedFirst ? 1 : 2)
+        expect(onClose).not.toHaveBeenCalled()
+      }
+    }
+  )
+
+  test.each([true, false])(
+    'discards a provisional nested stop after reversal (dragEnd present: %s)',
+    (hasDragEnd) => {
+      const { panel, events, scroll, onClose } = openPanel({}, 'harmony')
+      const body = panel.querySelector('#body')!
+      pullEvent(body, 'touchStart', 0, 100)
+      pullEvent(body, 'touchMove', 160, 450)
+      act(() => events.onScrollEnd(scroll(240)))
+      pullEvent(body, 'touchMove', 20, 650)
+      pullEvent(body, 'touchEnd', 20, 760)
+      act(() => {
+        if (hasDragEnd) events.onDragEnd(scroll(380))
+        vi.runAllTimers()
+      })
+      expect(onClose).not.toHaveBeenCalled()
+    }
+  )
+
+  test('settles by distance on scrollEnd when touchEnd has no coordinates and dragEnd is missing', () => {
+    const { panel, events, scroll, onClose } = openPanel({}, 'harmony')
+    const body = panel.querySelector('#body')!
+    pullEvent(body, 'touchStart', 0, 100)
+    pullEvent(body, 'touchMove', 150, 500)
+    fireEvent.touchEnd(body, { touches: [], changedTouches: [] })
+    act(() => {
+      events.onScrollEnd(scroll(250))
+      vi.runAllTimers()
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('a late scrollEnd during a new tap does not repeat a rejected pull', () => {
+    const guard = vi.fn(() => false)
+    const { panel, events, scroll } = openPanel(
+      { onCloseOnPullDown: guard, animated: true, duration: 250 },
+      'harmony'
+    )
+    const body = panel.querySelector('#body')!
+    pullEvent(body, 'touchStart', 0, 100)
+    pullEvent(body, 'touchMove', 150, 500)
+    pullEvent(body, 'touchEnd', 150, 600)
+    act(() => events.onDragEnd(scroll(250)))
+    expect(guard).toHaveBeenCalledTimes(1)
+
+    pullEvent(body, 'touchStart', 0, 650)
+    act(() => events.onScrollEnd(scroll(250)))
+    pullEvent(body, 'touchEnd', 2, 720)
+    act(() => vi.runAllTimers())
+    expect(guard).toHaveBeenCalledTimes(1)
+  })
+
+  test('Android touchCancel hands off to native dragging without confirming an intermediate stop', () => {
+    const { panel, events, scroll, onClose } = openPanel({}, 'android')
+    const body = panel.querySelector('#body')!
+    pullEvent(body, 'touchStart', 0, 100)
+    act(() => events.onDragStart(scroll(400)))
+    fireEvent.touchCancel(body)
+    act(() => {
+      events.onScrollEnd(scroll(240))
+      vi.runAllTimers()
+    })
+    expect(onClose).not.toHaveBeenCalled()
+    act(() => events.onDragEnd(scroll(250)))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('a queued scrollEnd cannot close a replacement gesture or an unmounted popup', () => {
+    const { panel, events, scroll, onClose, unmount } = openPanel({}, 'ios')
+    const body = panel.querySelector('#body')!
+    const pending = () => {
+      pullEvent(body, 'touchStart', 0, 100)
+      pullEvent(body, 'touchEnd', 150, 600)
+      act(() => events.onScrollEnd(scroll(250)))
+    }
+    pending()
+    pullEvent(body, 'touchStart', 0, 700)
+    act(() => vi.runAllTimers())
+    expect(onClose).not.toHaveBeenCalled()
+    fireEvent.touchCancel(body)
+    pending()
+    unmount()
+    act(() => vi.runAllTimers())
     expect(onClose).not.toHaveBeenCalled()
   })
 
@@ -1182,33 +1513,60 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  test('Android preserves native scrolling and limits range only for an active pull from the top', () => {
-    const { container, onClose } = openPanel({}, 'android')
+  test('Harmony does not restart a snap from the scroll end of the release position', () => {
+    const { container, surface, events, scroll, onClose } = openPanel(
+      { animated: true, duration: 250 },
+      'harmony'
+    )
     const body = container.querySelector('#body')!
-    const content = body.firstElementChild as HTMLElement
+    pullEvent(body, 'touchStart', 0, 0)
+    pullEvent(body, 'touchMove', 80, 320)
+    pullEvent(body, 'touchEnd', 80, 400)
+    act(() => events.onDragEnd(scroll(320)))
+    expect(scrollHandlers.get(surface.id)).toMatchObject({
+      scrollTop: 400,
+      scrollWithAnimation: true,
+    })
+
+    // 鸿蒙会在回弹途中先上报松手位置，再上报停靠位置。
+    const writes = vi.spyOn(scrollHandlers, 'set')
+    try {
+      act(() => events.onScrollEnd(scroll(320)))
+      act(() => events.onScrollEnd(scroll(400)))
+      expect(writes).not.toHaveBeenCalledWith(
+        surface.id,
+        expect.objectContaining({ scrollTop: 320 })
+      )
+      expect(onClose).not.toHaveBeenCalled()
+    } finally {
+      writes.mockRestore()
+    }
+  })
+
+  test('Android ignores inertia beyond the threshold and accepts the next pull', () => {
+    const { container, events, scroll, onClose } = openPanel({}, 'android')
+    const body = container.querySelector('#body')!
     expect(body).toHaveAttribute('data-bounces', 'false')
-    const finger = (pageY: number) => ({ identifier: 1, pageX: 110, pageY })
-    const start = () => fireEvent.touchStart(body, { touches: [finger(300)] })
-    const move = (y: number) =>
-      fireEvent.touchMove(body, { touches: [finger(y)] })
-    start()
-    move(200)
-    expect(content.style.height).toBe('')
-    expect(body).toHaveAttribute('data-scroll-y', 'true')
+    pullEvent(body, 'touchStart', 0, 0)
+    act(() => events.onDragStart(scroll(400)))
     fireEvent.touchCancel(body)
-    start()
-    move(350)
-    move(240)
-    expect(content.style.height).toBe('100%')
-    expect(body).toHaveAttribute('data-scroll-y', 'true')
-    fireEvent.touchCancel(body)
-    expect(body.firstElementChild).toBe(content)
-    expect(content.style.height).toBe('')
+    act(() => events.onDragEnd(scroll(360)))
+    act(() => events.onScrollEnd(scroll(190)))
     expect(onClose).not.toHaveBeenCalled()
+    expect(
+      scrollHandlers.get(
+        (body.closest('.nut-popup-gesture-surface') as HTMLElement).id
+      )?.scrollTop
+    ).toBe(400)
+    expect(body).toHaveAttribute('data-scroll-y', 'true')
+    pullEvent(body, 'touchStart', 0, 400)
+    pullEvent(body, 'touchEnd', 150, 800)
+    act(() => events.onDragEnd(scroll(250)))
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   test('Android follows the first pull after animated open and releases the list after a snap', () => {
-    const { container, surface, onClose } = openPanel(
+    const { container, surface, events, scroll, onClose } = openPanel(
       { animated: true, duration: 250, style: { height: '80%' } },
       'android'
     )
@@ -1216,10 +1574,11 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     const finger = (pageY: number) => ({ identifier: 1, pageX: 110, pageY })
     fireEvent.touchStart(body, { touches: [finger(300)] })
     fireEvent.touchMove(body, { touches: [finger(400)] })
-    expect(surface.style.transform).toBe('translateY(100vp)')
+    expect(surface).toHaveAttribute('data-scroll-y', 'true')
     fireEvent.touchEnd(body, { changedTouches: [finger(400)] })
     expect(surface.style.transform).toBe('translateY(0vp)')
-    expect(surface.style.transition).toContain('250ms')
+    act(() => events.onDragEnd(scroll(540)))
+    expect(scrollHandlers.get(surface.id)?.scrollWithAnimation).toBe(true)
     act(() => {
       vi.advanceTimersByTime(250)
     })
@@ -1228,11 +1587,12 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     fireEvent.touchStart(body, { touches: [finger(300)] })
     fireEvent.touchMove(body, { touches: [finger(520)] })
     fireEvent.touchEnd(body, { changedTouches: [finger(520)] })
+    act(() => events.onDragEnd(scroll(420)))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   test('Android starts every pull from rest even if the previous release was lost', () => {
-    const { container, surface, onClose } = openPanel(
+    const { container, surface, events, scroll, onClose } = openPanel(
       { animated: true, duration: 250 },
       'android'
     )
@@ -1247,8 +1607,8 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       const end = finger(id, 200 + distance)
       fireEvent.touchStart(body, { touches: [finger(id, 200)] })
       fireEvent.touchMove(body, { touches: [end] })
-      expect(surface.style.transform).toBe(`translateY(${distance}vp)`)
-      expect(surface.style.transition).toContain('transform 0ms')
+      expect(surface).toHaveAttribute('data-scroll-y', 'true')
+      act(() => events.onDragStart(scroll(400)))
       if (id === 1) return
       if (id === 3) {
         fireEvent.touchCancel(body)
@@ -1258,6 +1618,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
           changedTouches: id === 4 ? [] : [end],
         })
       }
+      act(() => events.onDragEnd(scroll(400 - distance)))
       expect(body).toHaveAttribute('data-scroll-y', 'true')
       if (id === 2) {
         act(() => {
@@ -1314,14 +1675,15 @@ describe('Popup Taro Component & Duo Adaptation', () => {
   )
 
   test('closes on the first pull before native body measurements arrive', () => {
-    const { container, onClose } = openPanel()
+    const { container, events, scroll, onClose } = openPanel()
     const body = container.querySelector('#body')!
     const finger = { identifier: 1, pageX: 110, pageY: 200 }
     const end = { ...finger, pageY: 350 }
     fireEvent.touchStart(body, { touches: [finger] })
     fireEvent.touchMove(body, { touches: [end] })
-    expect(body).toHaveAttribute('data-scroll-y', 'false')
+    expect(body).toHaveAttribute('data-scroll-y', 'true')
     fireEvent.touchEnd(body, { changedTouches: [end] })
+    act(() => events.onDragEnd(scroll(250)))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
@@ -1331,7 +1693,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
   ])(
     'settles the first pull at release (move %i, end %i)',
     (move, end, count) => {
-      const { container, onClose } = openPanel()
+      const { container, events, scroll, onClose } = openPanel()
       const body = container.querySelector('#body')!
       Object.defineProperties(body, {
         clientHeight: { value: 400 },
@@ -1345,6 +1707,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       fireEvent.touchStart(body, { touches: [point(0)] })
       fireEvent.touchMove(body, { touches: [point(move)] })
       fireEvent.touchEnd(body, { changedTouches: [point(end)] })
+      act(() => events.onDragEnd(scroll(400 - end)))
       expect(onClose).toHaveBeenCalledTimes(count)
     }
   )
@@ -1352,7 +1715,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
   test.each([0, 200])(
     'accepts the first outward drag from %s despite native overscroll',
     (edge) => {
-      const { container, events } = openPanel({
+      const { container, events, scroll } = openPanel({
         expandable: true,
         closeOnPullDown: true,
       })
@@ -1368,11 +1731,12 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       fireEvent.touchMove(body, {
         touches: [{ ...finger, pageY: edge ? 100 : 300 }],
       })
+      if (!edge) act(() => events.onDragEnd(scroll(300)))
       expect(events.scrollTo).toHaveBeenLastCalledWith({
-        top: edge ? 500 : 300,
+        top: edge ? 500 : 400,
         animated: false,
       })
-      expect(body).toHaveAttribute('data-scroll-y', 'false')
+      expect(body).toHaveAttribute('data-scroll-y', String(!edge))
     }
   )
 

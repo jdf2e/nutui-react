@@ -9,7 +9,6 @@ import {
   readTouchOrigin,
 } from './popup-gesture-body.taro'
 import type {
-  BodyLock,
   BodyPosition,
   BodyRegistry,
   ScrollEvent,
@@ -43,19 +42,22 @@ type ScrollHandle = {
 }
 // Taro 的标准类型未覆盖 Dynamic ScrollView v2 的扩展事件。
 type NativeSurfaceProps = {
-  ref: (node: unknown) => void
+  ref?: (node: unknown) => void
+  scrollTop?: number
+  scrollWithAnimation?: boolean
   scrollY: boolean
   bounces: boolean
   showScrollbar: boolean
   version: 'v2'
   passthroughMode: 'blank-only'
-  scrollInertia: boolean
-  onScroll: (event: ScrollEvent) => void
+  scrollInertia?: boolean
+  onScroll?: (event: ScrollEvent) => void
   onDragStart: (event: ScrollEvent) => void
   onDragEnd: (event: ScrollEvent) => void
   onScrollEnd: (event: ScrollEvent) => void
 }
 type TouchTrack = {
+  nested: boolean
   unmanaged?: boolean
   body?: BodyPosition
   id: number
@@ -65,7 +67,9 @@ type TouchTrack = {
   startOffset: number
   samples: PopupTouchSample[]
   canFlick: boolean
-  release?: PopupTouchSample
+  // null 表示已松手但没有坐标，'cancel' 表示 Android 原生接管，仍需等待 dragEnd。
+  release?: PopupTouchSample | null | 'cancel'
+  end?: { top: number; stopped: boolean }
 }
 // 切换手势归属时尽快生效，避免正文和面板同时响应。部分 Taro 渲染器没有 flushSync。
 function commitOwnership(update: () => void) {
@@ -74,6 +78,12 @@ function commitOwnership(update: () => void) {
 }
 
 const stopTouch: CommonEventFunction = (event) => event.stopPropagation()
+const stopTouches = {
+  onTouchStart: stopTouch,
+  onTouchMove: stopTouch,
+  onTouchEnd: stopTouch,
+  onTouchCancel: stopTouch,
+}
 const near = (a: number, b: number) => Math.abs(a - b) <= popupScrollTolerance
 
 function percentageHeight(
@@ -233,30 +243,23 @@ export function PopupGesturePanel({
     ? measurement.height
     : (configuredHeight ?? fallbackHeight)
   const surfaceHeight = expandable ? full : base
-  // Android and Harmony use a translated View so only the body can initiate native
-  // scrolling. The panel never needs to acquire an in-flight native drag.
   const direct = usesDirectSurface(platform)
-  const Surface = direct ? View : ScrollView
-  // iOS 让顶部挂件随面板原生滚动，避免等 JS 回调再更新位置造成滞后。
-  // 视口和占位区增加相同的高度，保持可滚动距离不变。
-  const nativeTop = !direct && !!top
-  const viewportHeight = nativeTop ? full : surfaceHeight
+  const android = platform === 'android'
   const [transitionTarget, setTransitionTarget] = useState<number>()
 
   const [phase, setPhase] = useState<'hidden' | 'opening' | 'open' | 'closing'>(
     'hidden'
   )
   const [visibleHeight, setVisibleHeight] = useState(0)
-  const [pauseSurface, setPauseSurface] = useState(false)
-  // During a side swipe only the panel position changes. Keep the inner
-  // viewport, safe-area inset and scroll range fixed through the animation.
-  const [swipeHeight, setSwipeHeight] = useState<number>()
-  const [dragLock, setDragLock] = useState<BodyLock>('none')
-  const bodyLock = swipeHeight === undefined ? dragLock : 'disabled'
-  const bodyLocked = bodyLock !== 'none'
+  const open = visible && phase === 'open'
+  // 原生面板可自由滚动、暂停，或限定在按下时的停靠高度。
+  const [surface, setSurface] = useState<'paused' | { dock: number }>()
+  // 纵拖锁定正文滚动，侧滑还需要冻结布局高度。
+  const [bodyLock, setBodyLock] = useState<'drag' | { height: number }>()
+  const bodyLocked = !!bodyLock
   const touch = useRef<TouchTrack>()
 
-  const drag = useRef<'idle' | 'dragging' | 'stopped' | 'ended'>('idle')
+  const dragging = useRef(false)
   const bodyOffsets = useRef<BodyRegistry>({
     nodes: new WeakMap(),
     tops: new Map(),
@@ -264,14 +267,21 @@ export function PopupGesturePanel({
   const vertical = expandable || closeOnPullDown
   const { body, paths } = useMemo(() => {
     const paths = new Set<string>()
-    const body = applyBodyScrollOptions(
-      children,
+    const body = applyBodyScrollOptions(children, {
       platform,
-      bodyLock,
-      vertical ? { ...bodyOffsets.current, paths } : undefined
-    )
+      locked: bodyLocked,
+      closeOnSwipeRight,
+      positions: vertical ? { ...bodyOffsets.current, paths } : undefined,
+    })
     return { body, paths }
-  }, [children, platform, bodyLock, vertical])
+  }, [children, platform, bodyLocked, closeOnSwipeRight, vertical])
+
+  // 嵌套正文共用一个原生滚动范围。Android、鸿蒙的显隐与展开仍由
+  // transform 控制，原生滚动只负责从当前高度向下的往返。
+  const native = !direct || paths.size > 0
+  const nativeTop = native && !!top
+  const viewportHeight = nativeTop ? full : surfaceHeight
+  const [nativeEnd, setNativeEnd] = useState<number>()
 
   // 只保留当前列表的位置，已移除的列表不能阻止标题区快甩。
   useEffect(() => {
@@ -290,8 +300,11 @@ export function PopupGesturePanel({
   const settled = useRef(0)
   const atTop = useRef(false)
   const closeRequested = useRef(false)
-  const motionTimer = useRef<ReturnType<typeof setTimeout>>()
-  const motion = useRef<{ target: number; finish?: () => void }>()
+  const motion = useRef<{
+    target: number
+    finish?: () => void
+    timer?: ReturnType<typeof setTimeout>
+  }>()
   const lifecycle = useRef({ afterShow, afterClose, onReachTopChange })
   lifecycle.current = { afterShow, afterClose, onReachTopChange }
 
@@ -309,6 +322,10 @@ export function PopupGesturePanel({
       const height = direct ? next : Math.max(base, next)
       setVisibleHeight(height)
     }
+    reportTop(next)
+  }
+
+  function reportTop(next: number) {
     const nextAtTop = expandable && next >= full - popupScrollTolerance
     if (atTop.current !== nextAtTop) {
       atTop.current = nextAtTop
@@ -316,56 +333,58 @@ export function PopupGesturePanel({
     }
   }
 
-  function cancelMotionTimer() {
-    if (motionTimer.current !== undefined) {
-      clearTimeout(motionTimer.current)
-      motionTimer.current = undefined
-    }
+  function clearMotion() {
+    const active = motion.current
+    if (active && active.timer !== undefined) clearTimeout(active.timer)
+    motion.current = undefined
+  }
+
+  function interruptMotion() {
+    clearMotion()
+    setTransitionTarget(undefined)
   }
 
   function finishMotion() {
     const active = motion.current
-    if (active) {
-      cancelMotionTimer()
-      motion.current = undefined
-      setTransitionTarget(undefined)
-      setDragLock('none')
-      setSwipeHeight(undefined)
-      active.finish?.()
-    }
+    if (!active) return
+    interruptMotion()
+    setBodyLock(undefined)
+    active.finish?.()
+  }
+
+  function scrollTo(top: number, animated = false) {
+    scroll.current?.scrollTo({ top, animated })
   }
 
   function move(target: number, animate: boolean, finish?: () => void) {
-    cancelMotionTimer()
+    clearMotion()
     motion.current = { target, finish }
     const animated = animate && duration > 0 && !near(target, offset.current)
-    if (direct && animated) {
-      setTransitionTarget(target)
-      motionTimer.current = setTimeout(() => {
-        publish(target)
-        finishMotion()
-      }, duration)
-      return
-    }
-    scroll.current?.scrollTo({ top: target, animated })
     if (!animated) {
+      if (!direct) scrollTo(target)
       publish(target)
       finishMotion()
-    } else {
-      // Some Dynamic versions omit the final scroll event.
-      motionTimer.current = setTimeout(() => {
-        scroll.current?.scrollTo({ top: target, animated: false })
+      return
+    }
+    if (direct) setTransitionTarget(target)
+    // iOS 通常由原生滚动结束动画，缺少末帧时再校正到目标位置。
+    motion.current.timer = setTimeout(
+      () => {
+        if (!direct) scrollTo(target)
         publish(target)
         finishMotion()
-      }, duration + 80)
-    }
+      },
+      direct ? duration : duration + 80
+    )
+    if (!direct) scrollTo(target, true)
   }
 
   const commands = useRef(move)
   commands.current = move
   const shown = useRef(false)
   const hasMounted = useRef(visible)
-  const layoutHeight = swipeHeight ?? visibleHeight
+  const layoutHeight =
+    bodyLock && bodyLock !== 'drag' ? bodyLock.height : visibleHeight
   const measuring = visible && !measured
   // 自然内容高度独立于面板的停靠高度。展开时才让正文填满可见区域。
   const natural =
@@ -409,7 +428,7 @@ export function PopupGesturePanel({
               measuring ||
               (valid &&
                 !motion.current &&
-                drag.current === 'idle' &&
+                !dragging.current &&
                 !near(next, settled.current))
             ) {
               setMeasurement({ key: measurementKey, height: next })
@@ -442,12 +461,12 @@ export function PopupGesturePanel({
     let active = true
     touch.current = undefined
     setTransitionTarget(undefined)
-    drag.current = 'idle'
+    dragging.current = false
     closeRequested.current = false
-    setPauseSurface(false)
+    setSurface(undefined)
     if (visible && measured) {
-      setDragLock('none')
-      setSwipeHeight(undefined)
+      setNativeEnd(undefined)
+      setBodyLock(undefined)
       settled.current = base
       if (shown.current) {
         commands.current(base, false)
@@ -477,8 +496,8 @@ export function PopupGesturePanel({
     }
     return () => {
       active = false
-      cancelMotionTimer()
-      motion.current = undefined
+      touch.current = undefined
+      clearMotion()
     }
   }, [visible, measured, base, expansionEnabled])
 
@@ -487,17 +506,30 @@ export function PopupGesturePanel({
     const value = event.detail?.scrollTop
     // A bubbling scroll from the business ScrollView never moves the panel.
     if (
-      (target?.id && target.id !== surfaceId) ||
-      (target?.uid != null &&
-        currentTarget?.uid != null &&
-        target.uid !== currentTarget.uid)
+      target &&
+      ((target.id && target.id !== surfaceId) ||
+        (target.uid != null &&
+          currentTarget &&
+          currentTarget.uid != null &&
+          target.uid !== currentTarget.uid))
     ) {
       return undefined
     }
-    if (typeof value === 'number' && Number.isFinite(value)) {
+    if (value != null && Number.isFinite(value)) {
       return Math.max(0, Math.min(surfaceHeight, value))
     }
     return undefined
+  }
+
+  // Android、鸿蒙以 scrollTop 驱动原生回位。先同步手指松开位置，
+  // 再下发停靠点，避免连续两次设置相同 scrollTop 被渲染器忽略。
+  useEffect(() => {
+    if (nativeEnd != null && visible) setNativeEnd(undefined)
+  }, [nativeEnd, visible])
+
+  // iOS 的原生位置就是面板高度。另两端相对停靠点计算位移。
+  function panelPosition(top: number) {
+    return direct ? settled.current + top - surfaceHeight : top
   }
 
   function handleScroll(event: ScrollEvent) {
@@ -506,27 +538,40 @@ export function PopupGesturePanel({
       return
     }
     const track = touch.current
-    // Only native panel drags and animations consume native scroll feedback.
-    if (track?.kind === 'side' || (track?.body && !motion.current)) return
     if (
-      track?.kind === 'vertical' &&
-      !track.owner &&
-      !track.release &&
-      !motion.current &&
-      !near(next, track.startOffset)
+      track &&
+      track.release === undefined &&
+      track.end?.stopped &&
+      !near(track.end.top, next)
     ) {
-      track.owner = 'panel'
-      commitOwnership(() => setDragLock('disabled'))
+      track.end = undefined
     }
-    if (
-      phase === 'open' &&
-      visible &&
-      !motion.current &&
-      (drag.current === 'idle' || drag.current === 'stopped') &&
-      track?.kind === 'vertical' &&
-      !near(next, offset.current)
-    ) {
-      drag.current = 'dragging'
+    // 嵌套下拉期间只报告触顶变化，保持正文视口尺寸不变。
+    if (direct) {
+      if (open && !motion.current && (!track || track.nested)) {
+        reportTop(panelPosition(next))
+      }
+      return
+    }
+    if (track?.nested && !motion.current) {
+      offset.current = next
+      reportTop(next)
+      return
+    }
+    if (track && track.kind === 'side') return
+    if (track && !motion.current) {
+      if (track.body) return
+      if (open && track.kind === 'vertical') {
+        if (
+          !track.owner &&
+          track.release === undefined &&
+          !near(next, track.startOffset)
+        ) {
+          track.owner = 'panel'
+          commitOwnership(() => setBodyLock('drag'))
+        }
+        if (!near(next, offset.current)) dragging.current = true
+      }
     }
     publish(next)
     if (motion.current && near(next, motion.current.target)) {
@@ -545,26 +590,27 @@ export function PopupGesturePanel({
   }
 
   function settleVertical() {
-    if (
-      phase !== 'open' ||
-      !visible ||
-      drag.current === 'idle' ||
-      closeRequested.current
-    ) {
-      return
-    }
-    drag.current = 'idle'
+    if (!open || closeRequested.current) return
     const track = touch.current
+    dragging.current = false
     touch.current = undefined
+    const end = track && track.end
+    const nested = track && track.nested
+    const position = end ? panelPosition(end.top) : offset.current
+    if (nested && end) {
+      if (!direct) offset.current = position
+      if (settled.current - position <= popupScrollTolerance) return
+      if (direct) setNativeEnd(end.top)
+    }
     const pullSpeed =
-      track?.canFlick && track.release
+      track && track.canFlick && track.release && track.release !== 'cancel'
         ? getPopupPullSpeed(track.samples, track.release, scale)
         : undefined
     const target = settlePopupDrag({
       base,
       settled: settled.current,
       full,
-      offset: offset.current,
+      offset: position,
       scale,
       expandable,
       expandableBounce,
@@ -573,53 +619,84 @@ export function PopupGesturePanel({
     })
     if (target === 0) {
       requestClose('pull')
-    } else {
+    } else if (!direct || !nested || target !== settled.current) {
       settled.current = target
       move(target, true)
     }
   }
 
-  // A tap must not interrupt an in-flight snap. Only a confirmed drag owns motion.
-  function interruptMotion() {
-    cancelMotionTimer()
-    motion.current = undefined
-    setTransitionTarget(undefined)
-  }
-
   function handleDragStart(event: ScrollEvent) {
     const next = readOffset(event)
-    if (
-      phase === 'open' &&
-      visible &&
-      next !== undefined &&
-      !touch.current?.body &&
-      touch.current?.kind !== 'blocked' &&
-      touch.current?.kind !== 'side'
+    if (next === undefined || !open) return
+    const track = touch.current
+    if (track && track.nested) {
+      if (surface === 'paused') return
+    } else if (
+      direct ||
+      (track &&
+        (track.body || track.kind === 'blocked' || track.kind === 'side'))
     ) {
-      interruptMotion()
-      drag.current = 'dragging'
-      publish(next)
+      return
+    }
+    interruptMotion()
+    dragging.current = true
+    if (!track || !track.nested) publish(next)
+  }
+
+  // 松手决定速度，原生终点决定位移。两个事件可以按任意顺序到达。
+  function finishTouch(track: TouchTrack) {
+    const { end, release } = track
+    if (!end || release === undefined) return
+    if (end.stopped && track.nested) {
+      // 回弹的 scrollEnd 可能落在下一次轻点中，只有本次发生拖动才能采信。
+      if (release === 'cancel') return
+      const dragged =
+        dragging.current ||
+        track.owner ||
+        (release && release.y - track.start.y >= popupGestureSlop * scale)
+      if (!dragged) return
+      // scrollEnd 也可能是手指中途停住。等本轮原生事件派发完，优先使用 dragEnd。
+      Taro.nextTick(() => {
+        if (touch.current === track && track.end === end) settleVertical()
+      })
+    } else {
+      settleVertical()
     }
   }
 
   function finishVerticalDrag(event: ScrollEvent, stopped = false) {
     const next = readOffset(event)
+    const track = touch.current
     if (
-      drag.current === 'idle' ||
-      drag.current === 'ended' ||
-      touch.current?.body ||
-      next === undefined
+      next === undefined ||
+      !open ||
+      (track && track.end && !track.end.stopped)
     ) {
       return
     }
-    publish(next)
-    // A scroll stop can precede touchEnd and dragEnd. Further movement
-    // invalidates this provisional endpoint while the finger is still down.
-    drag.current = stopped ? 'stopped' : 'ended'
-    // The native drag and JS touch can finish in either order.
-    if (!touch.current || touch.current.release) {
-      settleVertical()
+    if (!track || !track.nested) {
+      if (direct) {
+        // 只校正 Android 的原生惯性。鸿蒙会在回弹中上报松手位置。
+        if (
+          android &&
+          stopped &&
+          !track &&
+          !motion.current &&
+          !near(next, surfaceHeight)
+        ) {
+          setNativeEnd(next)
+        }
+        return
+      }
+      if (!dragging.current || (track && track.body)) return
+      publish(next)
     }
+    if (!track) {
+      settleVertical()
+      return
+    }
+    track.end = { top: next, stopped }
+    finishTouch(track)
   }
 
   function handleScrollEnd(event: ScrollEvent) {
@@ -638,9 +715,9 @@ export function PopupGesturePanel({
       const track = touch.current
       if (!track) return
       touch.current = undefined
-      drag.current = 'idle'
-      setPauseSurface(false)
-      if (direct) setDragLock('none')
+      dragging.current = false
+      setSurface(undefined)
+      if (direct) setBodyLock(undefined)
       if (
         track.kind === 'side' ||
         track.kind === 'pull' ||
@@ -665,73 +742,92 @@ export function PopupGesturePanel({
       cancelTouch()
       return
     }
-    if (
-      phase !== 'open' ||
-      !visible ||
-      closeRequested.current ||
-      event.touches.length !== 1
-    ) {
+    if (!open || closeRequested.current || event.touches.length !== 1) {
       return
     }
     if (direct && motion.current) {
       publish(motion.current.target)
       finishMotion()
     }
-    if (touch.current && !touch.current.release) {
+    const previous = touch.current
+    if (previous && previous.release === undefined) {
       // A fresh pointer supersedes an unfinished drag. Do not start a
       // return animation underneath the new Android gesture.
       cancelTouch(!direct)
-    } else if (drag.current !== 'idle') {
+    } else if (previous?.nested) {
+      dragging.current = false
+    } else if (dragging.current) {
       settleVertical()
     }
     if (closeRequested.current) {
       return
     }
     if (bodyLocked && !motion.current) {
-      setDragLock('none')
-      setSwipeHeight(undefined)
+      setBodyLock(undefined)
     }
     const point = event.touches[0]
     const start = sample(point, event.timeStamp)
-    const origin = readTouchOrigin(event, bodyOffsets.current.nodes)
+    const inSwipeArea =
+      closeOnSwipeRight && start.x >= 0 && start.x < viewport.width / 2
+    const {
+      body: list,
+      horizontal,
+      unmanaged,
+    } = readTouchOrigin(
+      event,
+      bodyOffsets.current.nodes,
+      inSwipeArea && platform === 'harmony'
+    )
     // A header drag has no scroll-view ancestor. Snapshot the body before
     // movement so reaching the top mid-gesture never enables a flick.
     const canFlick =
       closeOnPullDown &&
       near(settled.current, base) &&
-      !origin.unmanaged &&
-      !origin.horizontal &&
-      (origin.body
-        ? origin.body.backward && origin.body.top <= popupScrollTolerance
-        : Array.from(bodyOffsets.current.tops.values()).every(
+      !unmanaged &&
+      (list
+        ? list.backward && list.top <= popupScrollTolerance
+        : !horizontal &&
+          Array.from(bodyOffsets.current.tops.values()).every(
             (top) => top <= popupScrollTolerance
           ))
     let kind: TouchTrack['kind'] = 'vertical'
-    if (closeOnSwipeRight && start.x >= 0 && start.x < viewport.width / 2) {
+    if (inSwipeArea && !horizontal) {
       kind = 'pending'
-    } else if (origin.horizontal || (direct && origin.unmanaged)) {
+    } else if ((horizontal && !list) || (direct && unmanaged)) {
       kind = 'blocked'
     }
+    const transfer = !!(
+      list?.backward &&
+      (closeOnPullDown || settled.current > base + popupScrollTolerance)
+    )
     touch.current = {
+      nested: transfer,
       id: point.identifier,
       canFlick,
-      body: origin.body,
-      unmanaged: direct && (origin.unmanaged || origin.horizontal),
+      body: list,
+      unmanaged: direct && unmanaged,
       kind,
       start,
       startOffset: offset.current,
       samples: [start],
     }
-    // Nested lists never transfer a native drag mid-touch. A fresh drag
-    // from a boundary drives the same surface as a side swipe.
-    if (!direct && (kind !== 'vertical' || origin.body)) {
-      commitOwnership(() => setPauseSurface(true))
+    if (native) {
+      // iOS 本身就用外层滚动控制高度。在正文拖动期间把上限收至当前
+      // 停靠点，反向优先复位，余量交给正文，不提前展开。
+      const pause = !transfer && (direct || kind !== 'vertical' || !!list)
+      commitOwnership(() => {
+        if (pause) setSurface('paused')
+        else
+          setSurface(
+            !direct && transfer ? { dock: settled.current } : undefined
+          )
+      })
     }
   }
 
   function follow(target: number) {
     if (!near(target, offset.current)) {
-      scroll.current?.scrollTo({ top: target, animated: false })
+      scrollTo(target)
       publish(target)
     }
   }
@@ -751,7 +847,8 @@ export function PopupGesturePanel({
     }
     const point = event.touches[0]
     if (point.identifier !== track.id) return
-    if (track.owner === 'body' || track.kind === 'blocked') return
+    if (track.release !== undefined || track.kind === 'blocked') return
+    if (track.end?.stopped) track.end = undefined
     const current = sample(point, event.timeStamp)
     if (track.canFlick || track.kind === 'side') {
       track.samples.push(current)
@@ -762,28 +859,25 @@ export function PopupGesturePanel({
         track.samples.shift()
       }
     }
-    if (track.owner === 'panel') return
+    if (track.owner) return
     const dx = current.x - track.start.x
     const dy = current.y - track.start.y
     const slop = popupGestureSlop * scale
     if (track.kind === 'vertical' || track.kind === 'pending') {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < slop) return
-      if (track.kind === 'pending' && isPopupRightSwipe(dx, dy)) {
-        drag.current = 'idle'
-        interruptMotion()
-        track.kind = 'side'
+      const side = track.kind === 'pending' && isPopupRightSwipe(dx, dy)
+      if (side) {
         track.samples = [track.start, current]
-        commitOwnership(() => setSwipeHeight(track.startOffset))
       } else if (track.unmanaged) {
         track.kind = 'blocked'
         return
       } else if (track.body || direct) {
-        // Native overscroll can change scrollTop before direction locks.
-        // Only the touch-start position decides whether this drag can exit.
+        // 从正文底部重新起手才允许展开，下拉和反向回位由原生嵌套滚动处理。
         const canExpand =
           expandable && track.startOffset < full - popupScrollTolerance
         const canLower =
-          closeOnPullDown || track.startOffset > base + popupScrollTolerance
+          !track.body &&
+          (closeOnPullDown || track.startOffset > base + popupScrollTolerance)
         // The lower edge combines three independently rounded layout values.
         const bottomTolerance = 3 * popupScrollTolerance
         const list = track.body
@@ -794,38 +888,35 @@ export function PopupGesturePanel({
                 (list.forward &&
                   list.remaining !== undefined &&
                   list.remaining <= bottomTolerance))
-            : canLower &&
-              (!list || (list.backward && list.top <= popupScrollTolerance))
+            : canLower
         if (!outward || Math.abs(dx) >= Math.abs(dy)) {
           track.owner = 'body'
           track.kind = 'vertical'
           return
         }
-        interruptMotion()
-        track.kind = 'pull'
-        drag.current = 'dragging'
-        const clamp =
-          platform === 'android' &&
-          dy > 0 &&
-          list &&
-          list.top <= popupScrollTolerance
-        commitOwnership(() =>
-          setDragLock(clamp ? { range: list.path } : 'disabled')
-        )
       } else if (track.kind === 'vertical') return
       else {
         // Native scrolling can start before the first JS move reaches us.
         track.kind = 'vertical'
-        commitOwnership(() => setPauseSurface(false))
+        commitOwnership(() => setSurface(undefined))
         if (
           !motion.current &&
-          drag.current === 'idle' &&
+          !dragging.current &&
           !near(offset.current, track.startOffset)
         ) {
-          drag.current = 'dragging'
+          dragging.current = true
         }
         return
       }
+      interruptMotion()
+      track.nested = false
+      track.end = undefined
+      track.kind = side ? 'side' : 'pull'
+      dragging.current = !side
+      commitOwnership(() => {
+        setSurface('paused')
+        setBodyLock(side ? { height: track.startOffset } : 'drag')
+      })
     }
     if (track.kind === 'pull') {
       followPull(track, point.pageY)
@@ -836,32 +927,32 @@ export function PopupGesturePanel({
 
   function endTouch(event: ITouchEvent) {
     const track = touch.current
+    if (!track || track.release !== undefined) return
     const point = event.changedTouches.find(
-      (item) => item.identifier === track?.id
+      (item) => item.identifier === track.id
     )
-    if (!track) return
-    if (!point) {
-      if (direct && !event.touches?.length) cancelTouch()
+    if (!point && event.touches?.length) return
+    const release = point ? sample(point, event.timeStamp) : null
+    if (track.nested || (!direct && track.kind === 'vertical' && !track.body)) {
+      track.release = release
+      setSurface(undefined)
+      finishTouch(track)
       return
     }
-    const release = sample(point, event.timeStamp)
+    if (!release) {
+      cancelTouch()
+      return
+    }
+    setSurface(undefined)
     if (track.kind === 'pull') {
       track.release = release
-      if (direct) setDragLock('none')
-      if (Number.isFinite(point.pageY)) followPull(track, point.pageY)
-      setPauseSurface(false)
+      if (direct) setBodyLock(undefined)
+      if (Number.isFinite(release.y)) followPull(track, release.y)
       settleVertical()
       return
     }
-    if (!direct && track.kind === 'vertical' && !track.body) {
-      track.release = release
-      if (drag.current === 'ended' || drag.current === 'stopped')
-        settleVertical()
-      return
-    }
     touch.current = undefined
-    drag.current = 'idle'
-    setPauseSurface(false)
+    dragging.current = false
     if (track.kind === 'side') {
       const recent = track.samples.find(
         ({ time }) =>
@@ -907,23 +998,48 @@ export function PopupGesturePanel({
     onTouchStart: startTouch as CommonEventFunction,
     onTouchMove: moveTouch as CommonEventFunction,
     onTouchEnd: endTouch as CommonEventFunction,
-    onTouchCancel: () => cancelTouch(),
+    onTouchCancel: () => {
+      // 原生接管不是松手，不能把中途的 scrollEnd 当成终点。
+      const track = touch.current
+      if (!track || track.release !== undefined) return
+      if (android && track.nested && (dragging.current || track.end)) {
+        track.release = 'cancel'
+        finishTouch(track)
+        return
+      }
+      cancelTouch()
+    },
   }
-  const nativeSurface: NativeSurfaceProps | undefined = direct
-    ? undefined
-    : {
-        ref: setScroll,
-        scrollY: vertical && !pauseSurface,
+  const nativeSurface = !native
+    ? { scrollY: false }
+    : ({
+        ...(!direct
+          ? { ref: setScroll }
+          : {
+              scrollTop:
+                measuring || phase === 'hidden'
+                  ? 0
+                  : (nativeEnd ?? surfaceHeight),
+              scrollWithAnimation:
+                phase === 'open' && duration > 0 && nativeEnd == null,
+            }),
+        scrollY:
+          vertical &&
+          surface !== 'paused' &&
+          (!direct || closeOnPullDown || layoutHeight > base),
         bounces: false,
         showScrollbar: false,
         version: 'v2',
         passthroughMode: 'blank-only',
-        scrollInertia: false,
-        onScroll: handleScroll,
+        scrollInertia: android ? undefined : false,
+        onScroll:
+          !direct || (expandable && onReachTopChange)
+            ? handleScroll
+            : undefined,
         onDragStart: handleDragStart,
         onDragEnd: finishVerticalDrag,
         onScrollEnd: handleScrollEnd,
-      }
+      } satisfies NativeSurfaceProps)
   const surfaceMotion = direct
     ? {
         transform: `translateY(${length(surfaceHeight - (transitionTarget ?? visibleHeight))})`,
@@ -954,7 +1070,7 @@ export function PopupGesturePanel({
   } as const
   const panel = (
     <>
-      {direct && top && phase !== 'hidden' && visibleHeight > 0 && (
+      {!native && top && phase !== 'hidden' && visibleHeight > 0 && (
         <View
           className="nut-popup-gesture-top"
           style={{ ...frame, bottom: length(surfaceHeight) }}
@@ -962,7 +1078,7 @@ export function PopupGesturePanel({
           {top}
         </View>
       )}
-      <Surface
+      <ScrollView
         id={surfaceId}
         className="nut-popup-gesture-surface"
         style={{
@@ -972,15 +1088,12 @@ export function PopupGesturePanel({
             : length(measuring ? full : viewportHeight),
           opacity: measuring || phase === 'hidden' ? 0 : 1,
           display: !visible && phase === 'hidden' ? 'none' : undefined,
-          pointerEvents: visible && phase === 'open' ? 'auto' : 'none',
+          pointerEvents: open ? 'auto' : 'none',
         }}
         {...nativeSurface}
-        onTouchStart={stopTouch}
-        onTouchMove={stopTouch}
-        onTouchEnd={stopTouch}
-        onTouchCancel={stopTouch}
+        {...stopTouches}
       >
-        {!direct && !measuring && (
+        {native && !measuring && (
           <View
             id={spacerId}
             className={
@@ -1000,7 +1113,11 @@ export function PopupGesturePanel({
           className={`${className} nut-popup-gesture-panel`}
           style={{
             ...panelStyle,
-            height: measuring ? windowLength(height) : length(surfaceHeight),
+            height: measuring
+              ? windowLength(height)
+              : length(
+                  surface && surface !== 'paused' ? surface.dock : surfaceHeight
+                ),
             minHeight: measuring ? contentMin : undefined,
             // Resolve caller constraints once, during measurement. The native
             // scroll extent must then equal the full travel of the surface.
@@ -1033,7 +1150,7 @@ export function PopupGesturePanel({
             </View>
           </View>
         </View>
-      </Surface>
+      </ScrollView>
     </>
   )
 
@@ -1047,17 +1164,14 @@ export function PopupGesturePanel({
           display: !visible && phase === 'hidden' ? 'none' : undefined,
           pointerEvents: visible ? ('auto' as const) : ('none' as const),
         },
-        onTouchStart: stopTouch,
-        onTouchMove: stopTouch,
-        onTouchEnd: stopTouch,
-        onTouchCancel: stopTouch,
+        ...stopTouches,
         onClick(event: ITouchEvent) {
           const target = event.target.id
           const gap =
             (expandable || nativeTop) &&
             offset.current < full - popupScrollTolerance &&
             (target === surfaceId || target === spacerId)
-          if (visible && phase === 'open' && (target === rootId || gap)) {
+          if (open && (target === rootId || gap)) {
             onMaskClick?.(event)
           }
         },
