@@ -648,10 +648,9 @@ export function PopupGesturePanel({
     const { end, release } = track
     if (!end || release === undefined) return
     if (end.stopped && track.nested) {
-      // 回弹的 scrollEnd 可能落在下一次轻点中，只有本次发生拖动才能采信。
       if (release === 'cancel') return
+      // Android 轻点也会派发 dragStart。只有本次触摸确实移动，才能排除上次回弹的 scrollEnd。
       const dragged =
-        dragging.current ||
         track.owner ||
         (release && release.y - track.start.y >= popupGestureSlop * scale)
       if (!dragged) return

@@ -1425,25 +1425,30 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  test('a late scrollEnd during a new tap does not repeat a rejected pull', () => {
-    const guard = vi.fn(() => false)
-    const { panel, events, scroll } = openPanel(
-      { onCloseOnPullDown: guard, animated: true, duration: 250 },
-      'harmony'
-    )
-    const body = panel.querySelector('#body')!
-    pullEvent(body, 'touchStart', 0, 100)
-    pullEvent(body, 'touchMove', 150, 500)
-    pullEvent(body, 'touchEnd', 150, 600)
-    act(() => events.onDragEnd(scroll(250)))
-    expect(guard).toHaveBeenCalledTimes(1)
+  test.each(['android', 'harmony'])(
+    '%s ignores a late scrollEnd during a new tap after a rejected pull',
+    (platform) => {
+      const guard = vi.fn(() => false)
+      const { panel, events, scroll } = openPanel(
+        { onCloseOnPullDown: guard, animated: true, duration: 250 },
+        platform
+      )
+      const body = panel.querySelector('#body')!
+      pullEvent(body, 'touchStart', 0, 100)
+      pullEvent(body, 'touchMove', 150, 500)
+      pullEvent(body, 'touchEnd', 150, 600)
+      act(() => events.onDragEnd(scroll(250)))
+      expect(guard).toHaveBeenCalledTimes(1)
 
-    pullEvent(body, 'touchStart', 0, 650)
-    act(() => events.onScrollEnd(scroll(250)))
-    pullEvent(body, 'touchEnd', 2, 720)
-    act(() => vi.runAllTimers())
-    expect(guard).toHaveBeenCalledTimes(1)
-  })
+      pullEvent(body, 'touchStart', 0, 650)
+      if (platform === 'android') act(() => events.onDragStart(scroll(400)))
+      act(() => events.onScrollEnd(scroll(250)))
+      pullEvent(body, 'touchEnd', 2, 720)
+      act(() => vi.runAllTimers())
+      act(() => events.onDragEnd(scroll(400)))
+      expect(guard).toHaveBeenCalledTimes(1)
+    }
+  )
 
   test('Android touchCancel hands off to native dragging without confirming an intermediate stop', () => {
     const { panel, events, scroll, onClose } = openPanel({}, 'android')
