@@ -799,6 +799,21 @@ type GesturePanelProps = GestureProps & {
   onClick?: (event: ITouchEvent) => void
 }
 
+function readPopupHeight(
+  id: string,
+  onMeasure: (height: number, hostHeight?: number) => void,
+  hostId?: string
+) {
+  const query = Taro.createSelectorQuery()
+  query.select(`#${id}`).boundingClientRect()
+  if (hostId) query.select(`#${hostId}`).boundingClientRect()
+  query.exec(([rect, host]) => onMeasure(Number(rect?.height), host?.height))
+}
+
+function awaitingDirection(track: TouchTrack) {
+  return !track.owner && (track.kind === 'pending' || track.kind === 'vertical')
+}
+
 function PopupGesturePanel({
   touchPlatform,
   lockScroll,
@@ -831,7 +846,6 @@ function PopupGesturePanel({
   const rootId = `${panelId}-root`
   const spacerId = `${panelId}-spacer`
   const surfaceId = `${panelId}-surface`
-  const contentId = `${panelId}-content`
   const web =
     process.env.TARO_ENV === 'h5' ||
     (!popupNativeBuild && !popupMiniBuild && touchPlatform === 'h5')
@@ -864,36 +878,20 @@ function PopupGesturePanel({
   } = style
   const { length, platform, ratio } = viewport
   const scale = viewport.width / 375 || 1
-  const windowLength = (value: React.CSSProperties['height']) => {
-    const pixels = percentageHeight(value, full)
-    return pixels === undefined ? value : length(pixels)
-  }
-
   const preferredHeight = percentageHeight(height, full)
-  const min = minHeight === '' || minHeight == null ? '26%' : minHeight
-  const minimumHeight = heightConstraint(min, full, ratio)
-  const maximumHeight =
-    maxHeight == null || maxHeight === 'none'
-      ? full
-      : heightConstraint(maxHeight, full, ratio)
-  const configuredHeight =
-    preferredHeight !== undefined &&
-    minimumHeight !== undefined &&
-    maximumHeight !== undefined
-      ? Math.min(
-          full,
-          Math.max(1, minimumHeight, Math.min(preferredHeight, maximumHeight))
-        )
-      : undefined
+  // 查询失败时仍需一个可用的停靠点。正常布局以 Panel 实测值为准。
+  const minimumHeight = heightConstraint(minHeight, full, ratio) ?? full * 0.26
+  const maximumHeight = heightConstraint(maxHeight, full, ratio) ?? full
   const fallbackHeight = Math.min(
     full,
-    Math.max(1, minimumHeight ?? full * 0.26, preferredHeight ?? 0)
+    Math.max(1, minimumHeight, Math.min(preferredHeight ?? 0, maximumHeight))
   )
 
   const measurementKey = [
     full,
     viewport.width,
     ratio,
+    className,
     width,
     height,
     minHeight,
@@ -901,21 +899,19 @@ function PopupGesturePanel({
     left,
     right,
   ].join('|')
-  const auto = !height || height === 'auto'
-  const measureId = auto ? contentId : panelId
   const [measurement, setMeasurement] = useState<{
     key: string
     height: number
   }>()
   const measured = !measureHost && measurement?.key === measurementKey
-  const base = measured
-    ? measurement.height
-    : (configuredHeight ?? fallbackHeight)
+  const base = measured ? measurement.height : fallbackHeight
   const surfaceHeight = expandable ? full : base
   // H5 和小程序只使用 View 位移。Android、鸿蒙另有原生嵌套滚动层。
   const direct = popupTouchBuild || usesDirectSurface(platform)
   const Surface = touchPlatform ? View : ScrollView
   const android = platform === 'android'
+  const harmonyFrame = platform === 'harmony'
+  const measureOnPress = touchPlatform === 'mini' || harmonyFrame
   const [transitionTarget, setTransitionTarget] = useState<number>()
 
   const [phase, setPhase] = useState<'hidden' | 'opening' | 'open' | 'closing'>(
@@ -992,10 +988,12 @@ function PopupGesturePanel({
 
   // 嵌套正文共用一个原生滚动范围。Android、鸿蒙的显隐与展开仍由
   // transform 控制，原生滚动只负责从当前高度向下的往返。
-  const native =
-    !popupTouchBuild && !touchPlatform && (!direct || paths.size > 0)
-  const nativeTop = native && !!top
-  const viewportHeight = nativeTop ? full : surfaceHeight
+  // Android 关闭旧版 ScrollView 的纵向滚动后会拉伸子节点。保持 v2 的
+  // 纵向布局，只在存在嵌套列表时把直接拖动交给原生层。
+  const native = !popupTouchBuild && !touchPlatform
+  const nativeDrag = native && (!direct || paths.size > 0)
+  const dynamicSurface = native && !harmonyFrame
+  const nativeTop = dynamicSurface && !!top
   const [nativeEnd, setNativeEnd] = useState<number>()
 
   // 只保留当前列表的位置，已移除的列表不能阻止标题区快甩。
@@ -1025,6 +1023,7 @@ function PopupGesturePanel({
 
   useEffect(
     () => () => {
+      touch.current = undefined
       if (atTop.current) lifecycle.current.onReachTopChange?.(false)
     },
     []
@@ -1098,92 +1097,139 @@ function PopupGesturePanel({
   commands.current = move
   const shown = useRef(false)
   const hasMounted = useRef(visible)
+  // 向上吸附时先补齐目标高度，避免位移动画结束前底部露出空隙。
   const layoutHeight =
-    bodyLock && bodyLock !== 'drag' ? bodyLock.height : visibleHeight
+    bodyLock && bodyLock !== 'drag'
+      ? bodyLock.height
+      : Math.max(visibleHeight, transitionTarget ?? 0)
   const measuring = visible && !measured
-  // 自然内容高度独立于面板的停靠高度。展开时才让正文填满可见区域。
-  const natural =
-    auto &&
-    (measuring || !expandable || layoutHeight <= base + popupScrollTolerance)
-  const watchContent =
-    natural &&
-    visible &&
-    phase === 'open' &&
+  // 只在离开初始停靠点向上展开时接管高度。收起、下拉和侧滑保留原始 CSS。
+  const expanded =
+    !measuring && expandable && layoutHeight > base + popupScrollTolerance
+  const watchPanel =
+    open &&
+    measured &&
+    !expanded &&
     !bodyLocked &&
     transitionTarget === undefined
-  const autoChildren = watchContent && children
-  const autoHeader = watchContent && header
-
-  useEffect(() => {
-    if (!measuring && !watchContent) return
-    hasMounted.current = true
-    let active = true
-    Taro.nextTick(() => {
-      if (!active) {
+  // Dynamic 首帧可能只返回默认最小高度。稳定后即使等于最小高度也尊重实测值。
+  const checkMinimum = measuring && dynamicSurface && preferredHeight != null
+  const updateDock = useCallback(
+    (value: number) => {
+      const valid = Number.isFinite(value) && value > 0
+      if (measureHost) {
+        setHostHeight(valid ? Math.min(full, value) : full)
         return
       }
-      const onMeasure = (height?: number) => {
+      const next =
+        valid && !(checkMinimum && near(value, minimumHeight))
+          ? Math.min(full, value)
+          : fallbackHeight
+      if (
+        measuring ||
+        (valid &&
+          !motion.current &&
+          !dragging.current &&
+          !near(next, settled.current))
+      ) {
+        setMeasurement({ key: measurementKey, height: next })
+      }
+    },
+    [
+      measureHost,
+      setHostHeight,
+      full,
+      checkMinimum,
+      minimumHeight,
+      fallbackHeight,
+      measuring,
+      measurementKey,
+    ]
+  )
+
+  // Dynamic onLayout 与手势坐标同单位，只有 SelectorQuery 的 vp 需要换算。
+  const layoutEvents =
+    dynamicSurface && watchPanel
+      ? {
+          onLayout: (event: { detail: { height: number } }) =>
+            updateDock(event.detail?.height),
+        }
+      : undefined
+  const observe = web && typeof ResizeObserver !== 'undefined'
+  const autoChildren = !observe && watchPanel && children
+  const autoHeader = !observe && watchPanel && header
+
+  useEffect(() => {
+    if (!measuring && !watchPanel) return
+    hasMounted.current = true
+    let active = true
+    let observer: ResizeObserver | undefined
+    Taro.nextTick(() => {
+      if (!active) return
+      const onMeasure = (value?: number, hostHeight?: number) => {
         if (!active) return
-        const measuredHeight = Number(height)
-        const valid = Number.isFinite(measuredHeight) && measuredHeight > 0
-        if (measureHost) {
-          setHostHeight(valid ? Math.min(full, measuredHeight) : full)
+        // 鸿蒙首帧可能还未扣除导航栏。同批校验窗口，尺寸变化时放弃旧布局的读数。
+        const available = Math.min(viewport.height, (hostHeight ?? 0) * ratio)
+        if (available > 0 && !near(available, full)) {
+          setHostHeight(available)
           return
         }
-        // Dynamic 的节点尺寸以 vp 返回，停靠点与窗口高度使用同一坐标系。
-        const next =
-          configuredHeight ??
-          (valid
-            ? Math.min(full, measuredHeight * (auto ? ratio : 1))
-            : fallbackHeight)
-        if (
-          measuring ||
-          (valid &&
-            !motion.current &&
-            !dragging.current &&
-            !near(next, settled.current))
-        ) {
-          setMeasurement({ key: measurementKey, height: next })
-        }
+        updateDock(Number(value) * ratio)
       }
-      // H5 的 SelectorQuery 只查当前页面，portal 可以挂载在页面之外。
+      // H5 的 SelectorQuery 无法查到页面之外的 portal。
       if (web) {
-        onMeasure(
-          document.getElementById(measureId)?.getBoundingClientRect().height
-        )
+        const panel = document.getElementById(panelId)
+        const read = () => onMeasure(panel?.getBoundingClientRect().height)
+        if (!measuring && panel && observe) {
+          observer = new ResizeObserver(read)
+          observer.observe(panel)
+        } else read()
       } else {
-        Taro.createSelectorQuery()
-          .select(`#${measureHost ? surfaceId : measureId}`)
-          .boundingClientRect()
-          .exec(([rect]) => onMeasure(rect?.height))
+        readPopupHeight(
+          measureHost ? surfaceId : panelId,
+          onMeasure,
+          harmonyFrame && !measureHost ? surfaceId : undefined
+        )
       }
     })
     return () => {
       active = false
+      observer?.disconnect()
     }
   }, [
     measuring,
-    watchContent,
+    watchPanel,
     web,
+    observe,
     ratio,
     full,
-    measurementKey,
-    measureHost,
+    viewport.height,
     setHostHeight,
+    harmonyFrame,
+    measureHost,
     surfaceId,
-    measureId,
-    auto,
+    panelId,
     autoChildren,
     autoHeader,
-    configuredHeight,
-    fallbackHeight,
+    updateDock,
   ])
 
   // 展开范围变化后，原来的拖动或吸附目标可能失效。已打开的面板只复位，避免重复触发 afterShow。
   const expansionEnabled = visible && expandable
   useEffect(() => {
     let active = true
-    touch.current = undefined
+    const track = touch.current
+    if (
+      measureOnPress &&
+      expansionEnabled &&
+      measured &&
+      track &&
+      awaitingDirection(track)
+    ) {
+      track.startOffset = base
+    } else {
+      touch.current = undefined
+    }
     setTransitionTarget(undefined)
     dragging.current = false
     closeRequested.current = false
@@ -1220,10 +1266,9 @@ function PopupGesturePanel({
     }
     return () => {
       active = false
-      touch.current = undefined
       clearMotion()
     }
-  }, [visible, measured, base, expansionEnabled])
+  }, [visible, measured, base, expansionEnabled, measureOnPress])
 
   // Android、鸿蒙以 scrollTop 驱动原生回位。先同步手指松开位置，
   // 再下发停靠点，避免连续两次设置相同 scrollTop 被渲染器忽略。
@@ -1490,7 +1535,7 @@ function PopupGesturePanel({
       direct,
       // Android 的外层 ScrollView 也会接管标题下拉，不能再用 JS 同时移动面板。
       nativePull:
-        native &&
+        nativeDrag &&
         (origin.body
           ? origin.body.backward
           : android && !origin.horizontal && !origin.unmanaged),
@@ -1502,7 +1547,14 @@ function PopupGesturePanel({
       closeOnPullDown,
     })
     touch.current = track
-    if (native) {
+    // 小程序和鸿蒙没有可靠的尺寸通知。展开前校准子组件独立更新后的高度。
+    if (measureOnPress && expandable && watchPanel) {
+      readPopupHeight(panelId, (value) => {
+        if (touch.current === track && awaitingDirection(track))
+          updateDock(value)
+      })
+    }
+    if (nativeDrag) {
       commitOwnership(() => {
         if (track.nativePull) {
           // iOS 正文拖动时限制上限，反向滑动时先复位，再滚正文。
@@ -1712,7 +1764,6 @@ function PopupGesturePanel({
   }
   const surfaceProps = !native
     ? {
-        ...(!touchPlatform && { scrollY: false }),
         ...(touchPlatform === 'mini' && { catchMove: lockScroll }),
       }
     : ({
@@ -1727,6 +1778,7 @@ function PopupGesturePanel({
                 phase === 'open' && duration > 0 && nativeEnd == null,
             }),
         scrollY:
+          nativeDrag &&
           vertical &&
           surface !== 'paused' &&
           (!direct || closeOnPullDown || layoutHeight > base),
@@ -1743,18 +1795,20 @@ function PopupGesturePanel({
         onDragEnd: finishVerticalDrag,
         onScrollEnd: handleScrollEnd,
       } satisfies NativeSurfaceProps)
-  const surfaceMotion = direct
-    ? {
-        transform: `translateY(${length(surfaceHeight - (transitionTarget ?? visibleHeight))})`,
-        transition: `transform ${transitionTarget === undefined ? 0 : duration}ms cubic-bezier(0, 0, 0.15, 1)`,
-      }
-    : undefined
-  const contentHeight = measuring
-    ? '100%'
-    : length(Math.min(surfaceHeight, Math.max(base, layoutHeight)))
-  const contentMin = windowLength(min)
-  const contentLimit =
-    maximumHeight === full ? length(full) : windowLength(maxHeight)
+  // H5 和小程序收起时由 Flex 贴底，子组件独立更新也不会改变底边位置。
+  const alignBottom = !!touchPlatform && !expanded
+  const frameHeight = !dynamicSurface && !expanded ? base : surfaceHeight
+  const surfaceMotion =
+    direct && !measureHost
+      ? {
+          transform: `translateY(${length(frameHeight - (transitionTarget ?? visibleHeight))})`,
+          transition: `transform ${transitionTarget === undefined ? 0 : duration}ms cubic-bezier(0, 0, 0.15, 1)`,
+        }
+      : undefined
+  // 原生滚动区高度 = 窗口占位 + 真实面板 + 剩余展开距离。
+  // iOS 正文拖动时只允许滚回当前停靠点。
+  const travel = surface && surface !== 'paused' ? surface.dock : surfaceHeight
+  const remaining = travel - Math.max(base, layoutHeight)
   const paddingTop = expandable
     ? Math.max(0, viewport.safeTop - (full - layoutHeight))
     : 0
@@ -1771,12 +1825,46 @@ function PopupGesturePanel({
     position: mask ? 'absolute' : 'fixed',
     ...surfaceMotion,
   } as const
+  const panelContent = (
+    <View
+      id={panelId}
+      ref={web ? panelRef : undefined}
+      ariaRole="dialog"
+      ariaLabel={ariaLabel}
+      className={`${className} nut-popup-gesture-panel`}
+      style={{
+        ...(alignBottom && open && { pointerEvents: 'auto' }),
+        ...panelStyle,
+        ...(harmonyFrame && {
+          position: 'absolute' as const,
+          bottom: expanded ? 'auto' : 0,
+          top: expanded ? 0 : 'auto',
+        }),
+        height: expanded ? length(layoutHeight) : height,
+        minHeight: minHeight === '' ? undefined : minHeight,
+        maxHeight: expanded ? length(full) : maxHeight,
+      }}
+      {...layoutEvents}
+      onClick={onClick}
+      {...touchHandlers}
+    >
+      <View
+        className="nut-popup-gesture-content"
+        style={{
+          paddingTop: paddingTop ? length(paddingTop) : undefined,
+        }}
+      >
+        {header && <View className="nut-popup-gesture-header">{header}</View>}
+        <View className="nut-popup-gesture-body">{body}</View>
+      </View>
+    </View>
+  )
   const panel = (
     <>
       {!native && top && phase !== 'hidden' && visibleHeight > 0 && (
         <View
           className="nut-popup-gesture-top"
-          style={{ ...frame, bottom: length(surfaceHeight) }}
+          style={{ ...frame, bottom: length(frameHeight) }}
         >
           {top}
         </View>
@@ -1786,17 +1874,16 @@ function PopupGesturePanel({
         className="nut-popup-gesture-surface"
         style={{
           ...frame,
-          height: measureHost
-            ? '100%'
-            : length(measuring ? full : viewportHeight),
+          height: harmonyFrame ? '100%' : length(full),
+          justifyContent: alignBottom ? 'flex-end' : undefined,
           opacity: measuring || phase === 'hidden' ? 0 : 1,
           display: !visible && phase === 'hidden' ? 'none' : undefined,
-          pointerEvents: open ? 'auto' : 'none',
+          pointerEvents: open && !alignBottom ? 'auto' : 'none',
         }}
         {...surfaceProps}
         {...stopTouches}
       >
-        {native && !measuring && (
+        {dynamicSurface && !measuring && (
           <View
             id={spacerId}
             className={
@@ -1804,56 +1891,43 @@ function PopupGesturePanel({
                 ? 'nut-popup-gesture-accessory'
                 : 'nut-popup-gesture-spacer'
             }
-            style={{ height: length(viewportHeight) }}
+            style={{ height: length(full) }}
           >
             {nativeTop && top}
           </View>
         )}
-        <View
-          id={panelId}
-          ref={web ? panelRef : undefined}
-          ariaRole="dialog"
-          ariaLabel={ariaLabel}
-          className={`${className} nut-popup-gesture-panel`}
-          style={{
-            ...panelStyle,
-            height: measuring
-              ? windowLength(height)
-              : length(
-                  surface && surface !== 'paused' ? surface.dock : surfaceHeight
-                ),
-            minHeight: measuring ? contentMin : undefined,
-            // Resolve caller constraints once, during measurement. The native
-            // scroll extent must then equal the full travel of the surface.
-            maxHeight: measuring ? contentLimit : length(full),
-          }}
-          onClick={onClick}
-          {...touchHandlers}
-        >
+        {harmonyFrame ? (
+          // 鸿蒙 ScrollView 的内容区没有确定高度。让原占位区包住真实面板，
+          // 用窗口高度解析百分比，顶部外边距保留原生下拉行程。
           <View
-            id={contentId}
-            className="nut-popup-gesture-content"
+            id={spacerId}
             style={{
-              height: natural ? undefined : contentHeight,
-              minHeight: natural ? contentMin : undefined,
-              maxHeight: natural ? contentLimit : undefined,
-              paddingTop: paddingTop ? length(paddingTop) : undefined,
+              position: 'relative',
+              width: '100%',
+              height: measureHost ? 0 : length(full),
+              marginTop: measuring ? 0 : length(surfaceHeight),
+              flexShrink: 0,
             }}
           >
-            {header && (
-              <View className="nut-popup-gesture-header">{header}</View>
+            {top && (
+              <View
+                className="nut-popup-gesture-top"
+                style={{ position: 'absolute', bottom: length(frameHeight) }}
+              >
+                {top}
+              </View>
             )}
-            <View
-              className={
-                natural
-                  ? 'nut-popup-gesture-body'
-                  : 'nut-popup-gesture-body nut-popup-scroll-body'
-              }
-            >
-              {body}
-            </View>
+            {panelContent}
           </View>
-        </View>
+        ) : (
+          panelContent
+        )}
+        {dynamicSurface && expandable && !measuring && remaining > 0 && (
+          <View
+            className="nut-popup-gesture-spacer"
+            style={{ height: length(remaining) }}
+          />
+        )}
       </Surface>
     </>
   )
@@ -1872,7 +1946,7 @@ function PopupGesturePanel({
         onClick(event: ITouchEvent) {
           const target = event.target.id
           const gap =
-            (expandable || nativeTop) &&
+            native &&
             offset.current < full - popupScrollTolerance &&
             (target === surfaceId || target === spacerId)
           if (open && (target === rootId || gap)) {
