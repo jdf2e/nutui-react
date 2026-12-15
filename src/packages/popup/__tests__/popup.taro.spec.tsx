@@ -211,6 +211,86 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
 
+  test('finishes legacy transitions with the latest callbacks after a rerender', () => {
+    vi.useFakeTimers()
+    const afterShow = vi.fn()
+    const afterClose = vi.fn()
+    const popup = (visible: boolean, value: string) => (
+      <Popup
+        visible={visible}
+        position="top"
+        destroyOnClose
+        duration={200}
+        afterShow={() => afterShow(value)}
+        afterClose={() => afterClose(value)}
+      >
+        {value}
+      </Popup>
+    )
+    const { container, rerender } = render(popup(false, '初始'))
+    rerender(popup(true, '打开'))
+    act(() => vi.advanceTimersByTime(100))
+    rerender(popup(true, '已更新'))
+    act(() => vi.advanceTimersByTime(100))
+    expect(afterShow.mock.calls).toEqual([['已更新']])
+
+    rerender(popup(false, '关闭'))
+    act(() => vi.advanceTimersByTime(100))
+    rerender(popup(false, '退场中'))
+    expect(container).toHaveTextContent('退场中')
+    act(() => vi.advanceTimersByTime(100))
+    expect(afterClose.mock.calls).toEqual([['退场中']])
+    expect(container.querySelector('.nut-popup')).toBeNull()
+  })
+
+  test('reopening during exit cancels destruction of the current content', () => {
+    vi.useFakeTimers()
+    const afterClose = vi.fn()
+    const popup = (visible: boolean) => (
+      <Popup
+        visible={visible}
+        destroyOnClose
+        duration={200}
+        afterClose={afterClose}
+      >
+        <input />
+      </Popup>
+    )
+    const { getByRole, rerender } = render(popup(true))
+    const input = getByRole('textbox')
+    rerender(popup(false))
+    act(() => vi.advanceTimersByTime(100))
+    rerender(popup(true))
+    act(() => vi.advanceTimersByTime(200))
+    expect(getByRole('textbox')).toBe(input)
+    expect(afterClose).not.toHaveBeenCalled()
+  })
+
+  test.each([false, true])(
+    'respects destroyOnClose=%s without animation',
+    (destroyOnClose) => {
+      vi.useFakeTimers()
+      const afterClose = vi.fn()
+      const { container, getByRole } = render(
+        <Popup
+          visible
+          animated={false}
+          destroyOnClose={destroyOnClose}
+          afterClose={afterClose}
+        >
+          <input />
+        </Popup>
+      )
+      const input = getByRole('textbox')
+      fireEvent.click(container.querySelector('.nut-overlay')!)
+      act(() => vi.advanceTimersByTime(0))
+      expect(container.querySelector('input')).toBe(
+        destroyOnClose ? null : input
+      )
+      expect(afterClose).toHaveBeenCalledTimes(1)
+    }
+  )
+
   test('should keep Popup-controlled overlay behavior and merge custom styles', () => {
     const overlayClick = vi.fn()
     const onClose = vi.fn()

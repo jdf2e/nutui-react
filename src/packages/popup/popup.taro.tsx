@@ -236,7 +236,6 @@ export const Popup: FunctionComponent<
 
   const [index, setIndex] = useState(zIndex || _zIndex)
   const [innerVisible, setInnerVisible] = useState(visible)
-  const [showChildren, setShowChildren] = useState(true)
 
   const nodeRef = useLockScrollTaro(
     innerVisible && lockScroll && !gesturePanel
@@ -383,9 +382,6 @@ export const Popup: FunctionComponent<
       setInnerVisible(true)
       setIndex((prev) => prev + 1)
     }
-    if (destroyOnClose) {
-      setShowChildren(true)
-    }
     if (!gesturePanel || !notifiedOpen.current) {
       notifiedOpen.current = true
       onOpen?.()
@@ -395,41 +391,35 @@ export const Popup: FunctionComponent<
     innerVisible,
     position,
     resizable,
-    destroyOnClose,
     onOpen,
     nodeRef,
     setInnerVisible,
     setIndex,
-    setShowChildren,
   ])
 
   const close = useCallback(() => {
     if (innerVisible) {
       setInnerVisible(false)
-      if (destroyOnClose && !gesturePanel) {
-        setTimeout(() => {
-          setShowChildren(false)
-        }, transitionDuration)
-      }
       onClose?.()
     }
-  }, [
-    innerVisible,
-    destroyOnClose,
-    gesturePanel,
-    transitionDuration,
-    onClose,
-    setInnerVisible,
-    setShowChildren,
-  ])
+  }, [innerVisible, onClose])
 
-  const openRef = useRef(open)
-  const closeRef = useRef(close)
-  openRef.current = open
-  closeRef.current = close
+  // 保持传给动画组件的回调稳定，避免重新渲染中断动画和退场卸载。
+  const lifecycle = { open, close, afterShow, afterClose }
+  const lifecycleRef = useRef(lifecycle)
+  lifecycleRef.current = lifecycle
+  const handleEntered = useCallback(
+    () => lifecycleRef.current.afterShow?.(),
+    []
+  )
+  const handleExited = useCallback(
+    () => lifecycleRef.current.afterClose?.(),
+    []
+  )
+
   useEffect(() => {
     if (!visible) notifiedOpen.current = false
-    visible ? openRef.current() : closeRef.current()
+    visible ? lifecycleRef.current.open() : lifecycleRef.current.close()
   }, [visible])
 
   useEffect(() => {
@@ -703,13 +693,8 @@ export const Popup: FunctionComponent<
         unmountOnExit={destroyOnClose}
         timeout={Number(transitionDuration)}
         in={innerVisible}
-        onEntered={afterShow}
-        onExited={() => {
-          if (destroyOnClose) {
-            setShowChildren(false)
-          }
-          afterClose && afterClose()
-        }}
+        onEntered={handleEntered}
+        onExited={handleExited}
       >
         <View
           ref={nodeRef}
@@ -731,10 +716,11 @@ export const Popup: FunctionComponent<
         >
           {renderTop()}
           {header}
-          {showChildren && scrollLayout && (
+          {scrollLayout ? (
             <View className="nut-popup-scroll-body">{children}</View>
+          ) : (
+            children
           )}
-          {showChildren && !scrollLayout && children}
         </View>
       </ConfigurableCSSTransition>
     )
