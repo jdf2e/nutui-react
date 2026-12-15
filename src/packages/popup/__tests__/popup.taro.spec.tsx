@@ -44,16 +44,36 @@ vi.mock('@tarojs/taro', () => {
     createSelectorQuery: () => {
       let surface = false
       let content = false
+      const lists: string[] = []
       const query = {
         select: (selector: string) => {
           surface = selector.endsWith('-surface')
           content = selector.endsWith('-content')
           return query
         },
+        selectAll: (selector: string) => {
+          lists.push(selector)
+          return query
+        },
+        fields: () => query,
         boundingClientRect: () => query,
-        exec: (
-          callback: (rects: Array<{ height: number; left: number }>) => void
-        ) => {
+        exec: (callback: (rects: unknown[]) => void) => {
+          if (lists.length) {
+            callback(
+              lists.map((selector) =>
+                Array.from(document.querySelectorAll(selector), (node) =>
+                  selector.endsWith('-end')
+                    ? {
+                        bottom:
+                          systemInfo.listBottom ??
+                          1000 - node.parentElement!.scrollTop,
+                      }
+                    : { height: 300, top: 100, scrollTop: node.scrollTop }
+                )
+              )
+            )
+            return
+          }
           callback([
             {
               height: surface
@@ -120,7 +140,8 @@ const { MockView, MockScroll, scrollHandlers } = vi.hoisted(() => {
           id,
           className,
           onClick: handlers.onClick,
-          onTouchStart: handlers.onTouchStart,
+          // Taro React H5 ScrollView does not forward touchstart to its div.
+          onTouchStart: handlers.omitStart ? undefined : handlers.onTouchStart,
           onTouchMove: handlers.onTouchMove,
           'data-bounces': String(bounces),
           'data-scroll-y': String(scrollY),
@@ -374,6 +395,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
 
   test('defers auto measurement until a drag settles', () => {
     const { panel, update, surface } = openPanel({}, 'android')
+    update({}, '加载中')
     pullEvent(panel, 'touchStart', 0, 100)
     pullEvent(panel, 'touchMove', 60, 300)
     ;(Taro as any).__setMockSystemInfo({ contentRectHeight: 540 })
@@ -576,16 +598,16 @@ describe('Popup Taro Component & Duo Adaptation', () => {
   })
 
   test('hands a vertical edge drag to the native panel and ignores duplicate releases', () => {
-    const { panel, events, scroll, onClose } = openPanel({
+    const { panel, surface, events, scroll, onClose } = openPanel({
       closeOnSwipeRight: true,
     })
     const finger = { identifier: 1, pageX: 20, pageY: 50 }
     fireEvent.touchStart(panel, { touches: [finger] })
-    act(() => {
-      events.onDragStart(scroll(400))
-    })
+    // iOS 不会为按下时被禁用的 ScrollView 补发本次原生拖动。
+    expect(surface).toHaveAttribute('data-scroll-y', 'true')
     fireEvent.touchMove(panel, { touches: [{ ...finger, pageY: 200 }] })
     act(() => {
+      events.onDragStart(scroll(400))
       events.onScroll(scroll(260))
       events.onDragEnd(scroll(260))
     })
@@ -647,7 +669,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     const body = container.querySelector('#body')!
     const finger = { identifier: 1, pageX: 20, pageY: 50 }
     fireEvent.touchStart(panel, { touches: [finger] })
-    expect(surface).toHaveAttribute('data-scroll-y', 'false')
+    expect(surface).toHaveAttribute('data-scroll-y', 'true')
     fireEvent.touchMove(panel, { touches: [{ ...finger, pageX: 29 }] })
     expect(body).toHaveAttribute('data-scroll-y', 'true')
     fireEvent.touchMove(panel, { touches: [{ ...finger, pageX: 150 }] })
@@ -919,7 +941,8 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     }
   )
 
-  test('ignores non-Dynamic gesture props', () => {
+  test('ignores gesture props on RN', () => {
+    ;(Taro as any).__setMockSystemInfo({ env: 'RN' })
     const { container } = render(
       <Popup
         visible
@@ -1258,7 +1281,264 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     })
     Object.defineProperty(event, 'timeStamp', { value: time })
     fireEvent(target, event)
+    return event
   }
+
+  function openTouchPanel(
+    props: Partial<React.ComponentProps<typeof Popup>> = {}
+  ) {
+    return openPanel({ style: { height: '50%' }, ...props })
+  }
+
+  test('H5 measures a portal outside the Taro page', () => {
+    vi.useFakeTimers()
+    ;(Taro as any).__setMockSystemInfo({ env: 'WEB', windowHeight: 800 })
+    const { baseElement } = render(
+      <Popup
+        visible
+        position="bottom"
+        portal={document.body}
+        closeOnPullDown
+        animated={false}
+        style={{ height: '320px' }}
+      >
+        正文
+      </Popup>
+    )
+    const panel = baseElement.querySelector('.nut-popup-gesture-panel')!
+    vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({
+      height: 320,
+    } as DOMRect)
+    act(() => {
+      vi.runAllTimers()
+    })
+    act(() => {
+      vi.runAllTimers()
+    })
+    expect(panel).toHaveAttribute('data-height', '320px')
+  })
+
+  test.each(['WEB', 'WEAPP', 'ALIPAY', 'JD'])(
+    '%s uses pixels, handles edge swipes and respects the close guard',
+    (env) => {
+      ;(Taro as any).__setMockSystemInfo({ env, lengthScaleRatio: 3 })
+      const guard = vi.fn().mockReturnValueOnce(false).mockReturnValue(true)
+      const { panel, surface, onClose } = openTouchPanel({
+        closeOnPullDown: false,
+        closeOnSwipeRight: true,
+        onCloseOnSwipeRight: guard,
+      })
+      expect(panel).toHaveAttribute('data-height', '400px')
+      const body = panel.querySelector('#body')!
+      for (const allowed of [false, true]) {
+        pullEvent(body, 'touchStart', 0, 100, 15)
+        const move = pullEvent(body, 'touchMove', -5, 300, 180)
+        expect(surface.style.transform).toBe('translateY(155px)')
+        if (env === 'WEB') expect(move.defaultPrevented).toBe(true)
+        else expect(body).toHaveAttribute('data-scroll-y', 'false')
+        pullEvent(body, 'touchEnd', -5, 400, 180)
+        expect(onClose).toHaveBeenCalledTimes(Number(allowed))
+      }
+      expect(guard).toHaveBeenCalledTimes(2)
+    }
+  )
+
+  test.each(['WEB', 'WEAPP'])(
+    '%s reserves horizontal lists for the child and keeps plain scrollY handoff',
+    (env) => {
+      ;(Taro as any).__setMockSystemInfo({ env })
+      const { panel, update, onClose } = openTouchPanel({
+        closeOnSwipeRight: true,
+      })
+      update({}, <ScrollView id="list" scrollX />)
+      const list = panel.querySelector('#list')!
+      pullEvent(list, 'touchStart', 0, 10, 20)
+      pullEvent(list, 'touchMove', 5, 210, 220)
+      pullEvent(list, 'touchEnd', 5, 250, 220)
+      expect(onClose).not.toHaveBeenCalled()
+
+      update({}, <ScrollView id="list" scrollY />)
+      const vertical = panel.querySelector('#list')!
+      pullEvent(vertical, 'touchStart', 0, 400)
+      pullEvent(vertical, 'touchMove', 150, 700)
+      pullEvent(vertical, 'touchEnd', 150, 900)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test('H5 respects selfOnly even when the list does not forward touchstart', () => {
+    ;(Taro as any).__setMockSystemInfo({ env: 'WEB' })
+    const { panel, update, onClose } = openTouchPanel()
+    update(
+      {},
+      <ScrollView
+        scrollY
+        id="list"
+        {...{ omitStart: true, scrollBackward: 'selfOnly' }}
+      >
+        <span>内容</span>
+      </ScrollView>
+    )
+    const child = panel.querySelector('#list span')!
+    pullEvent(child, 'touchStart', 0, 10)
+    pullEvent(child, 'touchMove', 180, 200)
+    pullEvent(child, 'touchEnd', 180, 400)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  test('H5 leaves a slight rightward wobble followed by list scrolling alone', () => {
+    ;(Taro as any).__setMockSystemInfo({ env: 'WEB' })
+    const { panel, onClose } = openTouchPanel({ closeOnSwipeRight: true })
+    const body = panel.querySelector('#body')!
+    pullEvent(body, 'touchStart', 0, 10)
+    expect(pullEvent(body, 'touchMove', 0, 20, 112).defaultPrevented).toBe(
+      false
+    )
+    expect(pullEvent(body, 'touchMove', -80, 80).defaultPrevented).toBe(false)
+    pullEvent(body, 'touchEnd', -80, 100)
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  test('mini expands a short list before any scroll event without scrollHeight', () => {
+    ;(Taro as any).__setMockSystemInfo({ env: 'WEAPP', listBottom: 250 })
+    const { panel, surface } = openTouchPanel({ expandable: true })
+    act(() => {
+      vi.runAllTimers()
+    })
+    const body = panel.querySelector('#body')!
+    pullEvent(body, 'touchStart', 0, 10)
+    pullEvent(body, 'touchMove', -100, 120)
+    pullEvent(body, 'touchEnd', -100, 200)
+    expect(surface.style.transform).toBe('translateY(0px)')
+  })
+
+  test.each([
+    { expandable: true, reported: 537, actual: 600, dy: -100 },
+    { expandable: false, reported: 32, actual: 0, dy: 140 },
+  ])(
+    'mini uses the settled list position $actual only on the next touch',
+    ({ expandable, reported, actual, dy }) => {
+      ;(Taro as any).__setMockSystemInfo({ env: 'WEAPP' })
+      const { panel, surface, onClose } = openTouchPanel({ expandable })
+      const body = panel.querySelector('#body')!
+      scrollHandlers
+        .get('body')!
+        .onScroll({ detail: { scrollTop: reported, scrollHeight: 900 } })
+      pullEvent(body, 'touchStart', 0, 100)
+      // 微信模拟器的最后一个 scroll 事件早于惯性滚动的实际终点。
+      body.scrollTop = actual
+      act(() => {
+        vi.runAllTimers()
+      })
+      pullEvent(body, 'touchMove', dy, 300)
+      pullEvent(body, 'touchEnd', dy, 500)
+      expect(onClose).not.toHaveBeenCalled()
+      expect(surface.style.transform).toBe(
+        expandable ? 'translateY(400px)' : 'translateY(0px)'
+      )
+      pullEvent(body, 'touchStart', 0, 600)
+      pullEvent(body, 'touchMove', dy, 800)
+      pullEvent(body, 'touchEnd', dy, 1000)
+      if (expandable) expect(surface.style.transform).toBe('translateY(0px)')
+      else expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test.each(['WEB', 'WEAPP'])(
+    '%s keeps scrolling through a boundary, then expands, collapses and closes on fresh drags',
+    (env) => {
+      ;(Taro as any).__setMockSystemInfo({ env })
+      const onReachTopChange = vi.fn()
+      const { panel, surface, onClose } = openTouchPanel({
+        expandable: true,
+        onReachTopChange,
+      })
+      const body = panel.querySelector<HTMLElement>('#body')!
+      // Taro H5 ScrollView.handleTouchMove 阻止冒泡，面板仍要先拿到事件。
+      if (env === 'WEB')
+        body.addEventListener('touchmove', (event) => event.stopPropagation())
+      body.style.overflowY = 'auto'
+      Object.defineProperties(body, {
+        clientHeight: { value: 300 },
+        scrollHeight: { value: 900 },
+      })
+      function scroll(scrollTop: number) {
+        body.scrollTop = scrollTop
+        scrollHandlers
+          .get('body')!
+          .onScroll({ detail: { scrollTop, scrollHeight: 900 } })
+      }
+      function drag(dy: number, scrollTo?: number) {
+        pullEvent(body, 'touchStart', 0, 100)
+        if (scrollTo != null) scroll(scrollTo)
+        const move = pullEvent(body, 'touchMove', dy, 300)
+        if (env === 'WEB') expect(move.defaultPrevented).toBe(scrollTo == null)
+        pullEvent(body, 'touchEnd', dy, 500)
+      }
+      scroll(150)
+      drag(-140, 600)
+      expect(onReachTopChange).not.toHaveBeenCalled()
+      drag(-100)
+      expect(surface.style.transform).toBe('translateY(0px)')
+      expect(onReachTopChange).toHaveBeenLastCalledWith(true)
+      drag(270, 0)
+      expect(onReachTopChange).toHaveBeenCalledTimes(1)
+      drag(270)
+      expect(onReachTopChange.mock.calls).toEqual([[true], [false]])
+      expect(surface.style.transform).toBe('translateY(400px)')
+      expect(onClose).not.toHaveBeenCalled()
+      drag(125)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test.each(['WEB', 'WEAPP'])(
+    '%s preserves list callbacks and respects selfOnly on vertical drags',
+    (env) => {
+      ;(Taro as any).__setMockSystemInfo({ env })
+      const { panel, update, onClose } = openTouchPanel({ expandable: true })
+      const onScroll = vi.fn()
+      const onTouchStart = vi.fn()
+      update(
+        {},
+        <ScrollView
+          id="list"
+          scrollY
+          onScroll={onScroll}
+          onTouchStart={onTouchStart}
+          {...{ scrollBackward: 'selfOnly' }}
+        >
+          顶部
+        </ScrollView>
+      )
+      const list = panel.querySelector('#list')!
+      scrollHandlers.get('list')!.onScroll({ detail: { scrollTop: 0 } })
+      pullEvent(list, 'touchStart', 0, 10)
+      pullEvent(list, 'touchMove', 200, 100)
+      pullEvent(list, 'touchEnd', 200, 120)
+      expect(onClose).not.toHaveBeenCalled()
+      expect(onScroll).toHaveBeenCalledTimes(1)
+      expect(onTouchStart).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test.each(['WEB', 'WEAPP'])(
+    '%s restores scrolling after cancellation and preserves overlay closing',
+    (env) => {
+      ;(Taro as any).__setMockSystemInfo({ env })
+      const { container, surface, onClose } = openTouchPanel()
+      const body = container.querySelector('#body')!
+      pullEvent(body, 'touchStart', 0, 10)
+      pullEvent(body, 'touchMove', 150, 300)
+      expect(surface.style.transform).toBe('translateY(150px)')
+      fireEvent.touchCancel(body)
+      expect(body).toHaveAttribute('data-scroll-y', 'true')
+      expect(surface.style.transform).toBe('translateY(0px)')
+      expect(onClose).not.toHaveBeenCalled()
+      fireEvent.click(container.querySelector('.nut-overlay')!)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
 
   test.each(['android', 'ios', 'harmony'])(
     '%s ignores a fast return to the top and accepts a fresh downward flick there',
@@ -1450,19 +1730,54 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     }
   )
 
-  test('Android touchCancel hands off to native dragging without confirming an intermediate stop', () => {
-    const { panel, events, scroll, onClose } = openPanel({}, 'android')
-    const body = panel.querySelector('#body')!
-    pullEvent(body, 'touchStart', 0, 100)
-    act(() => events.onDragStart(scroll(400)))
-    fireEvent.touchCancel(body)
+  test.each([true, false])(
+    'Android waits for the native drag end after touchCancel (cancel first: %s)',
+    (cancelFirst) => {
+      const { panel, events, scroll, onClose } = openPanel({}, 'android')
+      const body = panel.querySelector('#body')!
+      pullEvent(body, 'touchStart', 0, 100)
+      if (cancelFirst) fireEvent.touchCancel(body)
+      act(() => events.onDragStart(scroll(400)))
+      if (!cancelFirst) fireEvent.touchCancel(body)
+      act(() => {
+        events.onScrollEnd(scroll(240))
+        vi.runAllTimers()
+      })
+      expect(onClose).not.toHaveBeenCalled()
+      act(() => events.onDragEnd(scroll(250)))
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test('Android can cancel a header touch before the native drag starts', () => {
+    const { panel, surface, events, scroll, onClose } = openPanel(
+      { title: '配送', expandable: true, closeOnSwipeRight: true },
+      'android'
+    )
+    const header = panel.querySelector('.nut-popup-gesture-header')!
+    pullEvent(header, 'touchStart', 0, 0)
+    pullEvent(header, 'touchMove', -100, 120)
+    pullEvent(header, 'touchEnd', -100, 150)
+    expect(surface.style.transform).toBe('translateY(0vp)')
+
+    pullEvent(header, 'touchStart', 0, 300)
+    expect(surface).toHaveAttribute('data-scroll-y', 'true')
+    pullEvent(header, 'touchMove', 14, 330)
+    fireEvent.touchCancel(header)
     act(() => {
-      events.onScrollEnd(scroll(240))
-      vi.runAllTimers()
+      events.onDragStart(scroll(800))
+      events.onDragEnd(scroll(590))
     })
+    expect(surface.style.transform).toBe('translateY(400vp)')
     expect(onClose).not.toHaveBeenCalled()
-    act(() => events.onDragEnd(scroll(250)))
-    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('Android ignores an unpaired drag end after a cancelled touch', () => {
+    const { panel, events, scroll, onClose } = openPanel({}, 'android')
+    pullEvent(panel, 'touchStart', 0, 100)
+    fireEvent.touchCancel(panel)
+    act(() => events.onDragEnd(scroll(200)))
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   test('a queued scrollEnd cannot close a replacement gesture or an unmounted popup', () => {
@@ -1503,7 +1818,10 @@ describe('Popup Taro Component & Duo Adaptation', () => {
   )
 
   test('a header flick above a scrolled list cannot bypass the distance threshold', () => {
-    const { panel, container, onClose } = openPanel({}, 'android')
+    const { panel, container, events, scroll, onClose } = openPanel(
+      {},
+      'android'
+    )
     scrollHandlers.get('body')!.onScroll({
       currentTarget: container.querySelector('#body'),
       detail: { scrollTop: 100 },
@@ -1511,10 +1829,12 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     pullEvent(panel, 'touchStart', 0, 100)
     pullEvent(panel, 'touchMove', 20, 120)
     pullEvent(panel, 'touchEnd', 50, 140)
+    act(() => events.onDragEnd(scroll(350)))
     expect(onClose).not.toHaveBeenCalled()
     pullEvent(panel, 'touchStart', 0, 200)
     pullEvent(panel, 'touchMove', 130, 450)
     pullEvent(panel, 'touchEnd', 130, 600)
+    act(() => events.onDragEnd(scroll(270)))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
@@ -1671,7 +1991,10 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       expect(surface.style.transform).toBe('translateY(0vp)')
       fireEvent.touchStart(panel, { touches: [finger(100)] })
       fireEvent.touchMove(panel, { touches: [finger(250)] })
-      expect(surface.style.transform).toBe('translateY(150vp)')
+      // Android 的原生下拉不能再叠加一份 transform 位移。
+      expect(surface.style.transform).toBe(
+        platform === 'android' ? 'translateY(0vp)' : 'translateY(150vp)'
+      )
       fireEvent.touchCancel(panel)
       expect(surface.style.transform).toBe('translateY(0vp)')
       expect(body).toHaveAttribute('data-scroll-y', 'true')
