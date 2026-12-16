@@ -68,6 +68,18 @@ import { Popup } from '@nutui/nutui-react'
 
 :::
 
+### 底部弹层手势
+
+仅在触屏浏览器的 `position="bottom"` 弹层中生效。`resizable` 或自定义 `transition` 优先。上滑标题展开，下拉先恢复初始高度，再下拉可关闭。未传手势拦截回调时，达标即可关闭。
+
+长正文请设置弹层高度，并给正文容器设置 `height: 100%` 和 `overflow-y: auto`。滚到顶部或底部后，松手再下拉或上滑。横向滚动区优先处理横滑，浏览器的系统返回手势仍由系统控制。
+
+:::demo
+
+<CodeBlock src='h5/demo8.tsx'></CodeBlock>
+
+:::
+
 ## Popup
 
 ### Props
@@ -88,6 +100,13 @@ import { Popup } from '@nutui/nutui-react'
 | closeIconPosition | 关闭按钮位置 | `top-left` \| `top-right` \| `bottom-left` \| `bottom-right` | `top-right` |
 | closeIcon | 自定义 Icon | `ReactNode` | `close` |
 | resizable | 上下滑动调整高度，当前只支持从底部弹出 | `boolean` | `false` |
+| closeOnSwipeRight | 允许在面板内从屏幕左半区起手右滑关闭 | `boolean` | `false` |
+| onCloseOnSwipeRight | 右滑达标时触发，返回 `true` 继续关闭，返回 `false` 或不返回则回弹 | `() => boolean \| void` | `-` |
+| expandable | 允许底部弹层上滑展开，展开后可下拉回到初始高度 | `boolean` | `false` |
+| onReachTopChange | 面板实际触顶时回调 `true`，离顶时回调 `false` | `(atTop: boolean) => void` | `-` |
+| expandableBounce | 是否在上滑松手后自动吸附，关闭时保留松手高度 | `boolean` | `true` |
+| closeOnPullDown | 开启向下拖动关闭底部弹层 | `boolean` | `false` |
+| onCloseOnPullDown | 下拉达标时触发，返回 `true` 继续关闭，返回 `false` 或不返回则回弹 | `() => boolean \| void` | `-` |
 | minHeight | 设置最小高度 | `string` | `26%` |
 | left | 标题左侧部分 | `ReactNode` | `-` |
 | title | 标题中间部分 | `ReactNode` | `-` |

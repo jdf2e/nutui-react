@@ -2,7 +2,7 @@ import {
   getPopupPullSpeed,
   settlePopupDrag,
   shouldClosePopupOnSwipe,
-} from '../popup-gesture.taro'
+} from '../utils'
 
 const halfScreen = {
   base: 400,

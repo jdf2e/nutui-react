@@ -15,7 +15,9 @@ import { Close } from '@nutui/icons-react'
 import { defaultOverlayProps } from '@/packages/overlay/overlay'
 import Overlay from '@/packages/overlay'
 import { useLockScroll } from '@/hooks/use-lock-scroll'
-import { WebPopupProps } from '@/types'
+import type { WebPopupProps } from '@/types'
+import { isPopupGestureEnabled } from './utils'
+import { PopupWebPanel } from './PopupWebPanel'
 import { useConfig } from '@/packages/configprovider'
 
 const defaultProps: WebPopupProps = {
@@ -54,6 +56,7 @@ export const Popup: FunctionComponent<
       'title' | 'onTouchStart' | 'onTouchMove' | 'onTouchEnd'
     >
 > = (props) => {
+  const options = { ...defaultProps, ...props }
   const {
     children,
     visible,
@@ -93,7 +96,7 @@ export const Popup: FunctionComponent<
     closeAriaLabel,
     overlayProps,
     animated,
-  } = { ...defaultProps, ...props }
+  } = options
   const nodeRef = React.useRef<HTMLDivElement | null>(null)
   const topNodeRef = React.useRef<HTMLDivElement | null>(null)
   let innerIndex = zIndex || _zIndex
@@ -311,6 +314,23 @@ export const Popup: FunctionComponent<
   }
 
   const renderPop = () => {
+    if (isPopupGestureEnabled(options)) {
+      return (
+        <PopupWebPanel
+          options={options}
+          panelRef={nodeRef}
+          visible={!!innerVisible}
+          duration={transitionDuration}
+          onClose={close}
+          header={renderTitle()}
+          ariaLabel={
+            options.ariaLabel || (typeof title === 'string' ? title : undefined)
+          }
+          className={popClassName}
+          style={popStyles}
+        />
+      )
+    }
     return (
       <CSSTransition
         nodeRef={nodeRef}

@@ -26,6 +26,13 @@ export interface BasePopup extends BaseProps, BaseOverlay {
   segment?: 'left' | 'right' | 'center' | 'full' | 'auto'
   splitSide?: 'left' | 'right'
   resizable: boolean
+  closeOnSwipeRight?: boolean
+  onCloseOnSwipeRight?: () => boolean | void
+  expandable?: boolean
+  onReachTopChange?: (atTop: boolean) => void
+  expandableBounce?: boolean
+  closeOnPullDown?: boolean
+  onCloseOnPullDown?: () => boolean | void
   minHeight: string
   onOpen: () => void
   onClose: () => void
