@@ -16,3 +16,6 @@ src/nav/
 src/app.config.ts
 .npmrc
 nutui-react/
+.td_temp/
+.taro/
+config/dynamic.local.js

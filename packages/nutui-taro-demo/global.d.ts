@@ -1,4 +1,5 @@
 /// <reference types="@tarojs/taro" />
+/// <reference types="@jdtaro/dynamic-types" />
 
 declare module '*.png'
 declare module '*.gif'
@@ -24,5 +25,9 @@ declare namespace NodeJS {
       | 'qq'
       | 'jd'
       | 'harmony'
+      | 'jdharmony'
+      | 'jdharmony_cpp'
+      | 'jdhybrid'
+      | 'dynamic'
   }
 }

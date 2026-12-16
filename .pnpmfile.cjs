@@ -8,7 +8,12 @@ function readPackage(pkg, context) {
     delete pkg.dependencies['@jdtaro/plugin-platform-jdhybrid']
     delete pkg.dependencies['@jdtaro/taro-platform-jdharmony']
     delete pkg.dependencies['@jdtaro/plugin-platform-jdharmony-cpp']
+    delete pkg.dependencies['@jdtaro/ui']
     delete pkg.dependencies['@dongdesign/inject-jd-platform-styles']
+    if (pkg.devDependencies) {
+      delete pkg.devDependencies['@jdtaro/plugin-platform-dynamic']
+      delete pkg.devDependencies['@jdtaro/dynamic-types']
+    }
   }
   return pkg;
 }

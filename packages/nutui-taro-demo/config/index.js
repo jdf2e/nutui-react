@@ -1,4 +1,27 @@
 const path = require('path')
+const dynamicSafeImportsPlugin = require('../plugins/dynamicSafeImportsPlugin')
+const surfaceReactComponentPolyfill = require('../plugins/surfaceReactComponentPolyfill')
+
+let dynamicLocalConfig = {}
+try {
+  // 可选本地配置（已加入 .gitignore），用于存放不进入开源仓的真机唤起协议模板
+  dynamicLocalConfig = require('./dynamic.local')
+} catch {
+  dynamicLocalConfig = {}
+}
+
+const dynamicOpenAppUrl =
+  process.env.TARO_DYNAMIC_OPEN_APP_URL || dynamicLocalConfig.openAppUrl || ''
+
+if (
+  process.env.TARO_ENV === 'dynamic' &&
+  !dynamicOpenAppUrl &&
+  process.argv.some((arg) => arg.includes('--upload-bundle'))
+) {
+  console.warn(
+    '[nutui-taro-demo] 未配置 TARO_DYNAMIC_OPEN_APP_URL 或 config/dynamic.local.js，--upload-bundle 生成的二维码将指向裸 bundle.zip URL，App 直接扫码会在 WebView 中显示乱码。'
+  )
+}
 
 let fileStr = `src/styles/variables.scss`
 let themeStr = `src/styles/theme-default.scss`
@@ -13,12 +36,16 @@ if (projectID) {
   themeStr = `src/styles/theme-${projectID}.scss`
 }
 
-let plugins = !['harmony', 'jdharmony'].includes(process.env.TARO_ENV)
+let plugins = !['harmony', 'jdharmony', 'dynamic'].includes(process.env.TARO_ENV)
   ? ['@tarojs/plugin-html']
   : []
 
 if (process.env.TARO_ENV === 'harmony') {
   plugins.push('@tarojs/plugin-platform-harmony-ets')
+}
+
+if (process.env.TARO_ENV === 'dynamic') {
+  plugins.push('@jdtaro/plugin-platform-dynamic')
 }
 
 // 小程序、jd H5 通过此插件覆盖
@@ -142,7 +169,52 @@ const config = {
     patterns: [],
     options: {},
   },
-  framework: 'react',
+  framework: process.env.TARO_ENV === 'dynamic' ? 'none' : 'react',
+  // Taro Dynamic 相关配置
+  dynamic: {
+    compiler: {
+      type: 'vite',
+      vitePlugins: [
+        dynamicSafeImportsPlugin(),
+        surfaceReactComponentPolyfill(),
+      ],
+    },
+    publicPath: './',
+    enableSourceMap: true,
+    esnextModules: [
+      '@nutui/nutui-react-taro',
+      '@nutui/icons-react-taro',
+      '@nutui/touch-emulator',
+    ],
+    compile: {
+      include: [
+        '@nutui/nutui-react-taro',
+        '@nutui/icons-react-taro',
+        path.resolve(__dirname, '../../../src'),
+      ],
+    },
+    postcss: {
+      deduplicate: false,
+      cssModules: {
+        enable: true,
+        config: {
+          namingPattern: 'module',
+          generateScopedName: '[name]__[local]___[hash:base64:5]',
+        },
+      },
+    },
+    jsMinimizer: 'esbuild',
+    devServer: {
+      allowedHosts: true,
+    },
+    ...(dynamicOpenAppUrl
+      ? {
+          debug: {
+            openAppUrl: dynamicOpenAppUrl,
+          },
+        }
+      : {}),
+  },
   // harmony 相关配置
   harmony: {
     // 将编译方式设置为使用 Vite 编译

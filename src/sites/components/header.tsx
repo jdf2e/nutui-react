@@ -27,7 +27,7 @@ const Header = () => {
 
   return (
     <>
-      {Taro.getEnv() === 'WEB' ? (
+      {typeof Taro?.getEnv === 'function' && Taro.getEnv() === 'WEB' ? (
         <div className="applets-demo-header">
           <div className="back" onClick={navigateTo}>
             <ArrowLeft />

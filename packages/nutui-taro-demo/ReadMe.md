@@ -260,3 +260,48 @@ function helloWorld() {
   return <View className="taro_html" dangerouslySetInnerHTML={{ __html: html }}></View>
 }
 ```
+
+## Taro Dynamic
+
+支持基于 `@jdtaro/plugin-platform-dynamic`（1.x.x 单插件架构）构建 Taro Dynamic 页面级与公共组件级 bundle。
+
+参考文档：
+
+- 仓库适配与共建指南：[taro-dynamic-adaptation-guide.md](../../docs/taro-dynamic-adaptation-guide.md)
+
+### 1. 安装私有依赖
+
+开源 CI 通过 `.pnpmfile.cjs` 过滤 `@jdtaro/*` 与 `@dongdesign/*` 依赖以保持 `pnpm-lock.yaml` 纯净；本地开发调试请先配置 `.npmrc` 私有源后执行以下命令安装依赖（不写入 `pnpm-lock.yaml`）：
+
+```bash
+pnpm install --ignore-pnpmfile --lockfile=false
+```
+
+### 2. 构建与开发命令
+
+```bash
+# 全量组件 Demo 聚合页构建并上传生成二维码（需先配置 config/dynamic.local.js 或 TARO_DYNAMIC_OPEN_APP_URL，否则扫码裸 zip 会乱码）
+pnpm run build:dynamic --pages=pages/demo/index --upload-bundle=oss
+
+# 构建指定页面 bundle
+pnpm --dir ./packages/nutui-taro-demo build:dynamic --pages=pages/index/index,base/pages/button/index
+
+# 开发模式（控制台生成二维码扫码预览）
+pnpm --dir ./packages/nutui-taro-demo dev:dynamic --pages=pages/demo/index
+
+# 构建公共组件 bundle
+pnpm --dir ./packages/nutui-taro-demo build:dynamic-component
+
+# 根目录快捷命令
+pnpm build:jdtaro:dynamic:demo
+pnpm build:jdtaro:dynamic -- --pages=base/pages/button/index
+pnpm dev:jdtaro:dynamic -- --pages=pages/demo/index
+```
+
+产物输出路径：`dist/dynamic/<page>/index.bundle`。
+
+### 3. 1.x.x 适配要点
+
+- `config/index.js`：当 `TARO_ENV=dynamic` 时仅启用 `@jdtaro/plugin-platform-dynamic`、将 `framework` 设为 `'none'`，并在 `dynamic` 中配置 `esnextModules`、`compile.include`、`devServer.allowedHosts` 与 `config/dynamic.local.js` / `TARO_DYNAMIC_OPEN_APP_URL`
+- `babel.config.js`：`TARO_ENV=dynamic` 时使用 `compiler: 'vite'`，并通过 `overrides` 按 `.tsx` / `.ts` 区分 `@babel/plugin-transform-typescript` 转换
+- `global.d.ts`：引入 `/// <reference types="@jdtaro/dynamic-types" />` 并扩展 `NodeJS.ProcessEnv['TARO_ENV']` 类型
