@@ -563,6 +563,11 @@ $popup-dismiss-size: $popup-icon-size !default;
   pointer-events: none;
 }
 
+// 保留手势面板可达全屏的默认上限，业务样式仍可覆盖。
+.nut-popup-gesture-panel {
+  max-height: 100%;
+}
+
 .nut-popup.nut-popup-gesture-panel {
   // 面板底边可能在屏幕外，底部安全区应留在可见的内容区内。
   padding-bottom: 0;
@@ -573,15 +578,16 @@ $popup-dismiss-size: $popup-icon-size !default;
   left: auto;
   width: 100%;
   max-width: none;
-  min-height: 0;
-  max-height: none;
+  display: flex;
+  flex-direction: column;
   flex-shrink: 0;
   overflow: hidden;
   animation: none;
 }
 
 .nut-popup-gesture-content {
-  flex-shrink: 0;
+  flex: 1 1 auto;
+  min-height: 0;
   padding-bottom: env(safe-area-inset-bottom, 0px);
   position: relative;
   display: flex;
@@ -604,7 +610,7 @@ $popup-dismiss-size: $popup-icon-size !default;
 
 .nut-popup-gesture-body {
   width: 100%;
-  flex-shrink: 1;
+  flex: 1 1 auto;
   min-height: 0;
 }
 

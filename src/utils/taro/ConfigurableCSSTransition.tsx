@@ -7,11 +7,7 @@ import React, {
 } from 'react'
 
 export type TransitionStatus =
-  | 'entering'
-  | 'entered'
-  | 'exiting'
-  | 'exited'
-  | 'unmounted'
+  'entering' | 'entered' | 'exiting' | 'exited' | 'unmounted'
 
 interface CSSTransitionProps {
   in?: boolean
@@ -49,6 +45,9 @@ const ConfigurableCSSTransition: React.FC<CSSTransitionProps> = (props) => {
   })
 
   const timerRef = useRef<any>(null)
+  const activeTimeout = useRef(timeout)
+  const callbacks = useRef({ onEntered, onExited })
+  callbacks.current = { onEntered, onExited }
   const statusRef = useRef<TransitionStatus>(status)
   const prevInPhase = useRef<boolean | undefined>(inPhase)
 
@@ -70,9 +69,9 @@ const ConfigurableCSSTransition: React.FC<CSSTransitionProps> = (props) => {
     timerRef.current = setTimeout(() => {
       updateStatus('entered')
       setClasses(`${baseClassName}-enter-done`)
-      onEntered?.()
+      callbacks.current.onEntered?.()
     }, timeout)
-  }, [baseClassName, onEntered, timeout, updateStatus])
+  }, [baseClassName, timeout, updateStatus])
 
   const exit = useCallback(() => {
     if (timerRef.current) clearTimeout(timerRef.current)
@@ -86,12 +85,13 @@ const ConfigurableCSSTransition: React.FC<CSSTransitionProps> = (props) => {
       if (unmountOnExit) {
         updateStatus('unmounted')
       }
-      onExited?.()
+      callbacks.current.onExited?.()
     }, timeout)
-  }, [baseClassName, onExited, timeout, unmountOnExit, updateStatus])
+  }, [baseClassName, timeout, unmountOnExit, updateStatus])
 
   useEffect(() => {
     if (prevInPhase.current !== inPhase) {
+      activeTimeout.current = timeout
       if (inPhase) {
         enter()
       } else {
@@ -99,15 +99,27 @@ const ConfigurableCSSTransition: React.FC<CSSTransitionProps> = (props) => {
       }
       prevInPhase.current = inPhase
     }
+  }, [inPhase, enter, exit, timeout])
 
+  // 显隐反转由 enter / exit 取消上次动画，普通配置更新不能取消卸载。
+  useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current)
     }
-  }, [inPhase, enter, exit])
+  }, [])
 
   if (status === 'unmounted') return null
 
+  // 中途修改时长时，当前 CSS 动画和定时器仍共用开始时的时长。
+  const running = status === 'entering' || status === 'exiting'
   return cloneElement(children, {
+    ...(running &&
+      activeTimeout.current !== timeout && {
+        style: {
+          animationDuration: `${activeTimeout.current}ms`,
+          ...children.props.style,
+        },
+      }),
     className: `${children.props.className || ''} ${classes}`,
   })
 }
