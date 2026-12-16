@@ -24,7 +24,7 @@
     "build:quickapp": "taro build --type quickapp",
     "build:harmony": "taro build --type harmony",
     "build:jdhybrid": "taro build --type jdhybrid",
-    "build:dynamic": "NODE_OPTIONS=\"--max-old-space-size=8192\" taro build --type dynamic --use-root --no-check --disable-upgrade --atom-collection=false",
+    "build:dynamic": "NODE_OPTIONS=\"--max-old-space-size=8192\" taro build --type dynamic --use-root --no-check --disable-upgrade --atom-collection=false --generate-source",
     "build:dynamic:demo": "pnpm run build:dynamic --pages=pages/demo/index --upload-bundle=oss",
     "build:dynamic-component": "taro build native-components --type dynamic --no-check --atom-collection=false",
     "dev:harmony": "npm run build:harmony -- --watch",

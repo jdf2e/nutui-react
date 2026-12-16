@@ -4,11 +4,18 @@
  *    避免部分端侧暂未内置的 API 在模块加载阶段因 `could not find export` 报错导致整包白屏。
  * 2. 将端侧暂不支持的 `@tarojs/components` 具名组件（如 Canvas、Form、Block）
  *    回退为 `View` 别名，保证全量 Demo 聚合包可顺利加载运行。
+ * 3. 将误引用 H5 图标库 `@nutui/icons-react` 的导入精确改写为 `@nutui/icons-react-taro`，
+ *    避免 v3 `@nutui/icons-react` 内联的 react-jsx-runtime 访问 ReactCurrentOwner 导致端侧加载失败。
  */
 const UNSUPPORTED_COMPONENTS = new Set(['Canvas', 'Form', 'Block'])
 
 function rewriteDynamicImports(code) {
-  if (!code || (!code.includes('@tarojs/taro') && !code.includes('@tarojs/components'))) {
+  if (
+    !code ||
+    (!code.includes('@tarojs/taro') &&
+      !code.includes('@tarojs/components') &&
+      !code.includes('@nutui/icons-react'))
+  ) {
     return null
   }
 
@@ -91,6 +98,16 @@ function rewriteDynamicImports(code) {
       return `import { ${kept.join(', ')} } from ${quote}@tarojs/components${quote};\n${decls.join('\n')}`
     }
   )
+
+  // 3. 将精确引用 '@nutui/icons-react' 的导入改写为 '@nutui/icons-react-taro'（不影响 '@nutui/icons-react-taro'）
+  const iconsRewritten = next.replace(
+    /(['"])@nutui\/icons-react\1/g,
+    '$1@nutui/icons-react-taro$1'
+  )
+  if (iconsRewritten !== next) {
+    changed = true
+    next = iconsRewritten
+  }
 
   return changed && next !== code ? next : null
 }
