@@ -10,6 +10,7 @@ export interface PopupDrag {
   expandableBounce: boolean
   closeOnPullDown: boolean
   pullSpeed?: number
+  closeHeight?: number
 }
 
 export interface PopupTouchSample {
@@ -35,6 +36,7 @@ export function settlePopupDrag({
   expandableBounce,
   closeOnPullDown,
   pullSpeed = 0,
+  closeHeight = settled,
 }: PopupDrag) {
   const delta = offset - settled
   const atFullHeight = settled >= full - popupScrollTolerance
@@ -57,7 +59,7 @@ export function settlePopupDrag({
   if (
     closeOnPullDown &&
     delta < 0 &&
-    (-delta >= settled * closeRatio ||
+    (-delta >= closeHeight * closeRatio ||
       (-delta >= popupGestureSlop * scale && pullSpeed >= flickSpeed))
   ) {
     return 0
@@ -169,6 +171,8 @@ export type TouchTrack = {
   owner?: 'body' | 'panel'
   start: PopupTouchSample
   startOffset: number
+  closeHeight?: number
+  pendingUp?: PopupTouchSample
   samples: PopupTouchSample[]
   canFlick: boolean
   // null 表示已松手但没有坐标，'cancel' 表示 Android 原生接管，仍需等待 dragEnd。

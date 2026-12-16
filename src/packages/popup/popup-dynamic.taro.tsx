@@ -54,6 +54,7 @@ export function hasDynamicScrollLayout(
 }
 
 export type ScrollHandle = {
+  readonly scrollTop?: number
   scrollTo: (options: { top: number; animated: boolean }) => void
 }
 // Taro 的标准类型未覆盖 Dynamic ScrollView v2 的扩展事件。
