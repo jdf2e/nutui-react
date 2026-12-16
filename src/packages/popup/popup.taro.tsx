@@ -941,6 +941,8 @@ function PopupGesturePanel({
     nodes: new WeakMap(),
     tops: new Map(),
   })
+  // 只有小程序需要随展开开关增删列表末端标记，H5 保留已滚动的正文节点。
+  const measureListEnd = touchPlatform === 'mini' && expandable
   const touchBody = useMemo(
     () =>
       !popupNativeBuild && touchPlatform
@@ -948,10 +950,10 @@ function PopupGesturePanel({
             web,
             panelId,
             bodyOffsets.current.tops,
-            expandable
+            measureListEnd
           )
         : undefined,
-    [web, touchPlatform, panelId, expandable]
+    [web, touchPlatform, panelId, measureListEnd]
   )
   const vertical = expandable || closeOnPullDown
   // H5 通过原生事件取消滚动，不必在手势开始和结束时重建列表属性。
@@ -2108,7 +2110,7 @@ function createPopupTouchBody(
   web: boolean,
   panelId: string,
   tops: Map<string, number>,
-  expandable: boolean
+  measureListEnd: boolean
 ) {
   const selector = `${panelId}-list`
   const scrolled = web ? new Set<Element>() : undefined
@@ -2153,7 +2155,7 @@ function createPopupTouchBody(
         scrollY: !locked,
         onScroll,
         // 部分小程序只返回 scrollTop。用列表末端的位置识别从未滚动过的短正文。
-        ...(expandable && {
+        ...(measureListEnd && {
           children: (
             <>
               {props.children}
@@ -2255,7 +2257,9 @@ function createPopupTouchBody(
     const query = Taro.createSelectorQuery()
     query.select(`#${panelId}`).boundingClientRect()
     const index =
-      expandable && body?.forward && path ? Array.from(paths).indexOf(path) : -1
+      measureListEnd && body?.forward && path
+        ? Array.from(paths).indexOf(path)
+        : -1
     if (index >= 0) selectLists(query, true)
     query.exec(([panel, rects, ends]) => {
       const rect = rects?.[index]

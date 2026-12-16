@@ -1651,12 +1651,14 @@ describe('Popup Taro Component & Duo Adaptation', () => {
   test('H5 measures a portal outside the Taro page', () => {
     vi.useFakeTimers()
     ;(Taro as any).__setMockSystemInfo({ env: 'WEB', windowHeight: 800 })
+    const onClose = vi.fn()
     const { baseElement } = render(
       <Popup
         visible
         position="bottom"
         portal={document.body}
         closeOnPullDown
+        onClose={onClose}
         animated={false}
         style={{ height: '320px' }}
       >
@@ -1673,7 +1675,16 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     act(() => {
       vi.runAllTimers()
     })
-    expect(panel).toHaveAttribute('data-height', '320px')
+    // 实测 320px 的关闭阈值为 96px，回退到窗口高度的 26% 时仅为 62.4px。
+    const pull = (distance: number) => {
+      pullEvent(panel, 'touchStart', 0, 100)
+      pullEvent(panel, 'touchMove', distance, 600)
+      pullEvent(panel, 'touchEnd', distance, 850)
+    }
+    pull(80)
+    expect(onClose).not.toHaveBeenCalled()
+    pull(100)
+    expect(onClose).toHaveBeenCalledTimes(1)
   })
 
   test.each(['WEB', 'WEAPP', 'ALIPAY', 'JD'])(
@@ -1874,12 +1885,12 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       update({ visible: false })
       act(() => vi.runAllTimers())
       onClose.mockClear()
-      update(
-        { visible: true },
+      const content = (
         <div id="plain" style={{ overflowY: 'auto' }}>
           正文
         </div>
       )
+      update({ visible: true }, content)
       const body = panel.querySelector<HTMLElement>('#plain')!
       Object.defineProperties(body, {
         scrollHeight: { value: 900 },
@@ -1897,7 +1908,12 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       flick()
       expect(onClose).not.toHaveBeenCalled()
       act(() => vi.runAllTimers())
-      if (reason === 'removed') update({}, '短正文')
+      update({ expandable: true }, content)
+      expect(panel.querySelector('#plain')).toBe(body)
+      flick()
+      expect(onClose).not.toHaveBeenCalled()
+      act(() => vi.runAllTimers())
+      if (reason === 'removed') update({ expandable: true }, '短正文')
       else {
         body.scrollTop = 0
         fireEvent.scroll(body)
