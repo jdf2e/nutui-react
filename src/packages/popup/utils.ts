@@ -193,7 +193,7 @@ function isPopupOutwardDrag(
   full: number,
   expandable: boolean,
   closeOnPullDown: boolean,
-  touchPlatform: boolean
+  allowPull: boolean
 ) {
   const list = track.body
   return (
@@ -205,10 +205,9 @@ function isPopupOutwardDrag(
           (list.forward &&
             list.remaining !== undefined &&
             list.remaining <= 3 * popupScrollTolerance))
-      : !track.nativePull &&
+      : allowPull &&
         (closeOnPullDown || track.startOffset > base + popupScrollTolerance) &&
-        (!list ||
-          (touchPlatform && list.backward && list.top <= popupScrollTolerance)))
+        (!list || (list.backward && list.top <= popupScrollTolerance)))
   )
 }
 
@@ -814,7 +813,8 @@ export function usePopupGestures(
             full,
             expandable,
             closeOnPullDown,
-            !nested
+            // 嵌套正文始终交给原生层。标题只有在原生拖动已开始时才让出下拉。
+            track.body ? !nested : !track.nativePull || !session.dragging
           )
         ) {
           track.kind = track.nativePull && !track.body ? 'panel' : 'body'

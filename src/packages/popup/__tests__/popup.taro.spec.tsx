@@ -1571,6 +1571,48 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     }
   )
 
+  test.each(['android', 'ios', 'harmony'])(
+    '%s reduces the fullscreen inset during a native pull before release',
+    (platform) => {
+      ;(Taro as any).__setMockSystemInfo({ safeArea: { top: 44, bottom: 780 } })
+      const { panel, surface, scroll, events } = openPanel(
+        { expandable: true, title: '标题' },
+        platform
+      )
+      const full = platform === 'harmony' ? 720 : 800
+      const content = panel.querySelector('.nut-popup-gesture-content')!
+      const header = panel.querySelector('.nut-popup-gesture-header')!
+      if (platform === 'ios') {
+        act(() => {
+          events.onDragStart(scroll(400))
+          events.onDragEnd(scroll(full))
+        })
+      } else {
+        pullEvent(header, 'touchStart', 0, 0)
+        pullEvent(header, 'touchMove', -200, 250)
+        pullEvent(header, 'touchEnd', -200, 270)
+      }
+      expect(content).toHaveAttribute('data-padding-top', '44vp')
+
+      const target =
+        platform === 'android' ? header : panel.querySelector('#body')!
+      pullEvent(target, 'touchStart', 0, 400)
+      const drag = scrollHandlers.get(surface.id)!
+      act(() => drag.onDragStart(scroll(full)))
+      act(() => drag.onScroll(scroll(full - 20)))
+      expect(content).toHaveAttribute('data-padding-top', '24vp')
+      act(() => drag.onScroll(scroll(full - 80)))
+      expect(content).not.toHaveAttribute('data-padding-top')
+      expect(panel).toHaveAttribute('data-height', `${full}vp`)
+      act(() => drag.onScroll(scroll(full)))
+      expect(content).toHaveAttribute('data-padding-top', '44vp')
+      act(() => drag.onScroll(scroll(full - 100)))
+      act(() => drag.onDragEnd(scroll(full - 100)))
+      pullEvent(target, 'touchEnd', 100, 650)
+      expect(content).not.toHaveAttribute('data-padding-top')
+    }
+  )
+
   test.each(['android', 'ios'])(
     '%s reports leaving and reaching full height during a reversal',
     (platform) => {
@@ -1602,6 +1644,40 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       pullEvent(body, 'touchEnd', 0, 920)
       expect(onReachTopChange.mock.calls).toEqual([[true], [false], [true]])
       expect(onClose).not.toHaveBeenCalled()
+    }
+  )
+
+  test.each(['android', 'ios', 'harmony'])(
+    '%s honors explicit nested scroll priorities independently',
+    (platform) => {
+      const { panel, update } = openPanel({ expandable: true }, platform)
+      const priorities = [undefined, 'selfOnly', 'selfFirst', 'parentFirst']
+      for (const scrollForward of priorities) {
+        for (const scrollBackward of priorities) {
+          update(
+            {},
+            <ScrollView
+              id="body"
+              scrollY
+              {...{ nestedScroll: true, scrollForward, scrollBackward }}
+            />
+          )
+          const body = panel.querySelector('#body')!
+          pullEvent(body, 'touchStart', 0, 100)
+          expect(scrollHandlers.get('body')).toMatchObject({
+            scrollForward: scrollForward ?? 'parentFirst',
+            scrollBackward: scrollBackward ?? 'selfFirst',
+          })
+          pullEvent(body, 'touchEnd', 0, 200)
+          expect(scrollHandlers.get('body')).toMatchObject({
+            scrollForward: scrollForward ?? 'parentFirst',
+            scrollBackward:
+              platform === 'harmony'
+                ? 'selfOnly'
+                : (scrollBackward ?? 'selfFirst'),
+          })
+        }
+      }
     }
   )
 
@@ -2737,6 +2813,36 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     }
   )
 
+  test('Android follows the next header pull when a body swipe has no dragEnd and the header has no dragStart', () => {
+    const { panel, surface, events, scroll, update, onClose } = openPanel(
+      { title: '配送', closeOnSwipeRight: true, animated: true, duration: 250 },
+      'android'
+    )
+    const body = panel.querySelector('#body')!
+    pullEvent(body, 'touchStart', 0, 0, 20)
+    act(() => events.onDragStart(scroll(400)))
+    pullEvent(body, 'touchMove', 1, 100, 170)
+    expect(body).toHaveAttribute('data-scroll-y', 'false')
+    expect(surface.style.transform).toBe('translateY(140vp)')
+    pullEvent(body, 'touchEnd', 30, 300, 190)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    update({ visible: false })
+    act(() => vi.runAllTimers())
+    act(() => events.onScrollEnd(scroll(0)))
+    update({ visible: true })
+    act(() => vi.runAllTimers())
+    act(() => vi.runAllTimers())
+
+    const header = panel.querySelector('.nut-popup-gesture-header')!
+    pullEvent(header, 'touchStart', 0, 1400, 250)
+    pullEvent(header, 'touchMove', 0, 1410, 250)
+    pullEvent(header, 'touchMove', 12, 1530, 250)
+    pullEvent(header, 'touchMove', 150, 3950, 250)
+    expect(surface.style.transform).toBe('translateY(150vp)')
+    pullEvent(header, 'touchEnd', 150, 4100, 250)
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
   test('Android can cancel a header touch before the native drag starts', () => {
     const { panel, surface, events, scroll, onClose } = openPanel(
       { title: '配送', expandable: true, closeOnSwipeRight: true },
@@ -3006,7 +3112,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
   test.each(['android', 'harmony'])(
     '%s keeps a list drag through reversal and expands on a fresh drag',
     (platform) => {
-      const { container, surface, panel, onClose } = openPanel(
+      const { container, surface, panel, onClose, events, scroll } = openPanel(
         { expandable: true },
         platform
       )
@@ -3039,6 +3145,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       fireEvent.touchEnd(body, { changedTouches: [finger(500)] })
       expect(surface.style.transform).toBe('translateY(0vp)')
       fireEvent.touchStart(panel, { touches: [finger(100)] })
+      if (platform === 'android') act(() => events.onDragStart(scroll(800)))
       fireEvent.touchMove(panel, { touches: [finger(250)] })
       // Android 的原生下拉不能再叠加一份 transform 位移。
       expect(surface.style.transform).toBe(

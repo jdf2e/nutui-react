@@ -175,10 +175,12 @@ H5 和小程序使用纵向 `ScrollView` 时，给弹层设置明确高度，正
 
 #### Dynamic 和鸿蒙
 
-将纵向 `ScrollView` 直接放入 Popup，或仅用 `View`、`Fragment` 包裹。开启 `scrollY` 和 `nestedScroll`，可将 `scrollForward`、`scrollBackward` 都设为 `selfFirst`。自定义组件内部的列表自行管理滚动。
+将纵向 `ScrollView` 直接放入 Popup，或仅用 `View`、`Fragment` 包裹，并开启 `scrollY` 和 `nestedScroll`。自定义组件内部的列表自行管理滚动。
+
+开启 `expandable` 或 `closeOnPullDown` 后，正文下滑默认使用 `scrollBackward="selfFirst"`，上滑默认使用 `scrollForward="parentFirst"`。两个方向可独立设置，显式配置优先。例如，上滑设为 `selfFirst` 后，反向上滑时正文优先滚动，面板不再保证先复位。鸿蒙仅在按住当前列表时启用下滑交接，松手或取消后临时使用 `selfOnly`，避免正文惯性传给面板。
 
 - 从开启 `scrollX` 的 `ScrollView`（含双向滚动）或 `Swiper` 内起手时，本次横滑由内部组件处理。即使内容已在最左端，或手指滑出该区域，也不会触发右滑关闭。松手后可从标题或普通正文重新起手右滑关闭。
-- **下拉和反向**　正文回到顶部后，继续下拉即可带动面板，无需松手。此时反向上滑，面板先回到本次按下时的停靠高度，剩余位移交给正文。正文已经在顶部时，第一次下拉就能带动面板。`scrollBackward="selfOnly"` 禁用正文下拉交接。
+- **下拉和反向**　默认配置下，正文回到顶部后，继续下拉即可带动面板，无需松手。此时反向上滑，面板先回到本次按下时的停靠高度，剩余位移交给正文。正文已经在顶部时，第一次下拉就能带动面板。`scrollBackward="selfOnly"` 禁用正文下拉交接。
 - **上滑展开**　正文滚到底部后，松手再上滑才可触发展开。同一次触摸中到达底部再反向，仍可滚动正文。`scrollForward="selfOnly"` 禁用从正文上滑展开。
 
 iOS 下 Popup 会关闭外层容器以及可直接访问的正文 `ScrollView` 的边界回弹。自定义组件内部的 `ScrollView` 可自行设置 `bounces={false}`。

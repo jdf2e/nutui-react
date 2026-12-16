@@ -245,7 +245,6 @@ export function PopupNativePanel(props: PopupNativePanelProps) {
     setMotion,
     finishMotion,
     publish,
-    reportTop,
     setBodyLock,
     cancelTouch,
   } = controller
@@ -384,6 +383,20 @@ export function PopupNativePanel(props: PopupNativePanelProps) {
     return direct ? session.settled + top - surfaceHeight : top
   }
 
+  // 原生下拉不改变正文视口，只按面板实际位置缩减顶部安全区。
+  const followInset = expanded && viewport.safeTop > 0
+  const [insetReduction, setInsetReduction] = useState(0)
+  useEffect(() => {
+    if (!followInset) setInsetReduction(0)
+  }, [followInset])
+
+  function reportTop(position: number) {
+    if (followInset) {
+      setInsetReduction(Math.min(viewport.safeTop, full - position))
+    }
+    controller.reportTop(position)
+  }
+
   function handleScroll(event: PopupScrollEvent) {
     const next = readNativeOffset(event, surfaceId, surfaceHeight)
     if (next === undefined) {
@@ -398,7 +411,6 @@ export function PopupNativePanel(props: PopupNativePanelProps) {
     ) {
       track.end = undefined
     }
-    // 嵌套下拉期间只报告触顶变化，保持正文视口尺寸不变。
     if (direct) {
       if (open && !session.motion && (!track || track.nativePull)) {
         reportTop(panelPosition(next))
@@ -425,6 +437,7 @@ export function PopupNativePanel(props: PopupNativePanelProps) {
         if (!near(next, session.offset)) session.dragging = true
       }
     }
+    if (insetReduction) setInsetReduction(0)
     publish(next)
     if (session.motion && near(next, session.motion.target)) {
       finishMotion()
@@ -497,6 +510,7 @@ export function PopupNativePanel(props: PopupNativePanelProps) {
     ) {
       return
     }
+    if (stopped && near(next, surfaceHeight)) setInsetReduction(0)
     // iOS 吸附可能缺少最后一帧 scroll，只接受当前停靠点的结束事件。
     if (
       stopped &&
@@ -538,7 +552,7 @@ export function PopupNativePanel(props: PopupNativePanelProps) {
   function startTouch(event: ITouchEvent) {
     const start = controller.startTouch(event, (inSwipeArea) => {
       const origin = readOrigin(event, inSwipeArea)
-      // Android 标题也由外层 ScrollView 接管下拉。
+      // Android 标题允许外层接管，实际归属在判向时按 dragStart 确认。
       return {
         ...origin,
         nativePull:
@@ -602,6 +616,23 @@ export function PopupNativePanel(props: PopupNativePanelProps) {
       // Android 可能先取消子节点触摸，再派发原生 dragStart。保留本次手势等待 dragEnd。
       const track = session.touch
       if (!track || track.release !== undefined) return
+      if (
+        android &&
+        nativeDrag &&
+        !track.body &&
+        track.kind === 'pull' &&
+        session.offset < track.startOffset
+      ) {
+        // 判向后才收到原生接管通知。撤销触摸位移，等配对的 dragStart / dragEnd。
+        cancelTouch(false)
+        session.touch = {
+          ...track,
+          kind: 'panel',
+          nativePull: true,
+          release: 'cancel',
+        }
+        return
+      }
       if (android && track.nativePull) {
         track.release = 'cancel'
         finishTouch(track)
@@ -630,7 +661,9 @@ export function PopupNativePanel(props: PopupNativePanelProps) {
     passthroughMode: 'blank-only',
     scrollInertia: false,
     onScroll:
-      !direct || (expandable && onReachTopChange) ? handleScroll : undefined,
+      !direct || followInset || (expandable && onReachTopChange)
+        ? handleScroll
+        : undefined,
     onDragStart: handleDragStart,
     onDragEnd: finishVerticalDrag,
     onScrollEnd: (event) => finishVerticalDrag(event, true),
@@ -649,9 +682,8 @@ export function PopupNativePanel(props: PopupNativePanelProps) {
     harmonyFrame && !expanded ? base : surfaceHeight - topSpace
   const surfaceMotion =
     direct && !measureHost ? translate(frameHeight) : undefined
-  const paddingTop = expandable
-    ? Math.max(0, viewport.safeTop - (full - layoutHeight))
-    : 0
+  const topGap = Math.max(full - layoutHeight, insetReduction)
+  const paddingTop = expandable ? Math.max(0, viewport.safeTop - topGap) : 0
 
   // 背景和自定义遮罩要直接接收面板外的点击，只有原生滚动层需要限制命中范围。
   const hitHeight =
@@ -934,13 +966,13 @@ function wrapNativeScroll(
     paths.add(path)
     const forward = props.scrollForward !== 'selfOnly'
     const backward = props.scrollBackward !== 'selfOnly'
-    if (backward) {
-      // 下拉先滚正文，反向时先把面板送回停靠点。
-      attrs.bounces = false
-      attrs.scrollBackward =
-        platform === 'harmony' && activePath !== path ? 'selfOnly' : 'selfFirst'
-      attrs.scrollForward = 'parentFirst'
-    }
+    if (backward) attrs.bounces = false
+    // 默认下拉先滚正文，反向先复位面板。鸿蒙离手后只允许正文自行滚动。
+    attrs.scrollForward = props.scrollForward ?? 'parentFirst'
+    attrs.scrollBackward =
+      platform === 'harmony' && activePath !== path
+        ? 'selfOnly'
+        : (props.scrollBackward ?? 'selfFirst')
     attrs.onScroll = (event) => {
       const { currentTarget: node, detail } = event
       const top = detail?.scrollTop
