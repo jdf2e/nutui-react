@@ -587,33 +587,24 @@ export const Popup: FunctionComponent<
   )
 
   const contentZIndex = (Number(index) || _zIndex) + 1
-  const dynamicEdge =
-    adapters.device &&
-    adapter === 'dynamic' &&
-    (position === 'top' || position === 'left' || position === 'right')
-  const harmonyRightEdge =
-    adapters.device && adapter === 'harmony' && position === 'right'
-  const nativeEdge = Boolean(dynamicEdge || harmonyRightEdge)
-  const autoEdge = nativeEdge && style?.top == null
+  const edgePosition =
+    position === 'top' || position === 'left' || position === 'right'
   const isZeroTop =
     style?.top === 0 ||
     style?.top === '0' ||
     style?.top === '0px' ||
     style?.top === '0vp'
-  const rightZeroTopEdge = nativeEdge && position === 'right' && isZeroTop
-  const needsEdge = Boolean(autoEdge || rightZeroTopEdge)
+  const topInsetEdge = Boolean(
+    native && edgePosition && (style?.top == null || isZeroTop)
+  )
   const [edge, setEdge] = useState<ReturnType<typeof readNativeViewport>>()
   // 退场时保留安全区，避免动画结束前跳到屏幕顶端。
   const inset =
-    needsEdge && adapters.device ? (edge ?? adapters.device.read()) : null
+    topInsetEdge && adapters.device ? (edge ?? adapters.device.read()) : null
   const edgeTop = inset?.safeTop ? inset.length(inset.safeTop) : undefined
   const edgeRight =
-    position === 'right' && inset?.safeRight
+    topInsetEdge && position === 'right' && inset?.safeRight
       ? inset.length(inset.safeRight)
-      : undefined
-  const edgeMaxHeight =
-    autoEdge && inset?.safeTop
-      ? inset.length(inset.height - inset.safeTop)
       : undefined
 
   const popStyles = useMemo(() => {
@@ -626,31 +617,14 @@ export const Popup: FunctionComponent<
       zIndex: contentZIndex,
       minHeight,
       ...(duoLayout.enabled ? duoLayout.contentStyle : {}),
-      ...(autoEdge && edgeTop
-        ? {
-            top: edgeTop,
-            maxHeight: edgeMaxHeight,
-            ...(position === 'top' || position === 'right'
-              ? { paddingTop: 0 }
-              : {}),
-          }
-        : {}),
-      ...(rightZeroTopEdge && edgeTop ? { paddingTop: edgeTop } : {}),
-      ...(edgeRight ? { paddingRight: edgeRight } : {}),
       ...style,
     }
   }, [
     transitionDuration,
-    autoEdge,
-    rightZeroTopEdge,
-    edgeTop,
-    edgeRight,
-    edgeMaxHeight,
     contentZIndex,
     minHeight,
     duoLayout.enabled,
     duoLayout.contentStyle,
-    position,
     style,
   ])
 
@@ -671,7 +645,7 @@ export const Popup: FunctionComponent<
       [`${classPrefix}-center-segment-right`]:
         position === 'center' && segment === 'right',
       [`${classPrefix}-duo`]: isDuoActive,
-      [`${classPrefix}-edge-inset`]: Boolean(needsEdge && edgeTop),
+      [`${classPrefix}-edge-inset`]: Boolean(topInsetEdge && edgeTop),
       [`${classPrefix}-edge-right-inset`]: Boolean(edgeRight),
     },
     className
@@ -757,12 +731,8 @@ export const Popup: FunctionComponent<
         `${classPrefix}-title-right-${closeIconPosition}`
       )
       const closeStyle: React.CSSProperties = {}
-      if (standalone && position === 'right') {
-        if (
-          rightZeroTopEdge &&
-          edgeTop &&
-          closeIconPosition.startsWith('top-')
-        ) {
+      if (standalone && topInsetEdge) {
+        if (edgeTop && closeIconPosition.startsWith('top-')) {
           closeStyle.marginTop = edgeTop
         }
         if (edgeRight && closeIconPosition.endsWith('-right')) {
@@ -788,8 +758,7 @@ export const Popup: FunctionComponent<
       closeable,
       closeIconPosition,
       native,
-      position,
-      rightZeroTopEdge,
+      topInsetEdge,
       edgeTop,
       edgeRight,
       onCloseIconClick,
@@ -816,8 +785,21 @@ export const Popup: FunctionComponent<
   const header = useMemo(() => {
     const hasTitle = Boolean(title) || title === 0
     if (left || hasTitle || description) {
+      const headerStyle: React.CSSProperties = {}
+      if (topInsetEdge) {
+        if (edgeTop) {
+          headerStyle.marginTop = edgeTop
+        }
+        if (edgeRight) {
+          headerStyle.marginRight = edgeRight
+        }
+      }
+      const hasHeaderStyle = Object.keys(headerStyle).length > 0
       return (
-        <View className={`${classPrefix}-title`}>
+        <View
+          className={`${classPrefix}-title`}
+          style={hasHeaderStyle ? headerStyle : undefined}
+        >
           {(position === 'bottom' || position === 'right') && (
             <>
               {left && (
@@ -846,7 +828,16 @@ export const Popup: FunctionComponent<
       )
     }
     return renderCloseIcon(true)
-  }, [left, title, description, position, renderCloseIcon])
+  }, [
+    left,
+    title,
+    description,
+    position,
+    topInsetEdge,
+    edgeTop,
+    edgeRight,
+    renderCloseIcon,
+  ])
 
   const handleTouchStart: CommonEventFunction = useCallback(
     async (event) => {
@@ -971,7 +962,8 @@ export const Popup: FunctionComponent<
     }
 
     const scrollLayout = Boolean(
-      nativeEdge &&
+      native &&
+        edgePosition &&
         adapters.device?.scrollLayout(children, popStyles.height, position)
     )
     return (
@@ -1017,7 +1009,7 @@ export const Popup: FunctionComponent<
 
   const node = (
     <>
-      {needsEdge && adapters.device && (
+      {topInsetEdge && adapters.device && (
         <adapters.device.Resize onResize={setEdge} />
       )}
       {mask}
