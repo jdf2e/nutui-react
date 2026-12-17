@@ -97,6 +97,9 @@ const { MockView, MockScroll, scrollHandlers } = vi.hoisted(() => {
           'data-top': props.style?.top,
           'data-max-height': props.style?.maxHeight,
           'data-padding-top': props.style?.paddingTop,
+          'data-padding-right': props.style?.paddingRight,
+          'data-margin-top': props.style?.marginTop,
+          'data-margin-right': props.style?.marginRight,
           'data-height': props.style?.height,
         },
         children
@@ -2031,4 +2034,165 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     expect(rightBottomPopup.style.width).toBe('382px')
     unmountRightBottom()
   })
+
+  test('should render title, left, description and close icon when position is right', () => {
+    const { container } = render(
+      <Popup
+        visible
+        position="right"
+        title="右侧弹层"
+        left="返回"
+        description="描述"
+        closeable
+      />
+    )
+    const titleBar = container.querySelector('.nut-popup-title') as HTMLElement
+    expect(titleBar).toBeInTheDocument()
+    expect(titleBar.querySelector('.nut-popup-title-title')).toHaveTextContent(
+      '右侧弹层'
+    )
+    expect(titleBar.querySelector('.nut-popup-title-left')).toHaveTextContent(
+      '返回'
+    )
+    expect(
+      titleBar.querySelector('.nut-popup-title-description')
+    ).toHaveTextContent('描述')
+    expect(titleBar.querySelector('.nut-popup-title-right')).toBeInTheDocument()
+
+    const { container: zeroTitleContainer } = render(
+      <Popup visible position="right" title={0} />
+    )
+    expect(
+      zeroTitleContainer.querySelector('.nut-popup-title-title')
+    ).toHaveTextContent('0')
+  })
+
+  test.each(['ios', 'android', 'harmony'] as const)(
+    'positions right popup below status bar on %s when style.top is unset',
+    (platform) => {
+      ;(Taro as any).__setMockSystemInfo({
+        platform,
+        windowHeight: 800,
+        windowWidth: 375,
+        lengthScaleRatio: 1.25,
+        safeArea: { top: 50, bottom: 780 },
+      })
+      const { container } = render(
+        <Popup visible position="right" title="右侧标题" closeable>
+          正文
+        </Popup>
+      )
+      const panel = container.querySelector('.nut-popup-right') as HTMLElement
+      expect(panel).toHaveAttribute('data-top', '40vp')
+      expect(panel).toHaveAttribute('data-max-height', '600vp')
+      expect(panel).toHaveAttribute('data-padding-top', '0')
+      expect(panel).toHaveClass('nut-popup-edge-inset')
+      expect(panel.querySelector('.nut-popup-title-title')).toHaveTextContent(
+        '右侧标题'
+      )
+      expect(panel.querySelector('.nut-popup-title-right')).toBeInTheDocument()
+    }
+  )
+
+  test.each(['ios', 'harmony'] as const)(
+    'falls back to statusBarHeight for right popup on %s when safeArea is absent',
+    (platform) => {
+      ;(Taro as any).__setMockSystemInfo({
+        platform,
+        windowHeight: 800,
+        windowWidth: 375,
+        lengthScaleRatio: 1,
+        safeArea: undefined,
+        statusBarHeight: 44,
+      })
+      const { container } = render(
+        <Popup visible position="right" title="右侧标题" closeable />
+      )
+      const panel = container.querySelector('.nut-popup-right') as HTMLElement
+      expect(panel).toHaveAttribute('data-top', '44vp')
+      expect(panel).toHaveAttribute('data-max-height', '756vp')
+    }
+  )
+
+  test('does not fall back to statusBarHeight when safeArea.top is 0', () => {
+    ;(Taro as any).__setMockSystemInfo({
+      platform: 'ios',
+      windowHeight: 800,
+      windowWidth: 375,
+      lengthScaleRatio: 1,
+      safeArea: { top: 0, bottom: 780 },
+      statusBarHeight: 44,
+    })
+    const { container } = render(
+      <Popup visible position="right" title="右侧标题" closeable />
+    )
+    const panel = container.querySelector('.nut-popup-right') as HTMLElement
+    expect(panel).not.toHaveAttribute('data-top')
+    expect(panel).not.toHaveClass('nut-popup-edge-inset')
+  })
+
+  test.each(['ios', 'harmony'] as const)(
+    'avoids top status bar inside right popup on %s when style.top is 0',
+    (platform) => {
+      ;(Taro as any).__setMockSystemInfo({
+        platform,
+        windowHeight: 800,
+        windowWidth: 375,
+        lengthScaleRatio: 1,
+        safeArea: { top: 50, bottom: 780 },
+      })
+      const { container: withTitleContainer } = render(
+        <Popup
+          visible
+          position="right"
+          title="右侧标题"
+          closeable
+          style={{ top: 0 }}
+        />
+      )
+      const panelWithTitle = withTitleContainer.querySelector(
+        '.nut-popup-right'
+      ) as HTMLElement
+      expect(panelWithTitle).toHaveAttribute('data-top', '0')
+      expect(panelWithTitle).toHaveAttribute('data-padding-top', '50vp')
+      expect(panelWithTitle).toHaveClass('nut-popup-edge-inset')
+      expect(
+        panelWithTitle.querySelector('.nut-popup-title-right')
+      ).not.toHaveAttribute('data-margin-top')
+
+      const { container: standaloneContainer } = render(
+        <Popup visible position="right" closeable style={{ top: 0 }} />
+      )
+      const panelStandalone = standaloneContainer.querySelector(
+        '.nut-popup-right'
+      ) as HTMLElement
+      const standaloneClose = panelStandalone.querySelector(
+        '.nut-popup-title-right'
+      ) as HTMLElement
+      expect(standaloneClose.parentElement).toBe(panelStandalone)
+      expect(standaloneClose).toHaveAttribute('data-margin-top', '50vp')
+    }
+  )
+
+  test.each(['ios', 'harmony'] as const)(
+    'avoids right safe area for right popup and standalone close button on %s',
+    (platform) => {
+      ;(Taro as any).__setMockSystemInfo({
+        platform,
+        windowWidth: 867,
+        windowHeight: 669,
+        lengthScaleRatio: 1,
+        safeArea: { top: 44, bottom: 650, left: 0, right: 830 },
+      })
+      const { container } = render(<Popup visible position="right" closeable />)
+      const panel = container.querySelector('.nut-popup-right') as HTMLElement
+      expect(panel).toHaveAttribute('data-padding-right', '37vp')
+      expect(panel).toHaveClass('nut-popup-edge-right-inset')
+      const standaloneClose = panel.querySelector(
+        '.nut-popup-title-right'
+      ) as HTMLElement
+      expect(standaloneClose.parentElement).toBe(panel)
+      expect(standaloneClose).toHaveAttribute('data-margin-right', '37vp')
+    }
+  )
 })

@@ -210,25 +210,37 @@ export const Popup: FunctionComponent<
       : {}
   }, [durationMs])
 
-  const dynamicEdge =
+  const nativeEdge =
     !skipNative &&
     (position === 'top' || position === 'left' || position === 'right') &&
-    td()
-  const autoEdge = dynamicEdge && style?.top == null
+    (td() || harmony())
+  const autoEdge = nativeEdge && style?.top == null
+  const isZeroTop =
+    style?.top === 0 ||
+    style?.top === '0' ||
+    style?.top === '0px' ||
+    style?.top === '0vp'
+  const rightZeroTopEdge = nativeEdge && position === 'right' && isZeroTop
+  const needsEdge = autoEdge || rightZeroTopEdge
   const [resizedEdge, setResizedEdge] =
     useState<ReturnType<typeof readPopupViewport>>()
   Taro.useResize?.(() => {
-    setResizedEdge(autoEdge ? readPopupViewport() : undefined)
+    setResizedEdge(needsEdge ? readPopupViewport() : undefined)
   })
   // 退场时仍需保留安全区偏移，避免面板在动画结束前跳到屏幕顶端。
   const edge = useMemo(
-    () => (autoEdge ? (resizedEdge ?? readPopupViewport()) : null),
-    [autoEdge, resizedEdge]
+    () => (needsEdge ? (resizedEdge ?? readPopupViewport()) : null),
+    [needsEdge, resizedEdge]
   )
   const edgeTop = edge?.safeTop ? edge.length(edge.safeTop) : undefined
-  const edgeMaxHeight = edge?.safeTop
-    ? edge.length(edge.height - edge.safeTop)
-    : undefined
+  const edgeRight =
+    position === 'right' && edge?.safeRight
+      ? edge.length(edge.safeRight)
+      : undefined
+  const edgeMaxHeight =
+    autoEdge && edge?.safeTop
+      ? edge.length(edge.height - edge.safeTop)
+      : undefined
 
   const popStyles = useMemo(() => {
     return {
@@ -236,13 +248,17 @@ export const Popup: FunctionComponent<
       zIndex: contentZIndex,
       minHeight,
       ...(duoLayout.enabled ? duoLayout.contentStyle : {}),
-      ...(edgeTop
+      ...(autoEdge && edgeTop
         ? {
             top: edgeTop,
             maxHeight: edgeMaxHeight,
-            ...(position === 'top' ? { paddingTop: 0 } : {}),
+            ...(position === 'top' || position === 'right'
+              ? { paddingTop: 0 }
+              : {}),
           }
         : {}),
+      ...(rightZeroTopEdge && edgeTop ? { paddingTop: edgeTop } : {}),
+      ...(edgeRight ? { paddingRight: edgeRight } : {}),
       ...style,
     }
   }, [
@@ -251,7 +267,10 @@ export const Popup: FunctionComponent<
     minHeight,
     duoLayout.enabled,
     duoLayout.contentStyle,
+    autoEdge,
+    rightZeroTopEdge,
     edgeTop,
+    edgeRight,
     edgeMaxHeight,
     position,
     style,
@@ -275,10 +294,25 @@ export const Popup: FunctionComponent<
         [`${classPrefix}-center-segment-right`]:
           position === 'center' && segment === 'right',
         [`${classPrefix}-duo`]: isDuoActive,
+        [`${classPrefix}-edge-inset`]: Boolean(
+          (autoEdge || rightZeroTopEdge) && edgeTop
+        ),
+        [`${classPrefix}-edge-right-inset`]: Boolean(edgeRight),
       },
       className
     )
-  }, [round, position, centerBase, segment, isDuoActive, className])
+  }, [
+    round,
+    position,
+    centerBase,
+    segment,
+    isDuoActive,
+    autoEdge,
+    rightZeroTopEdge,
+    edgeTop,
+    edgeRight,
+    className,
+  ])
 
   const [popupHeight, setPopupHeight] = useState('')
   const [topBottom, setTopBottom] = useState('')
@@ -380,37 +414,59 @@ export const Popup: FunctionComponent<
     [onCloseIconClick, close]
   )
 
-  const renderCloseIcon = useCallback(() => {
-    if (!closeable) return null
-    // Dynamic iOS 上曾出现 SVG 图标能点击却看不见的情况，Dynamic 和鸿蒙统一用文本叉号。
-    const defaultIcon =
-      !skipNative && (td() || harmony()) ? (
-        <Text className={`${classPrefix}-title-dismiss`}>×</Text>
-      ) : (
-        <Close {...({ 'aria-hidden': true } as any)} />
+  const renderCloseIcon = useCallback(
+    (standalone = false) => {
+      if (!closeable) return null
+      // Dynamic iOS 上曾出现 SVG 图标能点击却看不见的情况，Dynamic 和鸿蒙统一用文本叉号。
+      const defaultIcon =
+        !skipNative && (td() || harmony()) ? (
+          <Text className={`${classPrefix}-title-dismiss`}>×</Text>
+        ) : (
+          <Close {...({ 'aria-hidden': true } as any)} />
+        )
+      const closeClasses = classNames(
+        `${classPrefix}-title-right`,
+        `${classPrefix}-title-right-${closeIconPosition}`
       )
-    const closeClasses = classNames(
-      `${classPrefix}-title-right`,
-      `${classPrefix}-title-right-${closeIconPosition}`
-    )
-    return (
-      <View
-        className={closeClasses}
-        onClick={handleCloseIconClick}
-        ariaRole="button"
-        ariaLabel={closeAriaLabel || locale.close}
-      >
-        {React.isValidElement(closeIcon) ? closeIcon : defaultIcon}
-      </View>
-    )
-  }, [
-    closeable,
-    closeIconPosition,
-    handleCloseIconClick,
-    closeAriaLabel,
-    locale.close,
-    closeIcon,
-  ])
+      const closeStyle: React.CSSProperties = {}
+      if (standalone && position === 'right') {
+        if (
+          rightZeroTopEdge &&
+          edgeTop &&
+          closeIconPosition.startsWith('top-')
+        ) {
+          closeStyle.marginTop = edgeTop
+        }
+        if (edgeRight && closeIconPosition.endsWith('-right')) {
+          closeStyle.marginRight = edgeRight
+        }
+      }
+      const hasCloseStyle = Object.keys(closeStyle).length > 0
+      return (
+        <View
+          className={closeClasses}
+          style={hasCloseStyle ? closeStyle : undefined}
+          onClick={handleCloseIconClick}
+          ariaRole="button"
+          ariaLabel={closeAriaLabel || locale.close}
+        >
+          {React.isValidElement(closeIcon) ? closeIcon : defaultIcon}
+        </View>
+      )
+    },
+    [
+      closeable,
+      closeIconPosition,
+      position,
+      rightZeroTopEdge,
+      edgeTop,
+      edgeRight,
+      handleCloseIconClick,
+      closeAriaLabel,
+      locale.close,
+      closeIcon,
+    ]
+  )
 
   const renderTop = useCallback(() => {
     if (!top) return null
@@ -430,7 +486,7 @@ export const Popup: FunctionComponent<
     if (left || hasTitle || description) {
       return (
         <View className={`${classPrefix}-title`}>
-          {position === 'bottom' && (
+          {(position === 'bottom' || position === 'right') && (
             <>
               {left && (
                 <View className={`${classPrefix}-title-left`}>{left}</View>
@@ -458,7 +514,7 @@ export const Popup: FunctionComponent<
       )
     }
     if (closeable) {
-      return renderCloseIcon()
+      return renderCloseIcon(true)
     }
   }, [left, title, description, position, closeable, renderCloseIcon])
 
@@ -613,7 +669,7 @@ export const Popup: FunctionComponent<
     // A percentage-height scroll view must size against the space left
     // after the header, otherwise the header adds to the panel height.
     const scrollLayout =
-      dynamicEdge &&
+      nativeEdge &&
       React.isValidElement<{ scrollY?: boolean }>(children) &&
       children.type === ScrollView &&
       children.props.scrollY &&

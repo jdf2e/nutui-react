@@ -224,22 +224,23 @@ export const Popup: FunctionComponent<
   }
 
   const renderTitle = () => {
-    if (left || title || description) {
+    const hasTitle = Boolean(title) || title === 0
+    if (left || hasTitle || description) {
       return (
         <div className={`${classPrefix}-title`}>
-          {position === 'bottom' && (
+          {(position === 'bottom' || position === 'right') && (
             <>
               {left && (
                 <div className={`${classPrefix}-title-left`}>{left}</div>
               )}
-              {(title || description) && (
+              {(hasTitle || description) && (
                 <div className={`${classPrefix}-title-wrapper`}>
-                  {title && (
+                  {hasTitle && (
                     <div className={`${classPrefix}-title-title`}>{title}</div>
                   )}
                   {description && (
                     <div
-                      className={`${classPrefix}-title-description ${title ? `${classPrefix}-title-description-gap` : ''}`}
+                      className={`${classPrefix}-title-description ${hasTitle ? `${classPrefix}-title-description-gap` : ''}`}
                     >
                       {description}
                     </div>
