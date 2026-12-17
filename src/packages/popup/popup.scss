@@ -196,26 +196,24 @@ $popup-dismiss-size: $popup-icon-size !default;
     width: 100px;
     height: 100%;
     box-sizing: border-box;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-right: env(safe-area-inset-right, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
 
     &.nut-popup-round {
       border-radius: $popup-border-radius 0 0 $popup-border-radius;
     }
 
+    & > .nut-popup-title {
+      margin-right: env(safe-area-inset-right, 0px);
+    }
+
     & > .nut-popup-title-right {
-      top: calc(#{$popup-title-padding} + env(safe-area-inset-top, 0px));
       right: calc(#{$popup-title-padding} + env(safe-area-inset-right, 0px));
 
       &.nut-popup-title-right-top-left {
-        top: calc(#{$popup-title-padding} + env(safe-area-inset-top, 0px));
         right: auto;
         left: $popup-title-padding;
       }
 
       &.nut-popup-title-right-bottom-left {
-        top: auto;
         right: auto;
         bottom: calc(
           #{$popup-title-padding} + env(safe-area-inset-bottom, 0px)
@@ -224,7 +222,6 @@ $popup-dismiss-size: $popup-icon-size !default;
       }
 
       &.nut-popup-title-right-bottom-right {
-        top: auto;
         right: calc(#{$popup-title-padding} + env(safe-area-inset-right, 0px));
         bottom: calc(
           #{$popup-title-padding} + env(safe-area-inset-bottom, 0px)
@@ -233,12 +230,18 @@ $popup-dismiss-size: $popup-icon-size !default;
     }
   }
 
-  &-edge-inset {
-    &.nut-popup-right > .nut-popup-title-right {
-      top: $popup-title-padding;
+  &-top,
+  &-left,
+  &-right {
+    & > .nut-popup-title {
+      margin-top: env(safe-area-inset-top, 0px);
+    }
+
+    & > .nut-popup-title-right {
+      top: calc(#{$popup-title-padding} + env(safe-area-inset-top, 0px));
 
       &.nut-popup-title-right-top-left {
-        top: $popup-title-padding;
+        top: calc(#{$popup-title-padding} + env(safe-area-inset-top, 0px));
       }
 
       &.nut-popup-title-right-bottom-left,
@@ -248,7 +251,34 @@ $popup-dismiss-size: $popup-icon-size !default;
     }
   }
 
+  &-edge-inset {
+    &.nut-popup-top,
+    &.nut-popup-left,
+    &.nut-popup-right {
+      & > .nut-popup-title {
+        margin-top: 0;
+      }
+
+      & > .nut-popup-title-right {
+        top: $popup-title-padding;
+
+        &.nut-popup-title-right-top-left {
+          top: $popup-title-padding;
+        }
+
+        &.nut-popup-title-right-bottom-left,
+        &.nut-popup-title-right-bottom-right {
+          top: auto;
+        }
+      }
+    }
+  }
+
   &-edge-right-inset {
+    &.nut-popup-right > .nut-popup-title {
+      margin-right: 0;
+    }
+
     &.nut-popup-right > .nut-popup-title-right {
       right: $popup-title-padding;
 
@@ -270,6 +300,7 @@ $popup-dismiss-size: $popup-icon-size !default;
     bottom: auto;
     width: 100px;
     height: 100%;
+    box-sizing: border-box;
 
     &.nut-popup-round {
       border-radius: 0 $popup-border-radius $popup-border-radius 0;
@@ -285,7 +316,6 @@ $popup-dismiss-size: $popup-icon-size !default;
     margin-left: auto;
     margin-right: auto;
     box-sizing: border-box;
-    padding-top: env(safe-area-inset-top, 0px);
 
     @media screen and (orientation: landscape),
       screen and (min-width: 768px),
