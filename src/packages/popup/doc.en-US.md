@@ -68,6 +68,22 @@ import { Popup } from '@nutui/nutui-react'
 
 :::
 
+### Bottom sheet gestures
+
+On touch screens, set `position="bottom"`. The `resizable` option and custom `transition` take precedence. Swipe up on the title to expand. Pull down once to restore the initial height and again to close. A qualifying gesture closes the sheet by default when its guard is omitted.
+
+For long content, set a sheet height and use `height: 100%` and `overflow-y: auto` on the scroll container. Lift your finger at the top or bottom, then start a new drag. Horizontal lists keep horizontal swipes. System back gestures remain under browser control.
+
+Use the top handle if the sheet has no header. Drag 64 design pixels to expand or collapse, or reach the target if it is closer. Distances scale with the viewport width relative to 375.
+
+Swipe right from the left half of the screen within 30° of horizontal. After the first 10 design pixels, travel 30% of the resting height or finish at 500 design pixels per second to dismiss. From the initial height, pull down 30% to dismiss. With content at the top, a downward flick at the same speed also works after 10 design pixels.
+
+:::demo
+
+<CodeBlock src='h5/demo8.tsx'></CodeBlock>
+
+:::
+
 ## Popup
 
 ### Props
@@ -88,6 +104,13 @@ import { Popup } from '@nutui/nutui-react'
 | closeIconPosition | close button position | `top-left` \| `top-right` \| `bottom-left` \| `bottom-right` | `top-right` |
 | closeIcon | Custom Icon | `ReactNode` | `close` |
 | resizable | Enable vertical resizing of the popup | `boolean` | `false` |
+| closeOnSwipeRight | Swipe right from the left half of the screen inside the sheet to dismiss it | `boolean` | `false` |
+| onCloseOnSwipeRight | Called when a right swipe qualifies. Return `true` to close or return `false` or nothing to keep the sheet open | `() => boolean \| void` | `-` |
+| expandable | Swipe up to expand the sheet and down to restore its initial height | `boolean` | `false` |
+| onReachTopChange | Receives `true` when the sheet reaches the top and `false` when it leaves | `(atTop: boolean) => void` | `-` |
+| expandableBounce | Snap to full height on expansion. Set to `false` to keep the release height | `boolean` | `true` |
+| closeOnPullDown | Pull down from the initial height to dismiss the sheet | `boolean` | `false` |
+| onCloseOnPullDown | Called when a pull qualifies. Return `true` to close or return `false` or nothing to keep the sheet open | `() => boolean \| void` | `-` |
 | minHeight | Minimum height of the popup | `string` | `26%` |
 | left | The left of title | `ReactNode` | `-` |
 | title | The center of title | `ReactNode` | `-` |
