@@ -31,7 +31,6 @@ type Touch = {
   touches: ArrayLike<Finger>
   changedTouches: ArrayLike<Finger>
   timeStamp: number
-  mpEvent?: { timeStamp?: number }
 }
 type Drag = {
   id: number
@@ -82,8 +81,7 @@ export function percentageHeight(
 
 export function heightConstraint(
   value: CSSProperties['height'],
-  windowHeight: number,
-  lengthScale: number
+  windowHeight: number
 ) {
   if (typeof value === 'number' && Number.isFinite(value)) {
     return value
@@ -95,19 +93,12 @@ export function heightConstraint(
   if (pixels !== undefined) {
     return pixels
   }
-  const match = /^(\d+(?:\.\d+)?)(px|vp)$/.exec(value.trim())
-  if (match) {
-    return Number(match[1]) * (match[2] === 'vp' ? lengthScale : 1)
-  }
-  return undefined
+  const match = /^(\d+(?:\.\d+)?)px$/.exec(value.trim())
+  return match ? Number(match[1]) : undefined
 }
 
-function sample(point: Finger, event: Touch) {
-  return {
-    x: point.pageX,
-    y: point.pageY,
-    time: event.mpEvent?.timeStamp ?? event.timeStamp,
-  }
+function sample(point: Finger, time: number) {
+  return { x: point.pageX, y: point.pageY, time }
 }
 
 function isPopupRightSwipe(dx: number, dy: number) {
@@ -223,7 +214,18 @@ export function usePopupGestureMode(options: BasePopup, innerVisible: boolean) {
 export function usePopupGestures(
   { visible, style, options, duration, onClose }: PopupGesturePanelProps,
   { width, height: full, ratio = 1, length }: WindowSize,
-  nextFrame: (run: () => void) => void
+  nextFrame: (run: () => void) => void,
+  {
+    time = (event) => event.timeStamp,
+    height = heightConstraint,
+  }: {
+    time?: (event: Touch) => number
+    height?: (
+      value: CSSProperties['height'],
+      full: number,
+      ratio: number
+    ) => number | undefined
+  } = {}
 ) {
   const {
     expandable = false,
@@ -238,15 +240,12 @@ export function usePopupGestures(
     'initial' | 'hidden' | 'pending' | 'opening' | 'open' | 'closing'
   >('initial')
   const [measured, measure] = useState(0)
-  const min = heightConstraint(style.minHeight, full, ratio) ?? full * 0.26
-  const max = heightConstraint(style.maxHeight, full, ratio) ?? full
+  const min = height(style.minHeight, full, ratio) ?? full * 0.26
+  const max = height(style.maxHeight, full, ratio) ?? full
   const base = Math.min(
     full,
     measured ||
-      Math.max(
-        min,
-        Math.min(max, heightConstraint(style.height, full, ratio) ?? min)
-      )
+      Math.max(min, Math.min(max, height(style.height, full, ratio) ?? min))
   )
   // 未展开时由 CSS 决定初始高度。拖动期间冻结起点，不让正文重排改变结算阈值。
   const [expanded, expand] = useState<number>()
@@ -353,7 +352,7 @@ export function usePopupGestures(
     cancel()
     if (!open || event.touches.length !== 1) return
     const point = event.touches[0]
-    const first = sample(point, event)
+    const first = sample(point, time(event))
     touch.current = {
       id: point.identifier,
       start: first,
@@ -386,7 +385,7 @@ export function usePopupGestures(
     }
     const finger = event.touches[0]
     if (finger.identifier !== drag.id) return false
-    const point = sample(finger, event)
+    const point = sample(finger, time(event))
     const dx = point.x - drag.start.x
     const dy = point.y - drag.start.y
     if (!drag.kind) {
@@ -415,7 +414,7 @@ export function usePopupGestures(
     )
     if (!point && event.touches.length) return
     if (!open || !drag.kind || !point) return cancel()
-    const release = sample(point, event)
+    const release = sample(point, time(event))
     const offset = position(drag, release)
     const side = drag.kind === 'side'
     let target = drag.from
@@ -517,7 +516,8 @@ export function observePopupWeb(
 // 浏览器委托的 touchmove 可能为 passive。仅在面板接管时阻止滚动，保留 document 上的锁滚动监听。
 export function bindPopupWeb(
   panel: HTMLElement,
-  handlers: React.MutableRefObject<ReturnType<typeof usePopupGestures>>
+  handlers: React.MutableRefObject<ReturnType<typeof usePopupGestures>>,
+  horizontalSelector = '.nut-swiper-canmove-horizontal'
 ) {
   let scrolled: HTMLElement | undefined
   const scroll = (e: Event) => {
@@ -537,9 +537,7 @@ export function bindPopupWeb(
     ) {
       const css = window.getComputedStyle(node)
       if (
-        node.matches(
-          '.nut-swiper-canmove-horizontal, taro-swiper-core, .taro-scroll-view__scroll-x'
-        ) ||
+        node.matches(horizontalSelector) ||
         (/auto|scroll/.test(css.overflowX) &&
           node.scrollWidth > node.clientWidth)
       )
