@@ -68,6 +68,22 @@ import { Popup } from '@nutui/nutui-react'
 
 :::
 
+### 底部彈層手勢
+
+僅適用於觸控瀏覽器的 `position="bottom"` 彈層。`resizable` 或自訂 `transition` 優先。上滑標題展開，下拉先恢復初始高度，再下拉可關閉。未傳入手勢攔截回呼時，達標即可關閉。
+
+長內容請設定彈層高度，並給內容容器設定 `height: 100%` 和 `overflow-y: auto`。捲動到頂部或底部後，放開再下拉或上滑。橫向捲動區優先處理橫滑，系統返回手勢仍由系統控制。
+
+沒有標題列時可拖動頂部短橫條。上滑展開和下拉收起的吸附距離為 64 設計像素，剩餘距離不足時拖到目標位置即可。
+
+從螢幕左半區右滑，偏角不超過 30°，扣除起始 10 設計像素後，右滑距離達到停靠高度的 30% 或末段右滑速度達到每秒 500 設計像素即可關閉。從初始高度下拉 30% 也可關閉。內容在頂部時，下拉至少 10 設計像素並以相同速度向下快甩也可關閉。設計像素以 375 寬度等比換算。
+
+:::demo
+
+<CodeBlock src='h5/demo8.tsx'></CodeBlock>
+
+:::
+
 ## Popup
 
 ### Props
@@ -88,6 +104,13 @@ import { Popup } from '@nutui/nutui-react'
 | closeIconPosition | 關閉按鈕位置（top-left,top-right,bottom-left,bottom-right） | `string` | `top-right` |
 | closeIcon | 自定義 Icon | `ReactNode` | `close` |
 | resizable | 上下滑動調整高度，目前只支援從底部彈出 | `boolean` | `false` |
+| closeOnSwipeRight | 允許在面板內从螢幕左半區起手右滑關閉 | `boolean` | `false` |
+| onCloseOnSwipeRight | 右滑達標時觸發，回傳 `true` 繼續關閉，回傳 `false` 或不回傳則回彈 | `() => boolean \| void` | `-` |
+| expandable | 允許底部彈層上滑展開，展開後可下拉回到初始高度 | `boolean` | `false` |
+| onReachTopChange | 面板實際觸頂時回呼 `true`，離頂時回呼 `false` | `(atTop: boolean) => void` | `-` |
+| expandableBounce | 是否在上滑放手後自動吸附，關閉時保留放手高度 | `boolean` | `true` |
+| closeOnPullDown | 開啟向下拖動關閉底部彈層 | `boolean` | `false` |
+| onCloseOnPullDown | 下拉達標時觸發，回傳 `true` 繼續關閉，回傳 `false` 或不回傳則回彈 | `() => boolean \| void` | `-` |
 | minHeight | 設定最小高度 | `string` | `26%` |
 | left | 标题左侧部分 | `ReactNode` | `-` |
 | title | 标题中间部分 | `ReactNode` | `-` |
