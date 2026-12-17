@@ -15,6 +15,7 @@ $popup-dismiss-size: $popup-icon-size !default;
     flex-direction: row;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     border-bottom: $popup-title-border-bottom;
     padding: $popup-title-padding;
     position: relative;
@@ -154,9 +155,7 @@ $popup-dismiss-size: $popup-icon-size !default;
       transform 0.45s cubic-bezier(0.25, 1, 0.5, 1);
   }
 
-  &-bottom,
-  &-gesture-surface,
-  &-gesture-top {
+  &-bottom {
     bottom: 0;
     left: 0;
     right: auto;
@@ -196,9 +195,71 @@ $popup-dismiss-size: $popup-icon-size !default;
     bottom: auto;
     width: 100px;
     height: 100%;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
 
     &.nut-popup-round {
       border-radius: $popup-border-radius 0 0 $popup-border-radius;
+    }
+
+    & > .nut-popup-title-right {
+      top: calc(#{$popup-title-padding} + env(safe-area-inset-top, 0px));
+      right: calc(#{$popup-title-padding} + env(safe-area-inset-right, 0px));
+
+      &.nut-popup-title-right-top-left {
+        top: calc(#{$popup-title-padding} + env(safe-area-inset-top, 0px));
+        right: auto;
+        left: $popup-title-padding;
+      }
+
+      &.nut-popup-title-right-bottom-left {
+        top: auto;
+        right: auto;
+        bottom: calc(
+          #{$popup-title-padding} + env(safe-area-inset-bottom, 0px)
+        );
+        left: $popup-title-padding;
+      }
+
+      &.nut-popup-title-right-bottom-right {
+        top: auto;
+        right: calc(#{$popup-title-padding} + env(safe-area-inset-right, 0px));
+        bottom: calc(
+          #{$popup-title-padding} + env(safe-area-inset-bottom, 0px)
+        );
+      }
+    }
+  }
+
+  &-edge-inset {
+    &.nut-popup-right > .nut-popup-title-right {
+      top: $popup-title-padding;
+
+      &.nut-popup-title-right-top-left {
+        top: $popup-title-padding;
+      }
+
+      &.nut-popup-title-right-bottom-left,
+      &.nut-popup-title-right-bottom-right {
+        top: auto;
+      }
+    }
+  }
+
+  &-edge-right-inset {
+    &.nut-popup-right > .nut-popup-title-right {
+      right: $popup-title-padding;
+
+      &.nut-popup-title-right-top-left,
+      &.nut-popup-title-right-bottom-left {
+        right: auto;
+      }
+
+      &.nut-popup-title-right-bottom-right {
+        right: $popup-title-padding;
+      }
     }
   }
 
@@ -527,16 +588,34 @@ $popup-dismiss-size: $popup-icon-size !default;
     left: auto;
     right: 0;
   }
-}
-.nut-popup-modal {
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  overflow: hidden;
-}
 
+  &-right > .nut-popup-title-right {
+    right: auto;
+    left: $popup-title-padding;
+
+    &.nut-popup-title-right-top-left {
+      left: auto;
+      right: calc(#{$popup-title-padding} + env(safe-area-inset-right, 0px));
+    }
+
+    &.nut-popup-title-right-bottom-left {
+      left: auto;
+      right: calc(#{$popup-title-padding} + env(safe-area-inset-right, 0px));
+    }
+
+    &.nut-popup-title-right-bottom-right {
+      right: auto;
+      left: $popup-title-padding;
+    }
+  }
+
+  &-edge-right-inset.nut-popup-right > .nut-popup-title-right {
+    &.nut-popup-title-right-top-left,
+    &.nut-popup-title-right-bottom-left {
+      right: $popup-title-padding;
+    }
+  }
+}
 .nut-popup-scroll-layout {
   display: flex;
   flex-direction: column;
@@ -544,49 +623,24 @@ $popup-dismiss-size: $popup-icon-size !default;
   overflow: hidden;
 }
 
-.nut-popup-gesture-surface {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.nut-popup-gesture-accessory {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  flex-shrink: 0;
-}
-
-.nut-popup-gesture-spacer {
-  flex-shrink: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
 .nut-popup.nut-popup-gesture-panel {
-  // 面板底边可能在屏幕外，底部安全区应留在可见的内容区内。
-  padding-bottom: 0;
-  position: relative;
-  top: auto;
-  right: auto;
-  bottom: auto;
-  left: auto;
-  width: 100%;
-  max-width: none;
-  min-height: 0;
-  max-height: none;
-  flex-shrink: 0;
-  overflow: hidden;
-  animation: none;
-}
-
-.nut-popup-gesture-content {
-  flex-shrink: 0;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  position: relative;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
+}
+
+.nut-popup-grip {
+  height: 44px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.nut-popup-grip-bar {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background-color: #ccc;
 }
 
 .nut-popup-gesture-header {
@@ -596,7 +650,6 @@ $popup-dismiss-size: $popup-icon-size !default;
 }
 
 .nut-popup-gesture-scroll {
-  max-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -604,7 +657,7 @@ $popup-dismiss-size: $popup-icon-size !default;
 
 .nut-popup-gesture-body {
   width: 100%;
-  flex-shrink: 1;
+  flex: 1 1 auto;
   min-height: 0;
 }
 

@@ -1,7 +1,7 @@
 import { Popup } from './popup'
 
 export type {
-  TaroPopupProps as PopupProps,
+  WebPopupProps as PopupProps,
   PopupCloseIconPosition,
   PopupPosition,
 } from '@/types'
