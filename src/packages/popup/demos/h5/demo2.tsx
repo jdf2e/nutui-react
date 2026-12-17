@@ -66,6 +66,9 @@ const Demo2 = () => {
       <Popup
         visible={showRight}
         position="right"
+        title="右侧弹层"
+        closeable
+        style={{ width: '50%' }}
         onClose={() => {
           setShowRight(false)
         }}

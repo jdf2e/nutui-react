@@ -78,6 +78,16 @@ import { Popup } from '@nutui/nutui-react-taro'
 
 :::
 
+### 底部弹层手势示例
+
+上滑标题展开弹层，下拉回到初始高度。没有标题栏时，拖动面板顶部的短横条。将 `expandableBounce` 设为 `false` 可停在松手高度。示例还演示了如何拦截手势关闭，同时保留遮罩和关闭图标。
+
+:::demo
+
+<CodeBlock src='taro/demo9.tsx'></CodeBlock>
+
+:::
+
 ### iPhone Duo 适配
 
 闭合状态下，顶部和底部弹层按业务窗口宽度布局，避开右侧安全区域；默认遮罩仍覆盖整窗。展开状态下居中展示，最大宽度为 653px，半折叠横屏时收进左侧内容区。折叠状态变化时会自动更新布局。
@@ -128,19 +138,52 @@ import { Popup } from '@nutui/nutui-react-taro'
 | onTouchMove | 滑动时触发 | `(height: number, event: ITouchEvent, direction: 'up' \| 'down') => void` | `-` |
 | onTouchEnd | 结束触碰时触发 | `(height: number, event: ITouchEvent) => void` | `-` |
 
-### Dynamic 与鸿蒙底部弹层手势
+### 底部弹层手势
 
-底部弹层开启手势后，iOS 通过原生滚动容器移动面板，Android 和鸿蒙通过触摸事件控制面板位移。开启 `resizable` 或配置自定义 `transition` 时沿用原来的弹层实现。未传对应的关闭拦截回调时，手势达标即可关闭。传入回调后，只有明确返回 `true` 才会关闭，返回 `false` 或没有返回值时面板回弹。
+手势适用于 Taro H5、小程序、Dynamic 和鸿蒙的 `position="bottom"` 弹层。开启 `resizable` 或配置自定义 `transition` 时沿用原来的弹层实现。未传对应的关闭拦截回调时，手势达标即可关闭。传入回调后，只有明确返回 `true` 才会关闭，返回 `false` 或没有返回值时面板回弹。
 
 - 在面板内从屏幕左半区（不含中线）起手向右滑动，水平偏角不超过 30°，移动 10 设计像素后开始跟手。松手时，有效右滑距离（手指水平向右位移扣除 10 设计像素）达到当前停靠高度的 30%，或末段右滑速度达到每秒 500 设计像素且方向符合要求，即可请求关闭。Popup 不拦截页面返回，iOS 屏幕边缘的返回手势由宿主处理。
-- 从初始高度下拉，松手时面板实际下移达到初始高度的 30%，或正文在按下时已位于顶部、面板下移至少 10 设计像素且离手时向下速度达到每秒 500 设计像素，即可请求关闭。正文从中间快速滑到顶部时，同一次手势不会关闭弹层。松手后重新下拉才可触发快甩关闭。
-- 开启 `expandable` 后，上滑达到 64 设计像素时松手展开，关闭吸附则保留松手高度。从高于初始高度的位置下拉达到 64 设计像素时，松手先恢复初始高度，再次下拉才可关闭。关闭吸附且停留高度与初始高度相差不足 64 设计像素时，拖回初始高度即可复位。
+- 从初始高度下拉，松手时面板下移达到初始高度的 30%，或正文位于顶部、下移至少 10 设计像素且离手速度达到每秒 500 设计像素，即可请求关闭。
+- 上滑达到 64 设计像素后松手展开。设为 `expandableBounce={false}` 时停在松手高度。展开后下拉 64 设计像素先恢复初始高度，再次下拉才可关闭。距离目标不足 64 设计像素时，拖到目标位置即可。设计像素按 375 宽度等比换算。
 
-对可直接访问的原生纵向 `ScrollView`，开启 `nestedScroll` 并按需设置 `scrollForward`、`scrollBackward` 为 `selfFirst`。将需要与面板交接手势的 `ScrollView` 直接放入 Popup，或仅使用 `View`、`Fragment` 包裹。封装在自定义组件内部的列表自行管理滚动，不参与自动交接。一次纵滑只由一方响应。正文滚到边界后，继续滑动或反向滑动仍由正文处理。松手后在底部重新上滑可展开，在顶部重新下拉可收起或关闭。
+#### 正文滚动与操作区域
 
-Android 下，参与下拉交接的纵向 `ScrollView` 会关闭边界回弹，并在列表内部增加一层 `View`，请留意依赖直接子节点的布局。正文从顶部上滑时保留原生滚动和惯性。顶部下拉由面板接管后，正文滚动范围暂时限制在可视区内，松手或取消后恢复。
+- 在标题栏上拖动面板。开启纵向手势且没有标题栏时，顶部显示拖动条。短正文或按下时已在顶部的正文也可直接下拉。若本次滑动途中才到顶，需松手后重新下拉。上滑展开请拖动标题栏或拖动条，Taro H5 还支持在正文到底后松手再上滑。
+- 长正文请给弹层设置高度，直接放入开启 `scrollY` 的 `ScrollView`，高度设为 `100%`。Popup 不修改 `nestedScroll`、`scrollForward` 或 `scrollBackward`。正文惯性不会拉动面板。
+- 正文下拉和标题快甩依据按下时的滚动位置判断。小程序和原生端只监听直接子列表。自定义组件内部和多层列表的滚动位置不保证可识别。
+- 可识别的横向列表和轮播优先处理横滑。自定义横向手势如有冲突，可关闭 `closeOnSwipeRight`。小程序和原生端从正文下拉面板时会暂停直接子列表的纵向滚动，松手或取消后恢复。Dynamic 在确认右滑后也会暂停列表滚动。
 
-iOS 下 Popup 会关闭外层容器以及可直接访问的正文 `ScrollView` 的边界回弹。自定义组件内部的 `ScrollView` 可自行设置 `bounces={false}`。
+```tsx
+import React, { useState } from 'react'
+import { ScrollView } from '@tarojs/components'
+import { Cell, Popup } from '@nutui/nutui-react-taro'
+
+export default function DeliveryPopup() {
+  const [visible, setVisible] = useState(false)
+
+  return (
+    <>
+      <Cell title="查看配送与服务" onClick={() => setVisible(true)} />
+      <Popup
+        visible={visible}
+        position="bottom"
+        title="配送与服务"
+        style={{ height: '70%' }}
+        closeOnSwipeRight
+        expandable
+        closeOnPullDown
+        onClose={() => setVisible(false)}
+      >
+        <ScrollView scrollY style={{ height: '100%' }}>
+          {Array.from({ length: 20 }, (_, i) => (
+            <Cell key={i} title={`配送说明 ${i + 1}`} />
+          ))}
+        </ScrollView>
+      </Popup>
+    </>
+  )
+}
+```
 
 ## 主题定制
 

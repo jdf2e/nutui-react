@@ -241,3 +241,55 @@ test('should not set css animation duration when using default duration', () => 
     ''
   )
 })
+
+test('should render title, left, description and close icon when position is right', () => {
+  const { container } = render(
+    <Popup
+      visible
+      position="right"
+      title="右侧标题"
+      left="返回"
+      description="右侧副标题"
+      closeable
+    />
+  )
+  const titleBar = container.querySelector('.nut-popup-title') as HTMLElement
+  expect(titleBar).toBeInTheDocument()
+  expect(titleBar.querySelector('.nut-popup-title-title')).toHaveTextContent(
+    '右侧标题'
+  )
+  expect(titleBar.querySelector('.nut-popup-title-left')).toHaveTextContent(
+    '返回'
+  )
+  expect(
+    titleBar.querySelector('.nut-popup-title-description')
+  ).toHaveTextContent('右侧副标题')
+  expect(titleBar.querySelector('.nut-popup-title-right')).toBeInTheDocument()
+})
+
+test('should render title 0 when position is right', () => {
+  const { container } = render(<Popup visible position="right" title={0} />)
+  expect(container.querySelector('.nut-popup-title-title')).toHaveTextContent(
+    '0'
+  )
+})
+
+test('should render standalone close icon directly under right popup when no title is provided', () => {
+  const { container } = render(<Popup visible position="right" closeable />)
+  const popup = container.querySelector('.nut-popup-right') as HTMLElement
+  expect(popup.querySelector('.nut-popup-title')).toBeNull()
+  const closeIcon = popup.querySelector('.nut-popup-title-right') as HTMLElement
+  expect(closeIcon).toBeInTheDocument()
+  expect(closeIcon.parentElement).toBe(popup)
+})
+
+test.each(['top', 'left'] as const)(
+  'should not render title content when position is %s',
+  (position) => {
+    const { container } = render(
+      <Popup visible position={position} title="标题" />
+    )
+    expect(container.querySelector('.nut-popup-title')).toBeInTheDocument()
+    expect(container.querySelector('.nut-popup-title-title')).toBeNull()
+  }
+)

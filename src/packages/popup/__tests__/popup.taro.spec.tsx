@@ -3,8 +3,9 @@ import * as React from 'react'
 import { render, act, createEvent, fireEvent } from '@testing-library/react'
 import '@testing-library/jest-dom'
 import Taro from '@tarojs/taro'
-import { ScrollView } from '@tarojs/components'
+import { ScrollView, View } from '@tarojs/components'
 import { Popup } from '../popup.taro'
+import { Popup as WebPopup } from '../popup'
 
 vi.mock('@tarojs/taro', () => {
   const React = require('react')
@@ -31,6 +32,7 @@ vi.mock('@tarojs/taro', () => {
         }
       }, [cb])
     },
+    __resizeCount: () => resizeCallbacks.length,
     __triggerResize: () => {
       ;[...resizeCallbacks].forEach((cb) => cb())
     },
@@ -42,28 +44,29 @@ vi.mock('@tarojs/taro', () => {
         : 'WEAPP'
     },
     createSelectorQuery: () => {
-      let surface = false
-      let content = false
+      let selector: string
+      let offset = false
       const query = {
-        select: (selector: string) => {
-          surface = selector.endsWith('-surface')
-          content = selector.endsWith('-content')
+        select: (value: string) => {
+          selector = value
           return query
         },
         boundingClientRect: () => query,
-        exec: (
-          callback: (rects: Array<{ height: number; left: number }>) => void
-        ) => {
-          callback([
-            {
-              height: surface
-                ? 720
-                : ((content
-                    ? systemInfo.contentRectHeight
-                    : systemInfo.panelRectHeight) ?? 400),
-              left: 0,
-            },
-          ])
+        scrollOffset: () => {
+          offset = true
+          return query
+        },
+        exec: (callback: (rects: unknown[]) => void) => {
+          const node = document.querySelector(selector)
+          if (offset) {
+            systemInfo.readScroll?.(node, callback)
+            return
+          }
+          const height =
+            systemInfo.rectHeight?.(node) ?? systemInfo.panelRectHeight ?? 400
+          const send = () => callback([{ height }])
+          if (systemInfo.pressDelay) setTimeout(send, systemInfo.pressDelay)
+          else send()
         },
       }
       return query
@@ -83,59 +86,68 @@ vi.mock('@tarojs/taro', () => {
   }
 })
 
+const layoutHandlers = vi.hoisted(() => new Map<string, (event: any) => void>())
 const { MockView, MockScroll, scrollHandlers } = vi.hoisted(() => {
   const React = require('react')
   const MockView = React.forwardRef(
-    ({ children, catchMove, ariaRole, ariaLabel, ...props }: any, ref: any) =>
-      React.createElement(
+    (
+      { children, catchMove, ariaRole, ariaLabel, onLayout, ...props }: any,
+      ref: any
+    ) => {
+      if (onLayout) layoutHandlers.set(props.id, onLayout)
+      else layoutHandlers.delete(props.id)
+      return React.createElement(
         'div',
         {
           ...props,
           role: ariaRole,
           'aria-label': ariaLabel,
           ref,
+          'data-catch-move': catchMove,
           'data-top': props.style?.top,
           'data-max-height': props.style?.maxHeight,
           'data-padding-top': props.style?.paddingTop,
+          'data-padding-right': props.style?.paddingRight,
+          'data-margin-top': props.style?.marginTop,
+          'data-margin-right': props.style?.marginRight,
           'data-height': props.style?.height,
-        },
-        children
-      )
-  )
-  MockView.displayName = 'MockView'
-  const scrollHandlers = new Map<string, Record<string, (event: any) => void>>()
-  const MockScroll = React.forwardRef(
-    (
-      { children, id, className, bounces, scrollY, style, ...handlers }: any,
-      ref: any
-    ) => {
-      const scrollTo = React.useMemo(() => vi.fn(), [])
-      if (id) {
-        scrollHandlers.set(id, { ...handlers, scrollTo })
-      }
-      React.useImperativeHandle(ref, () => ({ scrollTo }))
-      return React.createElement(
-        'div',
-        {
-          id,
-          className,
-          onClick: handlers.onClick,
-          onTouchStart: handlers.onTouchStart,
-          'data-bounces': String(bounces),
-          'data-scroll-y': String(scrollY),
-          'data-height': style?.height,
-          'data-transform': style?.transform,
         },
         children
       )
     }
   )
-  MockScroll.displayName = 'MockScroll'
+  MockView.displayName = 'MockView'
+  const scrollHandlers = new Map<string, Record<string, (event: any) => void>>()
+  const MockScroll = ({
+    children,
+    id,
+    className,
+    scrollY,
+    style,
+    ...handlers
+  }: any) => {
+    if (id) scrollHandlers.set(id, handlers)
+    return React.createElement(
+      'div',
+      {
+        id,
+        className,
+        style,
+        scrollx: String(!!handlers.scrollX),
+        'data-scroll-y': String(scrollY),
+        onClick: handlers.onClick,
+        onTouchStart: handlers.onTouchStart,
+        onTouchMove: handlers.onTouchMove,
+      },
+      children
+    )
+  }
   return { MockView, MockScroll, scrollHandlers }
 })
 
 vi.mock('@tarojs/components', () => ({
   View: MockView,
+  Swiper: (props: any) => require('react').createElement('div', props),
   ScrollView: MockScroll,
   Text: ({ children, ...props }: any) => {
     const React = require('react')
@@ -147,6 +159,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
   afterEach(() => {
     vi.clearAllMocks()
     scrollHandlers.clear()
+    layoutHandlers.clear()
     ;(Taro as any).__resetMockSystemInfo()
     delete (Taro as any).JDNavigationBar
     vi.useRealTimers()
@@ -187,6 +200,227 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(onOpen).toHaveBeenCalledTimes(1)
   })
+
+  describe.each([
+    ['React', WebPopup],
+    ['Taro', Popup],
+  ] as const)('%s gesture lifecycle', (_, Sheet) => {
+    function setup(visible = true) {
+      vi.useFakeTimers()
+      const onClose = vi.fn()
+      const afterClose = vi.fn()
+      const afterShow = vi.fn()
+      const sheet = (open: boolean, gestures = true) => (
+        <Sheet
+          visible={open}
+          position="bottom"
+          closeOnPullDown={gestures}
+          duration={200}
+          destroyOnClose
+          onClose={onClose}
+          afterShow={afterShow}
+          afterClose={afterClose}
+        >
+          正文
+        </Sheet>
+      )
+      const { container, rerender } = render(sheet(visible))
+      const update = (open: boolean, gestures = true) =>
+        rerender(sheet(open, gestures))
+      const advance = (ms = 300) => act(() => vi.advanceTimersByTime(ms))
+      return { container, update, advance, onClose, afterClose, afterShow }
+    }
+
+    test.each([0, 50])(
+      'finishes the original exit when gestures are disabled after %i ms',
+      (delay) => {
+        const { container, update, advance, afterClose, afterShow } = setup()
+        advance()
+        const panel = container.querySelector('.nut-popup-gesture-panel')
+        expect(panel).toBeInTheDocument()
+        if (delay) {
+          update(false)
+          advance(delay)
+        }
+        update(false, false)
+        advance(199 - delay)
+        expect(container.querySelector('.nut-popup')).toBe(panel)
+        expect(afterClose).not.toHaveBeenCalled()
+        advance(1)
+        expect(afterClose).toHaveBeenCalledTimes(1)
+        expect(container.querySelector('.nut-popup')).toBeNull()
+        update(true, false)
+        advance()
+        expect(container.querySelector('.nut-popup')).not.toHaveClass(
+          'nut-popup-gesture-panel'
+        )
+        expect(afterShow).toHaveBeenCalledTimes(2)
+      }
+    )
+
+    test.each([true, false])(
+      'closes before the first frame (initially visible %s)',
+      (initial) => {
+        const { update, advance, onClose, afterClose, afterShow } =
+          setup(initial)
+        if (!initial) {
+          advance()
+          expect(afterClose).not.toHaveBeenCalled()
+          update(true)
+        }
+        update(false)
+        advance()
+        expect(onClose).toHaveBeenCalledTimes(1)
+        expect(afterShow).not.toHaveBeenCalled()
+        expect(afterClose).toHaveBeenCalledTimes(1)
+      }
+    )
+
+    test('keeps the exit after a mask click until the parent updates visible', () => {
+      const { container, update, advance, onClose, afterClose } = setup()
+      advance()
+      fireEvent.click(container.querySelector('.nut-overlay')!)
+      update(true, false)
+      advance()
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(afterClose).toHaveBeenCalledTimes(1)
+      update(false, false)
+      advance()
+      expect(afterClose).toHaveBeenCalledTimes(1)
+    })
+
+    test('reopening cancels the old exit even after a mode change', () => {
+      const { update, advance, afterClose, afterShow } = setup()
+      advance()
+      update(false)
+      advance(50)
+      update(false, false)
+      update(true)
+      advance()
+      expect(afterClose).not.toHaveBeenCalled()
+      expect(afterShow).toHaveBeenCalledTimes(2)
+    })
+  })
+
+  test('finishes legacy transitions with the latest callbacks after a rerender', () => {
+    vi.useFakeTimers()
+    const afterShow = vi.fn()
+    const afterClose = vi.fn()
+    const popup = (visible: boolean, value: string) => (
+      <Popup
+        visible={visible}
+        position="top"
+        destroyOnClose
+        duration={200}
+        afterShow={() => afterShow(value)}
+        afterClose={() => afterClose(value)}
+      >
+        {value}
+      </Popup>
+    )
+    const { container, rerender } = render(popup(false, '初始'))
+    rerender(popup(true, '打开'))
+    act(() => vi.advanceTimersByTime(100))
+    rerender(popup(true, '已更新'))
+    act(() => vi.advanceTimersByTime(100))
+    expect(afterShow.mock.calls).toEqual([['已更新']])
+
+    rerender(popup(false, '关闭'))
+    act(() => vi.advanceTimersByTime(100))
+    rerender(popup(false, '退场中'))
+    expect(container).toHaveTextContent('退场中')
+    act(() => vi.advanceTimersByTime(100))
+    expect(afterClose.mock.calls).toEqual([['退场中']])
+    expect(container.querySelector('.nut-popup')).toBeNull()
+  })
+
+  test.each(['position', 'duration'])(
+    'finishes the original exit when %s changes and reopens with fresh content',
+    (change) => {
+      vi.useFakeTimers()
+      const afterClose = vi.fn()
+      const maskClosed = vi.fn()
+      const popup = (visible: boolean, changed = false) => (
+        <Popup
+          visible={visible}
+          destroyOnClose
+          duration={changed && change === 'duration' ? 600 : 200}
+          position={changed && change === 'position' ? 'top' : 'bottom'}
+          afterClose={afterClose}
+          overlayProps={{ afterClose: () => maskClosed(changed) }}
+        >
+          <input defaultValue="original" />
+        </Popup>
+      )
+      const { container, getByRole, rerender } = render(popup(true))
+      fireEvent.change(getByRole('textbox'), { target: { value: 'edited' } })
+      rerender(popup(false))
+      act(() => vi.advanceTimersByTime(100))
+      rerender(popup(false, true))
+      if (change === 'duration') {
+        for (const selector of ['.nut-popup', '.nut-overlay']) {
+          expect(
+            container.querySelector<HTMLElement>(selector)?.style
+              .animationDuration
+          ).toBe('200ms')
+        }
+      }
+      act(() => vi.advanceTimersByTime(100))
+      expect(container.querySelector('.nut-popup, .nut-overlay')).toBeNull()
+      expect(afterClose).toHaveBeenCalledTimes(1)
+      expect(maskClosed.mock.calls).toEqual([[true]])
+      rerender(popup(true, true))
+      expect(getByRole('textbox')).toHaveValue('original')
+    }
+  )
+
+  test('reopening during exit cancels destruction of the current content', () => {
+    vi.useFakeTimers()
+    const afterClose = vi.fn()
+    const popup = (visible: boolean) => (
+      <Popup
+        visible={visible}
+        destroyOnClose
+        duration={200}
+        afterClose={afterClose}
+      >
+        <input />
+      </Popup>
+    )
+    const { getByRole, rerender } = render(popup(true))
+    const input = getByRole('textbox')
+    rerender(popup(false))
+    act(() => vi.advanceTimersByTime(100))
+    rerender(popup(true))
+    act(() => vi.advanceTimersByTime(200))
+    expect(getByRole('textbox')).toBe(input)
+    expect(afterClose).not.toHaveBeenCalled()
+  })
+
+  test.each([false, true])(
+    'respects destroyOnClose=%s without animation',
+    (destroyOnClose) => {
+      vi.useFakeTimers()
+      const afterClose = vi.fn()
+      const { container, getByRole } = render(
+        <Popup
+          visible
+          animated={false}
+          destroyOnClose={destroyOnClose}
+          afterClose={afterClose}
+        >
+          <input />
+        </Popup>
+      )
+      const input = getByRole('textbox')
+      fireEvent.click(container.querySelector('.nut-overlay')!)
+      act(() => vi.advanceTimersByTime(0))
+      expect(container.querySelector('input')).toBe(
+        destroyOnClose ? null : input
+      )
+      expect(afterClose).toHaveBeenCalledTimes(1)
+    }
+  )
 
   test('should keep Popup-controlled overlay behavior and merge custom styles', () => {
     const overlayClick = vi.fn()
@@ -274,13 +508,36 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     const panel = view.container.querySelector(
       '.nut-popup-gesture-panel'
     ) as HTMLElement
-    const surface = panel.parentElement!
-    const events = scrollHandlers.get(surface.id)!
-    const scroll = (scrollTop: number) => ({
-      target: { id: surface.id },
-      detail: { scrollTop },
+    return { ...view, panel, onClose, update }
+  }
+
+  function openTouchPanel(
+    props: Partial<React.ComponentProps<typeof Popup>> = {}
+  ) {
+    return openPanel({ style: { height: '50%' }, ...props })
+  }
+
+  function pullEvent(
+    target: Element,
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    dy: number,
+    time: number,
+    pageX = 110
+  ) {
+    const finger = { identifier: 1, pageX, pageY: 200 + dy }
+    const event = createEvent[type](target, {
+      touches: type === 'touchEnd' ? [] : [finger],
+      changedTouches: [finger],
     })
-    return { ...view, panel, surface, events, scroll, onClose, update }
+    Object.defineProperty(event, 'timeStamp', { value: time })
+    fireEvent(target, event)
+    return event
+  }
+
+  function drag(target: Element, y: number, dx = 0, ms = 400) {
+    pullEvent(target, 'touchStart', 0, 100, 20)
+    pullEvent(target, 'touchMove', y, 100 + ms, 20 + dx)
+    pullEvent(target, 'touchEnd', y, 100 + ms + 5, 20 + dx)
   }
 
   test('reports leaving the top when the last gesture is disabled', () => {
@@ -297,15 +554,15 @@ describe('Popup Taro Component & Duo Adaptation', () => {
   })
 
   test('cancels an active swipe when disabled', () => {
-    const { panel, surface, update, onClose } = openPanel(
+    const { panel, update, onClose } = openPanel(
       { closeOnSwipeRight: true },
       'android'
     )
     pullEvent(panel, 'touchStart', 0, 0, 15)
     pullEvent(panel, 'touchMove', 0, 120, 180)
-    expect(surface.style.transform).toBe('translateY(155vp)')
+    expect(panel.style.transform).toBe('translateY(155vp)')
     update({ closeOnSwipeRight: false })
-    expect(surface.style.transform).toBe('translateY(0vp)')
+    expect(panel.style.transform).toBe('translateY(0vp)')
     expect(panel.querySelector('#body')).toHaveAttribute(
       'data-scroll-y',
       'true'
@@ -340,50 +597,6 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
-  test('updates auto height as content grows or shrinks without reopening', () => {
-    const afterShow = vi.fn()
-    const { panel, update } = openPanel(
-      { style: { height: 'auto' }, afterShow },
-      'android'
-    )
-    expect(panel).toHaveAttribute('data-height', '400vp')
-    let previous = 400
-    const body = panel.querySelector('.nut-popup-gesture-body')
-    for (const height of [400, 540, 300, 540]) {
-      ;(Taro as any).__setMockSystemInfo({ contentRectHeight: height })
-      update({}, height)
-      expect(panel).toHaveAttribute('data-height', `${previous}vp`)
-      expect(panel.querySelector('.nut-popup-gesture-body')).toBe(body)
-      act(() => vi.runAllTimers())
-      expect(panel).toHaveAttribute('data-height', `${height}vp`)
-      previous = height
-    }
-    expect(afterShow).toHaveBeenCalledTimes(1)
-  })
-
-  test('converts measured auto height to window units only once', () => {
-    ;(Taro as any).__setMockSystemInfo({
-      lengthScaleRatio: 1.25,
-      contentRectHeight: 300,
-    })
-    const { panel } = openPanel({ style: { height: 'auto' } }, 'android')
-    expect(panel).toHaveAttribute('data-height', '300vp')
-  })
-
-  test('defers auto measurement until a drag settles', () => {
-    const { panel, update, surface } = openPanel({}, 'android')
-    pullEvent(panel, 'touchStart', 0, 100)
-    pullEvent(panel, 'touchMove', 60, 300)
-    ;(Taro as any).__setMockSystemInfo({ contentRectHeight: 540 })
-    update({}, '加载完成')
-    act(() => vi.runAllTimers())
-    expect(surface.style.transform).toBe('translateY(60vp)')
-    expect(panel).toHaveAttribute('data-height', '400vp')
-    fireEvent.touchCancel(panel)
-    act(() => vi.runAllTimers())
-    expect(panel).toHaveAttribute('data-height', '540vp')
-  })
-
   test('uses the dialog name on the panel only', () => {
     const { panel, rerender, container } = openPanel({ title: '配送' })
     expect(panel).toHaveAttribute('role', 'dialog')
@@ -392,98 +605,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       <Popup visible position="bottom" closeOnPullDown ariaLabel="配送地址" />
     )
     expect(panel).toHaveAttribute('aria-label', '配送地址')
-    expect(container.querySelector('.nut-popup-modal')).not.toHaveAttribute(
-      'role'
-    )
-  })
-
-  test('uses the effective overlay bounds even when overlayProps.style is empty', () => {
-    const { container, onClose } = openPanel({
-      overlayStyle: { top: '50%' },
-      overlayProps: { style: {} },
-    })
-    expect(container.querySelector('.nut-popup-modal')).toBeNull()
-    fireEvent.click(container.querySelector('.nut-overlay')!)
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-
-  test('restores base height when expansion is disabled without reopening', () => {
-    const afterShow = vi.fn()
-    const onReachTopChange = vi.fn()
-    const props = {
-      afterShow,
-      onReachTopChange,
-      animated: false,
-      closeOnPullDown: true,
-    }
-    const { rerender, surface, panel } = openPanel(
-      { ...props, expandable: true },
-      'android'
-    )
-    const point = (pageY: number) => ({ identifier: 1, pageX: 110, pageY })
-    fireEvent.touchStart(panel, { touches: [point(500)] })
-    fireEvent.touchMove(panel, { touches: [point(400)] })
-    fireEvent.touchEnd(panel, { changedTouches: [point(400)] })
-    expect(onReachTopChange).toHaveBeenLastCalledWith(true)
-    rerender(
-      <Popup {...props} visible position="bottom" expandable title="更新" />
-    )
-    expect(surface.style.transform).toBe('translateY(0vp)')
-    rerender(<Popup {...props} visible position="bottom" expandable={false} />)
-    act(() => vi.runAllTimers())
-    expect(surface.style.transform).toBe('translateY(0vp)')
-    expect(panel).toHaveAttribute('data-height', '400vp')
-    expect(
-      panel.querySelector('.nut-popup-gesture-content')
-    ).not.toHaveAttribute('data-height')
-    expect(onReachTopChange).toHaveBeenLastCalledWith(false)
-    expect(afterShow).toHaveBeenCalledTimes(1)
-  })
-
-  test('cancels a pending snap when the expansion range changes', () => {
-    const afterShow = vi.fn()
-    const onReachTopChange = vi.fn()
-    const props = {
-      afterShow,
-      onReachTopChange,
-      duration: 300,
-      animated: true,
-      closeOnPullDown: true,
-    }
-    const { rerender, surface, panel } = openPanel(
-      { ...props, expandable: true },
-      'android'
-    )
-    const point = (pageY: number) => ({ identifier: 1, pageX: 110, pageY })
-    fireEvent.touchStart(panel, { touches: [point(500)] })
-    fireEvent.touchMove(panel, { touches: [point(400)] })
-    fireEvent.touchEnd(panel, { changedTouches: [point(400)] })
-    rerender(<Popup {...props} visible position="bottom" expandable={false} />)
-    act(() => {
-      vi.runAllTimers()
-    })
-    expect(surface.style.transform).toBe('translateY(0vp)')
-    expect(onReachTopChange).not.toHaveBeenCalled()
-    expect(afterShow).toHaveBeenCalledTimes(1)
-  })
-
-  test('uses the Harmony host bounds even when the OS platform is reported as ohos', () => {
-    ;(Taro as any).__setMockSystemInfo({
-      env: 'JDHARMONY',
-      safeArea: { top: 40, bottom: 780 },
-    })
-    const { surface, panel } = openPanel({ expandable: true }, 'ohos')
-    act(() => {
-      vi.runAllTimers()
-    })
-    expect(surface.style.transform).toBe('translateY(320vp)')
-    const point = (pageY: number) => ({ identifier: 1, pageX: 110, pageY })
-    fireEvent.touchStart(panel, { touches: [point(600)] })
-    fireEvent.touchMove(panel, { touches: [point(280)] })
-    expect(panel.querySelector('.nut-popup-gesture-content')).toHaveAttribute(
-      'data-padding-top',
-      '40vp'
-    )
+    expect(container.querySelectorAll('[role=dialog]')).toHaveLength(1)
   })
 
   test.each(['ios', 'android', 'harmony'])(
@@ -508,180 +630,6 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       '关闭'
     )
     expect(panel.querySelector('.nut-popup-title-dismiss')).toBeNull()
-  })
-
-  test.each([false, true])(
-    'keeps the iOS accessory in the scroll surface (expandable %s)',
-    (expandable) => {
-      const { surface, panel, onClose } = openPanel({
-        expandable,
-        top: <div id="accessory">挂件</div>,
-      })
-      const spacer = surface.querySelector('.nut-popup-gesture-accessory')!
-      expect(spacer).toHaveAttribute('data-height', '800vp')
-      expect(panel).toHaveAttribute(
-        'data-height',
-        expandable ? '800vp' : '400vp'
-      )
-      fireEvent.click(spacer.querySelector('#accessory')!)
-      expect(onClose).not.toHaveBeenCalled()
-      fireEvent.click(spacer)
-      expect(onClose).toHaveBeenCalledTimes(1)
-    }
-  )
-
-  test.each(['overlay', 'root', 'surface', 'spacer'] as const)(
-    'closes once from the %s without treating content as a mask',
-    (area) => {
-      const onOverlayClick = vi.fn(() => true)
-      const { container, panel, surface, onClose } = openPanel({
-        expandable: area === 'surface' || area === 'spacer',
-        onOverlayClick,
-      })
-      fireEvent.click(panel)
-      fireEvent.click(container.querySelector('#body')!)
-      expect(onOverlayClick).not.toHaveBeenCalled()
-      const targets = {
-        overlay: container.querySelector('.nut-overlay')!,
-        root: container.querySelector('.nut-popup-modal')!,
-        surface,
-        spacer: container.querySelector('.nut-popup-gesture-spacer')!,
-      }
-      fireEvent.click(targets[area])
-      expect(onOverlayClick).toHaveBeenCalledTimes(1)
-      expect(onClose).toHaveBeenCalledTimes(1)
-    }
-  )
-
-  test.each([
-    { overlay: false },
-    { closeOnOverlayClick: false },
-    { onOverlayClick: () => false },
-  ])('respects mask restrictions %o', (props) => {
-    const { surface, onClose } = openPanel({ expandable: true, ...props })
-    fireEvent.click(surface)
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
-  test('does not close on a tiny but fast native drag', () => {
-    const { panel, events, scroll, onClose } = openPanel()
-    pullEvent(panel, 'touchStart', 0, 100)
-    act(() => events.onDragStart(scroll(400)))
-    pullEvent(panel, 'touchMove', 1, 101)
-    pullEvent(panel, 'touchEnd', 2, 102)
-    act(() => events.onDragEnd(scroll(398)))
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
-  test('hands a vertical edge drag to the native panel and ignores duplicate releases', () => {
-    const { panel, events, scroll, onClose } = openPanel({
-      closeOnSwipeRight: true,
-    })
-    const finger = { identifier: 1, pageX: 20, pageY: 50 }
-    fireEvent.touchStart(panel, { touches: [finger] })
-    act(() => {
-      events.onDragStart(scroll(400))
-    })
-    fireEvent.touchMove(panel, { touches: [{ ...finger, pageY: 200 }] })
-    act(() => {
-      events.onScroll(scroll(260))
-      events.onDragEnd(scroll(260))
-    })
-    fireEvent.touchEnd(panel, { changedTouches: [{ ...finger, pageY: 200 }] })
-    act(() => {
-      events.onScrollEnd(scroll(260))
-    })
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-
-  test('locks the vertical body only after confirming a right swipe and restores it on cancel', () => {
-    const { panel, surface, container, onClose } = openPanel({
-      closeOnSwipeRight: true,
-    })
-    const body = container.querySelector('#body')!
-    const finger = { identifier: 1, pageX: 20, pageY: 50 }
-    fireEvent.touchStart(panel, { touches: [finger] })
-    expect(surface).toHaveAttribute('data-scroll-y', 'false')
-    fireEvent.touchMove(panel, { touches: [{ ...finger, pageX: 29 }] })
-    expect(body).toHaveAttribute('data-scroll-y', 'true')
-    fireEvent.touchMove(panel, { touches: [{ ...finger, pageX: 150 }] })
-    expect(body).toHaveAttribute('data-scroll-y', 'false')
-    expect(body).toHaveClass('nut-popup-gesture-scroll')
-    expect(surface).toHaveAttribute('data-scroll-y', 'false')
-    fireEvent.touchCancel(panel)
-    expect(container.querySelector('#body')).toBe(body)
-    expect(body).toHaveAttribute('data-scroll-y', 'true')
-    expect(surface).toHaveAttribute('data-scroll-y', 'true')
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
-  test('moves fullscreen content as a unit through swipe and rejected close', () => {
-    ;(Taro as any).__setMockSystemInfo({ safeArea: { top: 44, bottom: 780 } })
-    const { panel, events, scroll, container } = openPanel({
-      expandable: true,
-      closeOnSwipeRight: true,
-      onCloseOnSwipeRight: () => false,
-    })
-    const body = container.querySelector('#body')!
-    const content = panel.querySelector('.nut-popup-gesture-content')!
-    const finger = { identifier: 1, pageX: 15, pageY: 100 }
-    fireEvent.touchStart(panel, { touches: [finger] })
-    fireEvent.touchMove(panel, { touches: [{ ...finger, pageY: 40 }] })
-    expect(body).toHaveAttribute('data-scroll-y', 'true')
-    act(() => {
-      events.onDragStart(scroll(400))
-      events.onDragEnd(scroll(800))
-    })
-    fireEvent.touchEnd(panel, { changedTouches: [finger] })
-    expect(content).toHaveAttribute('data-height', '800vp')
-    fireEvent.touchStart(panel, { touches: [finger] })
-    const right = { ...finger, pageX: 300, pageY: 123 }
-    fireEvent.touchMove(panel, { touches: [right] })
-    expect(content).toHaveAttribute('data-height', '800vp')
-    expect(content).toHaveAttribute('data-padding-top', '44vp')
-    expect(events.scrollTo).toHaveBeenLastCalledWith({
-      top: 525,
-      animated: false,
-    })
-    fireEvent.touchEnd(panel, { changedTouches: [right] })
-    expect(body).toHaveAttribute('data-scroll-y', 'true')
-    expect(content).toHaveAttribute('data-height', '800vp')
-    expect(events.scrollTo).toHaveBeenLastCalledWith({
-      top: 800,
-      animated: false,
-    })
-  })
-
-  test('a nested offset and diagonal drift cannot lift the panel while swiping', () => {
-    const { panel, events, scroll, surface, container } = openPanel({
-      closeOnSwipeRight: true,
-    })
-    const finger = { identifier: 1, pageX: 20, pageY: 200 }
-    fireEvent.touchStart(panel, { touches: [finger] })
-    fireEvent.touchMove(panel, {
-      touches: [{ ...finger, pageX: 60, pageY: 195 }],
-    })
-    act(() => {
-      events.onScroll({ target: { id: 'body' }, detail: { scrollTop: 60 } })
-      events.onScroll(scroll(240))
-    })
-    fireEvent.touchMove(panel, {
-      touches: [{ ...finger, pageX: 90, pageY: 180 }],
-    })
-    expect(events.scrollTo).toHaveBeenLastCalledWith({
-      top: 340,
-      animated: false,
-    })
-    expect(surface).not.toHaveAttribute('data-transform')
-    expect(container.querySelector('#body')).toHaveAttribute(
-      'data-scroll-y',
-      'false'
-    )
-    fireEvent.touchCancel(panel)
-    expect(events.scrollTo).toHaveBeenLastCalledWith({
-      top: 400,
-      animated: false,
-    })
   })
 
   test.each(['top', 'left', 'right'] as const)(
@@ -737,6 +685,30 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     }
   )
 
+  test.each(['DYNAMIC', 'HARMONY', 'WEB', 'WEAPP'])(
+    '%s only installs an inset listener on automatic Dynamic edges',
+    (env) => {
+      const taro = Taro as any
+      taro.__setMockSystemInfo({ env, safeArea: { top: 36, bottom: 600 } })
+      const custom = <Popup visible position="left" style={{ top: 0 }} />
+      const { rerender, container } = render(custom)
+      const before = taro.__resizeCount()
+      rerender(<Popup visible position="left" />)
+      expect(taro.__resizeCount()).toBe(before + Number(env === 'DYNAMIC'))
+      act(() => taro.__triggerResize())
+      rerender(custom)
+      expect(taro.__resizeCount()).toBe(before)
+      if (env === 'DYNAMIC') {
+        taro.__setMockSystemInfo({ safeArea: { top: 48, bottom: 600 } })
+        rerender(<Popup visible position="left" />)
+        expect(container.querySelector('.nut-popup')).toHaveAttribute(
+          'data-top',
+          '48vp'
+        )
+      }
+    }
+  )
+
   test('updates the edge inset on window resize', () => {
     const taro = Taro as any
     taro.__setMockSystemInfo({
@@ -755,34 +727,6 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     expect(panel).toHaveAttribute('data-top', '20vp')
     expect(panel).toHaveAttribute('data-max-height', '380vp')
   })
-
-  test.each(['50%', '70%', '80%', '90%'])(
-    'expands from %s with a window-sized surface independent of the initial cap',
-    (height) => {
-      ;(Taro as any).__setMockSystemInfo({
-        lengthScaleRatio: 1.25,
-        safeArea: { top: 50, bottom: 780 },
-      })
-      const { surface, panel, events, scroll } = openPanel({
-        expandable: true,
-        style: { height, maxHeight: '90%' },
-        title: '标题',
-      })
-      expect(surface).not.toHaveClass('nut-popup-bottom')
-      expect(surface).toHaveAttribute('data-height', '640vp')
-      expect(panel).toHaveAttribute('data-max-height', '640vp')
-      expect(panel).toHaveAttribute('data-height', '640vp')
-      const content = panel.querySelector('.nut-popup-gesture-content')!
-      const header = panel.querySelector('.nut-popup-gesture-header')
-      act(() => events.onScroll(scroll(750)))
-      expect(content).not.toHaveAttribute('data-padding-top')
-      act(() => events.onScroll(scroll(775)))
-      expect(content).toHaveAttribute('data-padding-top', '20vp')
-      act(() => events.onScroll(scroll(800)))
-      expect(content).toHaveAttribute('data-padding-top', '40vp')
-      expect(panel.querySelector('.nut-popup-gesture-header')).toBe(header)
-    }
-  )
 
   test('keeps edge placement during exit and respects an explicit top', () => {
     ;(Taro as any).__setMockSystemInfo({
@@ -815,21 +759,6 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     )
   })
 
-  test('does not close from an interrupted pull', () => {
-    const { panel, events, scroll, onClose } = openPanel()
-    const finger = { identifier: 1, pageX: 100, pageY: 50 }
-    fireEvent.touchStart(panel, { touches: [finger] })
-    act(() => {
-      events.onDragStart(scroll(400))
-      events.onScroll(scroll(200))
-    })
-    fireEvent.touchCancel(panel)
-    act(() => {
-      events.onDragEnd(scroll(200))
-    })
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
   test.each(['center', 'left', 'right', 'top', 'bottom'] as const)(
     'keeps legacy %s when gestures are disabled',
     (position) => {
@@ -847,7 +776,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
           原有正文
         </Popup>
       )
-      expect(container.querySelector('.nut-popup-gesture-surface')).toBeNull()
+      expect(container.querySelector('.nut-popup-gesture-panel')).toBeNull()
       expect(container.querySelector('.nut-popup')).toHaveTextContent(
         '原有正文'
       )
@@ -869,11 +798,12 @@ describe('Popup Taro Component & Duo Adaptation', () => {
           {...props}
         />
       )
-      expect(container.querySelector('.nut-popup-gesture-surface')).toBeNull()
+      expect(container.querySelector('.nut-popup-gesture-panel')).toBeNull()
     }
   )
 
-  test('ignores non-Dynamic gesture props', () => {
+  test('ignores gesture props on RN', () => {
+    ;(Taro as any).__setMockSystemInfo({ env: 'RN' })
     const { container } = render(
       <Popup
         visible
@@ -883,7 +813,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
         closeOnSwipeRight
       />
     )
-    expect(container.querySelector('.nut-popup-gesture-surface')).toBeNull()
+    expect(container.querySelector('.nut-popup-gesture-panel')).toBeNull()
   })
 
   test('notifies once per opening, supports external close, destroy and reopen', () => {
@@ -927,28 +857,91 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
-  test('reports actual top transitions without repeats and collapses before closing', () => {
-    const onReachTopChange = vi.fn()
-    const { panel, events, scroll, onClose } = openPanel({
-      expandable: true,
-      onReachTopChange,
-    })
-    const finger = { identifier: 1, pageX: 100, pageY: 50 }
-    function drag(from: number, to: number) {
-      fireEvent.touchStart(panel, { touches: [finger] })
-      act(() => {
-        events.onDragStart(scroll(from))
-        events.onScroll(scroll(to))
-        events.onDragEnd(scroll(to))
-      })
-      fireEvent.touchEnd(panel, { changedTouches: [finger] })
+  test.each([true, false])(
+    'StrictMode and dock changes notify exactly once per opening (animated %s)',
+    (animated) => {
+      vi.useFakeTimers()
+      ;(Taro as any).__setMockSystemInfo({ env: 'WEAPP' })
+      const onOpen = vi.fn()
+      const afterShow = vi.fn()
+      const popup = (visible: boolean, height: string) => (
+        <React.StrictMode>
+          <Popup
+            visible={visible}
+            animated={animated}
+            position="bottom"
+            closeOnPullDown
+            onOpen={onOpen}
+            afterShow={afterShow}
+            style={{ height }}
+          />
+        </React.StrictMode>
+      )
+      const { rerender } = render(popup(true, '50%'))
+      function settle() {
+        act(() => vi.runAllTimers())
+        act(() => vi.runAllTimers())
+      }
+      settle()
+      rerender(popup(true, '70%'))
+      settle()
+      expect(onOpen).toHaveBeenCalledTimes(1)
+      expect(afterShow).toHaveBeenCalledTimes(1)
+      rerender(popup(false, '70%'))
+      settle()
+      rerender(popup(true, '70%'))
+      settle()
+      expect(onOpen).toHaveBeenCalledTimes(2)
+      expect(afterShow).toHaveBeenCalledTimes(2)
     }
-    drag(400, 800)
-    drag(800, 200)
-    expect(onReachTopChange.mock.calls).toEqual([[true], [false]])
+  )
+
+  test('keeps a business field mounted when toggling expansion and horizontal scroll', () => {
+    const { panel, update } = openPanel({ closeOnSwipeRight: true }, 'weapp')
+    const form = (enabled: boolean) => (
+      <>
+        <input defaultValue="draft" />
+        <ScrollView scrollX={enabled} id="row">
+          row
+        </ScrollView>
+      </>
+    )
+    update({}, form(false))
+    const field = panel.querySelector('input')!
+    field.value = 'edited'
+    update({ expandable: true }, form(true))
+    expect(panel.querySelector('input')).toBe(field)
+    expect(field.value).toBe('edited')
+  })
+
+  test('uses the actual class cap for a percentage height', () => {
+    ;(Taro as any).__setMockSystemInfo({ panelRectHeight: 300 })
+    const { panel, onClose } = openPanel(
+      { className: 'cap', style: { height: '80%' } },
+      'android'
+    )
+    drag(panel, 89)
     expect(onClose).not.toHaveBeenCalled()
-    drag(400, 280)
+    drag(panel, 90)
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('a rejected swipe keeps the whole expanded panel at the top', () => {
+    const guard = vi.fn(() => false)
+    const { panel, onClose } = openPanel(
+      { expandable: true, closeOnSwipeRight: true, onCloseOnSwipeRight: guard },
+      'android'
+    )
+    drag(panel, -120)
+    pullEvent(panel, 'touchStart', 0, 100, 20)
+    pullEvent(panel, 'touchMove', -12, 400, 280)
+    expect(panel.dataset.height).toBe('800vp')
+    expect(panel.style.transform).toBe('translateY(250vp)')
+    pullEvent(panel, 'touchEnd', -12, 550, 280)
+    expect(panel.style.transform).toBe('translateY(0vp)')
+    expect(panel.dataset.height).toBe('800vp')
+    expect(guard).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   test('leaves iOS back navigation to the host', () => {
@@ -969,144 +962,67 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     }
   })
 
-  test.each(['ios', 'android', 'harmony'])(
-    '%s accepts a right swipe only when it starts in the left half of the window',
-    (platform) => {
-      const { panel, onClose } = openPanel(
-        { closeOnSwipeRight: true },
-        platform
-      )
-      const body = panel.querySelector('#body')!
-      const swipe = (x: number) => {
-        pullEvent(body, 'touchStart', 0, 0, x)
-        pullEvent(body, 'touchMove', 0, 250, x + 150)
-        pullEvent(body, 'touchEnd', 0, 300, x + 150)
-      }
-      // openPanel uses a 375px window. Crossing the midpoint after start is valid.
-      swipe(205)
-      swipe(187.5)
-      expect(onClose).not.toHaveBeenCalled()
-      swipe(187)
-      expect(onClose).toHaveBeenCalledTimes(1)
-    }
-  )
-
-  test.each([200, 0])(
-    'body owns the drag through boundary %s and reversal until release',
-    (edge) => {
-      const { panel, surface, events, scroll, onClose, container } = openPanel({
-        expandable: true,
-      })
-      const body = container.querySelector('#body')!
-      const finger = { identifier: 1, pageX: 110, pageY: 200 }
-      Object.defineProperty(body, 'clientHeight', { value: 400 })
-      Object.defineProperty(body, 'scrollHeight', { value: 600 })
-      const moveBody = (scrollTop: number) => {
-        body.scrollTop = scrollTop
-        fireEvent.touchMove(body, {
-          touches: [{ ...finger, pageY: 200 + 100 - scrollTop }],
-        })
-      }
-      body.scrollTop = 100
-      fireEvent.touchStart(body, { touches: [finger] })
-      expect(surface).toHaveAttribute('data-scroll-y', 'false')
-      moveBody(edge)
-      expect(surface).toHaveAttribute('data-scroll-y', 'false')
-      moveBody(90)
-      act(() => {
-        events.onDragStart(scroll(400))
-        events.onScroll(scroll(200))
-        events.onDragEnd(scroll(200))
-      })
-      expect(surface).toHaveAttribute('data-scroll-y', 'false')
-      expect(body).toHaveAttribute('data-scroll-y', 'true')
-      moveBody(edge)
-      fireEvent.touchEnd(panel, { changedTouches: [finger] })
-      expect(onClose).not.toHaveBeenCalled()
-      expect(surface).toHaveAttribute('data-scroll-y', 'true')
-      fireEvent.touchStart(body, { touches: [finger] })
-      expect(surface).toHaveAttribute('data-scroll-y', 'false')
-      fireEvent.touchMove(body, {
-        touches: [{ ...finger, pageY: edge ? 100 : 300 }],
-      })
-      expect(events.scrollTo).toHaveBeenLastCalledWith({
-        top: edge ? 500 : 300,
-        animated: false,
-      })
-      expect(body).toHaveAttribute('data-scroll-y', 'false')
-      fireEvent.touchCancel(panel)
-      expect(body).toHaveAttribute('data-scroll-y', 'true')
-      // Restart at the same edge, this time in the direction of the list.
-      fireEvent.touchStart(body, { touches: [finger] })
-      fireEvent.touchMove(body, {
-        touches: [{ ...finger, pageY: edge ? 250 : 150 }],
-      })
-      expect(surface).toHaveAttribute('data-scroll-y', 'false')
-      fireEvent.touchCancel(body)
-      expect(surface).toHaveAttribute('data-scroll-y', 'true')
-      expect(onClose).not.toHaveBeenCalled()
-    }
-  )
-
-  test.each(['android', 'harmony'])(
-    '%s keeps native scrolling local and accepts the first pull',
-    (platform) => {
-      const { container, surface, onClose } = openPanel({}, platform)
-      const body = container.querySelector('#body')!
-      expect(scrollHandlers.has(surface.id)).toBe(false)
-      expect(scrollHandlers.get('body')?.nestedScroll).toBe(false)
-      const finger = { identifier: 1, pageX: 110, pageY: 200 }
-      const end = { ...finger, pageY: 350 }
-      fireEvent.touchStart(body, { touches: [finger] })
-      fireEvent.touchMove(body, { touches: [end] })
-      expect(surface.style.transform).toBe('translateY(150vp)')
-      expect(body).toHaveAttribute(
-        'data-scroll-y',
-        String(platform === 'android')
-      )
-      fireEvent.touchEnd(body, { changedTouches: [end] })
-      expect(onClose).toHaveBeenCalledTimes(1)
-    }
-  )
-
-  function pullEvent(
-    target: Element,
-    type: 'touchStart' | 'touchMove' | 'touchEnd',
-    dy: number,
-    time: number,
-    pageX = 110
-  ) {
-    const finger = { identifier: 1, pageX, pageY: 200 + dy }
-    const event = createEvent[type](target, {
-      touches: type === 'touchEnd' ? [] : [finger],
-      changedTouches: [finger],
+  test('H5 measures a portal outside the Taro page', () => {
+    vi.useFakeTimers()
+    ;(Taro as any).__setMockSystemInfo({ env: 'WEB', windowHeight: 800 })
+    const onClose = vi.fn()
+    const { baseElement } = render(
+      <Popup
+        visible
+        position="bottom"
+        portal={document.body}
+        closeOnPullDown
+        onClose={onClose}
+        animated={false}
+        style={{ height: '320px' }}
+      >
+        正文
+      </Popup>
+    )
+    const panel = baseElement.querySelector('.nut-popup-gesture-panel')!
+    vi.spyOn(panel, 'getBoundingClientRect').mockReturnValue({
+      height: 320,
+    } as DOMRect)
+    act(() => {
+      vi.runAllTimers()
     })
-    Object.defineProperty(event, 'timeStamp', { value: time })
-    fireEvent(target, event)
-  }
+    act(() => {
+      vi.runAllTimers()
+    })
+    // 实测 320px 的关闭阈值为 96px，回退到窗口高度的 26% 时仅为 62.4px。
+    const pull = (distance: number) => {
+      pullEvent(panel, 'touchStart', 0, 100)
+      pullEvent(panel, 'touchMove', distance, 600)
+      pullEvent(panel, 'touchEnd', distance, 850)
+    }
+    pull(80)
+    expect(onClose).not.toHaveBeenCalled()
+    pull(100)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 
-  test.each(['android', 'ios', 'harmony'])(
-    '%s ignores a fast return to the top and accepts a fresh downward flick there',
-    (platform) => {
-      const guard = vi.fn(() => true)
-      const { container, onClose } = openPanel(
-        { onCloseOnPullDown: guard },
-        platform
-      )
-      const body = container.querySelector('#body')!
-      body.scrollTop = 40
-      pullEvent(body, 'touchStart', 0, 100)
-      body.scrollTop = 0
-      pullEvent(body, 'touchMove', 60, 130)
-      pullEvent(body, 'touchEnd', 75, 140)
-      expect(guard).not.toHaveBeenCalled()
-      expect(onClose).not.toHaveBeenCalled()
-
-      pullEvent(body, 'touchStart', 0, 200)
-      pullEvent(body, 'touchMove', 20, 220)
-      pullEvent(body, 'touchEnd', 30, 240)
-      expect(guard).toHaveBeenCalledTimes(1)
-      expect(onClose).toHaveBeenCalledTimes(1)
+  test.each(['WEB', 'WEAPP', 'ALIPAY', 'JD'])(
+    '%s uses pixels, handles edge swipes and respects the close guard',
+    (env) => {
+      ;(Taro as any).__setMockSystemInfo({ env, lengthScaleRatio: 3 })
+      const guard = vi.fn().mockReturnValueOnce(false).mockReturnValue(true)
+      const { panel, onClose } = openTouchPanel({
+        closeOnPullDown: false,
+        closeOnSwipeRight: true,
+        onCloseOnSwipeRight: guard,
+      })
+      expect(panel).toHaveAttribute('data-height', '50%')
+      const body = panel.querySelector('#body')!
+      for (const allowed of [false, true]) {
+        pullEvent(body, 'touchStart', 0, 100, 15)
+        const move = pullEvent(body, 'touchMove', -5, 300, 180)
+        expect(panel.style.transform).toBe('translateY(155px)')
+        if (env === 'WEB') expect(move.defaultPrevented).toBe(true)
+        else expect(body).toHaveAttribute('data-scroll-y', 'true')
+        pullEvent(body, 'touchEnd', -5, 400, 180)
+        expect(onClose).toHaveBeenCalledTimes(Number(allowed))
+      }
+      expect(guard).toHaveBeenCalledTimes(2)
     }
   )
 
@@ -1116,8 +1032,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     ['duplicate timestamp', 79, 200],
     ['release jitter', 82, 196],
   ] as const)('uses the final drag trajectory despite %s', (_, y, time) => {
-    const { container, onClose } = openPanel({}, 'android')
-    const body = container.querySelector('#body')!
+    const { panel: body, onClose } = openPanel({}, 'android')
     pullEvent(body, 'touchStart', 0, 100)
     pullEvent(body, 'touchMove', 48, 160)
     pullEvent(body, 'touchMove', 64, 180)
@@ -1129,14 +1044,13 @@ describe('Popup Taro Component & Duo Adaptation', () => {
 
   test('a left-edge pull respects a rejected flick and does not reuse its speed', () => {
     const guard = vi.fn(() => false)
-    const { container, onClose } = openPanel(
+    const { panel: body, onClose } = openPanel(
       {
         closeOnSwipeRight: true,
         onCloseOnPullDown: guard,
       },
       'android'
     )
-    const body = container.querySelector('#body')!
     pullEvent(body, 'touchStart', 0, 100, 15)
     pullEvent(body, 'touchMove', 30, 130, 15)
     pullEvent(body, 'touchEnd', 30, 135, 15)
@@ -1145,314 +1059,6 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     pullEvent(body, 'touchMove', 30, 230)
     pullEvent(body, 'touchEnd', 30, 450)
     expect(guard).toHaveBeenCalledTimes(1)
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
-  test.each([true, false])(
-    'iOS waits for both release and native drag end (release first: %s)',
-    (releaseFirst) => {
-      const { panel, events, scroll, onClose } = openPanel()
-      const release = () => pullEvent(panel, 'touchEnd', 40, 160)
-      const finish = () => act(() => events.onDragEnd(scroll(360)))
-      pullEvent(panel, 'touchStart', 0, 100)
-      act(() => events.onDragStart(scroll(400)))
-      pullEvent(panel, 'touchMove', 25, 140)
-      if (releaseFirst) release()
-      else finish()
-      expect(onClose).not.toHaveBeenCalled()
-      if (releaseFirst) finish()
-      else release()
-      expect(onClose).toHaveBeenCalledTimes(1)
-    }
-  )
-
-  test('a header flick above a scrolled list cannot bypass the distance threshold', () => {
-    const { panel, container, onClose } = openPanel({}, 'android')
-    scrollHandlers.get('body')!.onScroll({
-      currentTarget: container.querySelector('#body'),
-      detail: { scrollTop: 100 },
-    })
-    pullEvent(panel, 'touchStart', 0, 100)
-    pullEvent(panel, 'touchMove', 20, 120)
-    pullEvent(panel, 'touchEnd', 50, 140)
-    expect(onClose).not.toHaveBeenCalled()
-    pullEvent(panel, 'touchStart', 0, 200)
-    pullEvent(panel, 'touchMove', 130, 450)
-    pullEvent(panel, 'touchEnd', 130, 600)
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-
-  test('Android preserves native scrolling and limits range only for an active pull from the top', () => {
-    const { container, onClose } = openPanel({}, 'android')
-    const body = container.querySelector('#body')!
-    const content = body.firstElementChild as HTMLElement
-    expect(body).toHaveAttribute('data-bounces', 'false')
-    const finger = (pageY: number) => ({ identifier: 1, pageX: 110, pageY })
-    const start = () => fireEvent.touchStart(body, { touches: [finger(300)] })
-    const move = (y: number) =>
-      fireEvent.touchMove(body, { touches: [finger(y)] })
-    start()
-    move(200)
-    expect(content.style.height).toBe('')
-    expect(body).toHaveAttribute('data-scroll-y', 'true')
-    fireEvent.touchCancel(body)
-    start()
-    move(350)
-    move(240)
-    expect(content.style.height).toBe('100%')
-    expect(body).toHaveAttribute('data-scroll-y', 'true')
-    fireEvent.touchCancel(body)
-    expect(body.firstElementChild).toBe(content)
-    expect(content.style.height).toBe('')
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
-  test('Android follows the first pull after animated open and releases the list after a snap', () => {
-    const { container, surface, onClose } = openPanel(
-      { animated: true, duration: 250, style: { height: '80%' } },
-      'android'
-    )
-    const body = container.querySelector('#body')!
-    const finger = (pageY: number) => ({ identifier: 1, pageX: 110, pageY })
-    fireEvent.touchStart(body, { touches: [finger(300)] })
-    fireEvent.touchMove(body, { touches: [finger(400)] })
-    expect(surface.style.transform).toBe('translateY(100vp)')
-    fireEvent.touchEnd(body, { changedTouches: [finger(400)] })
-    expect(surface.style.transform).toBe('translateY(0vp)')
-    expect(surface.style.transition).toContain('250ms')
-    act(() => {
-      vi.advanceTimersByTime(250)
-    })
-    expect(body).toHaveAttribute('data-scroll-y', 'true')
-    expect(onClose).not.toHaveBeenCalled()
-    fireEvent.touchStart(body, { touches: [finger(300)] })
-    fireEvent.touchMove(body, { touches: [finger(520)] })
-    fireEvent.touchEnd(body, { changedTouches: [finger(520)] })
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-
-  test('Android starts every pull from rest even if the previous release was lost', () => {
-    const { container, surface, onClose } = openPanel(
-      { animated: true, duration: 250 },
-      'android'
-    )
-    const body = container.querySelector('#body')!
-    const finger = (identifier: number, pageY: number) => ({
-      identifier,
-      pageX: 110,
-      pageY,
-    })
-    ;[1, 2, 3, 4, 5, 6].forEach((id) => {
-      const distance = id === 6 ? 150 : 60
-      const end = finger(id, 200 + distance)
-      fireEvent.touchStart(body, { touches: [finger(id, 200)] })
-      fireEvent.touchMove(body, { touches: [end] })
-      expect(surface.style.transform).toBe(`translateY(${distance}vp)`)
-      expect(surface.style.transition).toContain('transform 0ms')
-      if (id === 1) return
-      if (id === 3) {
-        fireEvent.touchCancel(body)
-      } else {
-        fireEvent.touchEnd(body, {
-          touches: [],
-          changedTouches: id === 4 ? [] : [end],
-        })
-      }
-      expect(body).toHaveAttribute('data-scroll-y', 'true')
-      if (id === 2) {
-        act(() => {
-          vi.advanceTimersByTime(250)
-        })
-      }
-    })
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-
-  test.each(['android', 'harmony'])(
-    '%s keeps a list drag through reversal and expands on a fresh drag',
-    (platform) => {
-      const { container, surface, panel, onClose } = openPanel(
-        { expandable: true },
-        platform
-      )
-      const body = container.querySelector('#body')!
-      Object.defineProperties(body, {
-        clientHeight: { value: 400 },
-        scrollHeight: { value: platform === 'harmony' ? undefined : 600 },
-      })
-      const finger = (pageY: number) => ({ identifier: 1, pageX: 110, pageY })
-      body.scrollTop = 100
-      fireEvent.touchStart(body, { touches: [finger(600)] })
-      body.scrollTop = 200
-      if (platform === 'harmony') {
-        scrollHandlers.get('body')?.onScroll({
-          currentTarget: body,
-          detail: { scrollTop: 200, scrollHeight: 600 },
-        })
-      }
-      fireEvent.touchMove(body, { touches: [finger(450)] })
-      fireEvent.touchMove(body, { touches: [finger(650)] })
-      expect(surface.style.transform).toBe(
-        platform === 'harmony' ? 'translateY(320vp)' : 'translateY(400vp)'
-      )
-      fireEvent.touchEnd(body, { changedTouches: [finger(450)] })
-      fireEvent.touchStart(body, { touches: [finger(600)] })
-      fireEvent.touchMove(body, { touches: [finger(500)] })
-      expect(surface.style.transform).toBe(
-        platform === 'harmony' ? 'translateY(220vp)' : 'translateY(300vp)'
-      )
-      fireEvent.touchEnd(body, { changedTouches: [finger(500)] })
-      expect(surface.style.transform).toBe('translateY(0vp)')
-      fireEvent.touchStart(panel, { touches: [finger(100)] })
-      fireEvent.touchMove(panel, { touches: [finger(250)] })
-      expect(surface.style.transform).toBe('translateY(150vp)')
-      fireEvent.touchCancel(panel)
-      expect(surface.style.transform).toBe('translateY(0vp)')
-      expect(body).toHaveAttribute('data-scroll-y', 'true')
-      expect(onClose).not.toHaveBeenCalled()
-    }
-  )
-
-  test('closes on the first pull before native body measurements arrive', () => {
-    const { container, onClose } = openPanel()
-    const body = container.querySelector('#body')!
-    const finger = { identifier: 1, pageX: 110, pageY: 200 }
-    const end = { ...finger, pageY: 350 }
-    fireEvent.touchStart(body, { touches: [finger] })
-    fireEvent.touchMove(body, { touches: [end] })
-    expect(body).toHaveAttribute('data-scroll-y', 'false')
-    fireEvent.touchEnd(body, { changedTouches: [end] })
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-
-  test.each([
-    [90, 150, 1],
-    [150, 90, 0],
-  ])(
-    'settles the first pull at release (move %i, end %i)',
-    (move, end, count) => {
-      const { container, onClose } = openPanel()
-      const body = container.querySelector('#body')!
-      Object.defineProperties(body, {
-        clientHeight: { value: 400 },
-        scrollHeight: { value: 600 },
-      })
-      const point = (dy: number) => ({
-        identifier: 1,
-        pageX: 110,
-        pageY: 200 + dy,
-      })
-      fireEvent.touchStart(body, { touches: [point(0)] })
-      fireEvent.touchMove(body, { touches: [point(move)] })
-      fireEvent.touchEnd(body, { changedTouches: [point(end)] })
-      expect(onClose).toHaveBeenCalledTimes(count)
-    }
-  )
-
-  test.each([0, 200])(
-    'accepts the first outward drag from %s despite native overscroll',
-    (edge) => {
-      const { container, events } = openPanel({
-        expandable: true,
-        closeOnPullDown: true,
-      })
-      const body = container.querySelector('#body')!
-      Object.defineProperties(body, {
-        clientHeight: { value: 400 },
-        scrollHeight: { value: 600 },
-      })
-      const finger = { identifier: 1, pageX: 110, pageY: 200 }
-      body.scrollTop = edge
-      fireEvent.touchStart(body, { touches: [finger] })
-      body.scrollTop = edge ? 203 : -3
-      fireEvent.touchMove(body, {
-        touches: [{ ...finger, pageY: edge ? 100 : 300 }],
-      })
-      expect(events.scrollTo).toHaveBeenLastCalledWith({
-        top: edge ? 500 : 300,
-        animated: false,
-      })
-      expect(body).toHaveAttribute('data-scroll-y', 'false')
-    }
-  )
-
-  test('keeps the native list locked through a reversed panel drag and snaps on release', () => {
-    const { surface, events, container, onClose } = openPanel({
-      expandable: true,
-      closeable: true,
-    })
-    expect(container.querySelector('.nut-popup-title-right')).toHaveAttribute(
-      'role',
-      'button'
-    )
-    const body = container.querySelector('#body')!
-    Object.defineProperties(body, {
-      clientHeight: { value: 391.38 },
-      scrollHeight: { value: 1246.77 },
-    })
-    body.scrollTop = 854.06
-    const point = (pageY: number) => ({ identifier: 1, pageX: 110, pageY })
-    fireEvent.touchStart(body, { touches: [point(300)] })
-    fireEvent.touchMove(body, { touches: [point(140)] })
-    fireEvent.touchMove(body, { touches: [point(200)] })
-    expect(events.scrollTo).toHaveBeenLastCalledWith({
-      top: 500,
-      animated: false,
-    })
-    expect(body).toHaveAttribute('data-scroll-y', 'false')
-    fireEvent.touchEnd(body, { changedTouches: [point(200)] })
-    expect(events.scrollTo).toHaveBeenLastCalledWith({
-      top: 800,
-      animated: false,
-    })
-    expect(surface).toHaveAttribute('data-scroll-y', 'true')
-    expect(body).toHaveAttribute('data-scroll-y', 'true')
-    expect(onClose).not.toHaveBeenCalled()
-  })
-
-  test('uses final offset even if the edge drag has no intermediate scroll events', () => {
-    const guard = vi
-      .fn()
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(undefined)
-      .mockReturnValueOnce(true)
-    const { panel, events, scroll, onClose } = openPanel({
-      closeOnSwipeRight: true,
-      onCloseOnPullDown: guard,
-    })
-    const finger = { identifier: 1, pageX: 20, pageY: 50 }
-    for (let i = 0; i < 3; i++) {
-      fireEvent.touchStart(panel, { touches: [finger] })
-      act(() => {
-        events.onDragStart(scroll(400))
-      })
-      fireEvent.touchMove(panel, { touches: [{ ...finger, pageY: 200 }] })
-      act(() => {
-        events.onDragEnd(scroll(250))
-      })
-      fireEvent.touchEnd(panel, { changedTouches: [finger] })
-      expect(guard).toHaveBeenCalledTimes(i + 1)
-      expect(onClose).toHaveBeenCalledTimes(i === 2 ? 1 : 0)
-    }
-  })
-
-  test('does not turn partial overlays into a full window click target', () => {
-    const { surface, onClose, container } = openPanel({
-      expandable: true,
-      overlayStyle: { height: '50%', bottom: 0, top: 'auto' },
-    })
-    fireEvent.click(surface)
-    expect(onClose).not.toHaveBeenCalled()
-    fireEvent.click(container.querySelector('.nut-overlay')!)
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-
-  test('ignores a surface click when the panel is already full height', () => {
-    const { surface, onClose } = openPanel({
-      expandable: true,
-      style: { height: '100%', maxHeight: 'none' },
-    })
-    fireEvent.click(surface)
     expect(onClose).not.toHaveBeenCalled()
   })
 
@@ -1499,220 +1105,332 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     expect(onClose).not.toHaveBeenCalled()
   })
 
-  test('can settle from scrollEnd before touchEnd when dragEnd is missing', () => {
-    const { panel, events, scroll, onClose } = openPanel()
-    const finger = { identifier: 1, pageX: 120, pageY: 50 }
-    fireEvent.touchStart(panel, { touches: [finger] })
-    act(() => {
-      events.onScroll(scroll(250))
-      events.onScrollEnd(scroll(250))
-    })
-    expect(onClose).not.toHaveBeenCalled()
-    fireEvent.touchEnd(panel, { changedTouches: [finger] })
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-
-  test('does not discard an expansion on a tap during its animation', () => {
-    const onReachTopChange = vi.fn()
-    const { panel, events, scroll } = openPanel({
-      animated: true,
-      expandable: true,
-      onReachTopChange,
-    })
-    act(() => {
-      vi.runAllTimers()
-    })
-    const finger = { identifier: 1, pageX: 120, pageY: 50 }
-    fireEvent.touchStart(panel, { touches: [finger] })
-    act(() => {
-      events.onDragStart(scroll(400))
-      events.onDragEnd(scroll(510))
-    })
-    fireEvent.touchEnd(panel, { changedTouches: [finger] })
-    fireEvent.touchStart(panel, { touches: [finger] })
-    fireEvent.touchEnd(panel, { changedTouches: [finger] })
-    act(() => {
-      vi.runAllTimers()
-    })
-    expect(onReachTopChange.mock.calls).toEqual([[true]])
-  })
-
-  test('Dynamic iOS gesture Popup disables body bounce and respects the swipe close guard', () => {
-    vi.useFakeTimers()
-    ;(Taro as any).__setMockSystemInfo({
-      platform: 'ios',
-      windowWidth: 375,
-      windowHeight: 800,
-    })
-    const onClose = vi.fn()
-    const onCloseOnSwipeRight = vi
-      .fn()
-      .mockReturnValueOnce(undefined)
-      .mockReturnValueOnce(true)
-    const { container } = render(
-      <Popup
-        visible
-        animated={false}
-        position="bottom"
-        closeOnSwipeRight
-        title="NutUI Popup"
-        onClose={onClose}
-        onCloseOnSwipeRight={onCloseOnSwipeRight}
-      >
-        <ScrollView id="body" scrollY bounces>
-          正文
-        </ScrollView>
-      </Popup>
-    )
-    act(() => {
-      vi.runAllTimers()
-    })
-    act(() => {
-      vi.runAllTimers()
-    })
-    expect(container.querySelector('#body')).toHaveAttribute(
-      'data-bounces',
-      'false'
-    )
-    const panel = container.querySelector(
-      '.nut-popup-gesture-panel'
-    ) as HTMLElement
-    const body = container.querySelector('#body')
-    const surface = panel.parentElement as HTMLElement
-    // Dynamic can report a native offset different from the logical docking height.
-    expect(
-      container.querySelector(
-        '.nut-popup-gesture-header .nut-popup-title-title'
+  describe.each(['DYNAMIC', 'HARMONY', 'WEB', 'WEAPP'])(
+    '%s touch panel',
+    (env) => {
+      beforeEach(() => {
+        ;(Taro as any).__setMockSystemInfo({ env })
+      })
+      test.each(['50%', '70%', '80%', '90%', '95%'])(
+        'expands from %s, collapses then closes',
+        (height) => {
+          const base = 8 * parseFloat(height)
+          ;(Taro as any).__setMockSystemInfo({ panelRectHeight: base })
+          const reach = vi.fn()
+          const { panel, onClose } = openPanel({
+            expandable: true,
+            style: { height },
+            title: '标题',
+            onReachTopChange: reach,
+          })
+          const header = panel.querySelector('.nut-popup-title')!
+          drag(header, -100)
+          expect(panel).toHaveAttribute(
+            'data-height',
+            env === 'WEB' || env === 'WEAPP' ? '800px' : '800vp'
+          )
+          drag(header, -100)
+          expect(reach.mock.calls).toEqual([[true]])
+          drag(header, 300)
+          expect(panel).toHaveAttribute('data-height', height)
+          expect(reach.mock.calls).toEqual([[true], [false]])
+          expect(onClose).not.toHaveBeenCalled()
+          drag(header, Math.ceil(base * 0.3))
+          expect(onClose).toHaveBeenCalledTimes(1)
+        }
       )
-    ).toHaveTextContent('NutUI Popup')
-    expect(body?.parentElement).toHaveClass('nut-popup-gesture-body')
-    const from = { identifier: 1, pageX: 20, pageY: 50 }
-    const fromBody = { ...from, pageX: 80 }
-    fireEvent.touchStart(panel, { touches: [fromBody] })
-    expect(body).toHaveAttribute('data-scroll-y', 'true')
-    fireEvent.touchEnd(panel, { changedTouches: [fromBody] })
-
-    fireEvent.touchStart(panel, { touches: [from] })
-    expect(body).toHaveAttribute('data-scroll-y', 'true')
-    fireEvent.touchCancel(panel)
-    expect(body).toHaveAttribute('data-scroll-y', 'true')
-
-    const to = { ...from, pageX: 160 }
-    for (let attempt = 0; attempt < 2; attempt++) {
-      act(() => {
-        scrollHandlers.get(surface.id)!.onScroll({
-          target: { id: surface.id },
-          detail: { scrollTop: 320 },
+      test('free height, cancel, leave top and disable expansion', () => {
+        const { panel, update, onClose } = openTouchPanel({
+          expandable: true,
+          expandableBounce: false,
         })
+        const handle = panel.querySelector('.nut-popup-grip')!
+        drag(handle, -70)
+        expect(panel.dataset.height).toMatch(/^470(vp|px)$/)
+        pullEvent(handle, 'touchStart', 0, 100)
+        pullEvent(handle, 'touchMove', 200, 600)
+        fireEvent.touchCancel(handle)
+        expect(panel.dataset.height).toMatch(/^470(vp|px)$/)
+        update({ expandable: false })
+        expect(panel.dataset.height).toBe('50%')
+        expect(onClose).not.toHaveBeenCalled()
       })
-      fireEvent.touchStart(panel, { touches: [from] })
-      fireEvent.touchMove(panel, { touches: [to] })
-      expect(surface).not.toHaveAttribute('data-transform')
-      expect(scrollHandlers.get(surface.id)!.scrollTo).toHaveBeenLastCalledWith(
-        { top: 270, animated: false }
+      test.each([true, false, undefined])(
+        'runs a pull guard once (%s) and lets the mask close',
+        (result) => {
+          const guard = vi.fn(() => result)
+          const { panel, onClose, container } = openTouchPanel({
+            onCloseOnPullDown: guard,
+          })
+          drag(panel, 119)
+          expect(guard).not.toHaveBeenCalled()
+          drag(panel, 120)
+          pullEvent(panel, 'touchEnd', 120, 600)
+          expect(guard).toHaveBeenCalledTimes(1)
+          expect(onClose).toHaveBeenCalledTimes(Number(!!result))
+          if (!result) fireEvent.click(container.querySelector('.nut-overlay')!)
+          expect(onClose).toHaveBeenCalledTimes(1)
+        }
       )
-      expect(body).toHaveAttribute('data-scroll-y', 'false')
-      fireEvent.touchEnd(panel, { changedTouches: [to] })
-      expect(container.querySelector('#body')).toBe(body)
-      expect(body).toHaveAttribute('data-scroll-y', 'true')
-      expect(onCloseOnSwipeRight).toHaveBeenCalledTimes(attempt + 1)
-      expect(onClose).toHaveBeenCalledTimes(attempt)
-    }
-  })
-
-  test('settles a downward drag from the outer native offset after both releases', () => {
-    vi.useFakeTimers()
-    ;(Taro as any).__setMockSystemInfo({
-      platform: 'ios',
-      windowWidth: 375,
-      windowHeight: 800,
-    })
-    const onClose = vi.fn()
-    const { container } = render(
-      <Popup
-        visible
-        animated={false}
-        position="bottom"
-        closeOnPullDown
-        onClose={onClose}
-      >
-        <ScrollView id="body" scrollY>
-          正文
-        </ScrollView>
-      </Popup>
-    )
-    act(() => {
-      vi.runAllTimers()
-    })
-    act(() => {
-      vi.runAllTimers()
-    })
-    const panel = container.querySelector(
-      '.nut-popup-gesture-panel'
-    ) as HTMLElement
-    const surfaceId = (panel.parentElement as HTMLElement).id
-    const events = scrollHandlers.get(surfaceId)!
-    const finger = { identifier: 1, pageX: 120, pageY: 100 }
-    const event = (scrollTop: number, id = surfaceId) => ({
-      target: { id },
-      detail: { scrollTop },
-    })
-
-    fireEvent.touchStart(panel, { touches: [finger] })
-    act(() => {
-      events.onDragStart(event(400))
-      events.onScroll(event(0, 'body'))
-      events.onDragEnd(event(380))
-    })
-    expect(onClose).not.toHaveBeenCalled()
-    fireEvent.touchEnd(panel, { changedTouches: [finger] })
-    expect(onClose).not.toHaveBeenCalled()
-
-    fireEvent.touchStart(panel, { touches: [finger] })
-    act(() => {
-      events.onDragStart(event(400))
-      events.onScroll(event(260))
-    })
-    fireEvent.touchEnd(panel, { changedTouches: [finger] })
-    expect(onClose).not.toHaveBeenCalled()
-    act(() => {
-      events.onDragEnd(event(260))
-    })
-    expect(onClose).toHaveBeenCalledTimes(1)
-  })
-
-  test.each(['50%', '70%', '80%', '90%'])(
-    'keeps configured Dynamic Popup height %s when the initial rect reports the minimum height',
-    (height) => {
-      vi.useFakeTimers()
-      ;(Taro as any).__setMockSystemInfo({
-        platform: 'ios',
-        windowWidth: 375,
-        windowHeight: 800,
-        panelRectHeight: 208,
+      test('keeps the accessory in the moving panel, cancels without closing', () => {
+        const { panel, onClose } = openTouchPanel({ top: <View>挂件</View> })
+        expect(panel.querySelector('.nut-popup-bottom-top')).toHaveTextContent(
+          '挂件'
+        )
+        pullEvent(panel, 'touchStart', 0, 20)
+        pullEvent(panel, 'touchMove', 160, 300)
+        expect(panel.style.transform).toMatch(/160(vp|px)/)
+        fireEvent.touchCancel(panel)
+        expect(panel.style.transform).toMatch(/\(0(vp|px)/)
+        expect(onClose).not.toHaveBeenCalled()
       })
-      const { container } = render(
-        <Popup
-          visible
-          animated={false}
-          position="bottom"
-          closeOnPullDown
-          style={{ height }}
-        >
-          正文
-        </Popup>
-      )
-      act(() => {
-        vi.runAllTimers()
+      test('swipe, reopen with preserved content and pull by the header', () => {
+        const { panel, onClose, update } = openTouchPanel({
+          closeOnSwipeRight: true,
+          title: 'title',
+        })
+        const list = panel.querySelector('#body')!
+        drag(list, 0, 50)
+        expect(onClose).not.toHaveBeenCalled()
+        drag(list, 0, 150)
+        expect(onClose).toHaveBeenCalledTimes(1)
+        update({ visible: false })
+        expect(panel).toHaveStyle({ display: 'none' })
+        update({ visible: true })
+        expect(panel.querySelector('#body')).toBe(list)
+        drag(panel.querySelector('.nut-popup-title')!, 150)
+        expect(onClose).toHaveBeenCalledTimes(2)
       })
-      expect(
-        container.querySelector('.nut-popup-gesture-surface')
-      ).toHaveAttribute(
-        'data-height',
-        `${(800 * parseInt(height, 10)) / 100}vp`
-      )
     }
   )
+  describe.each(['android', 'ios', 'harmony', 'weapp'])(
+    '%s body pull',
+    (platform) => {
+      test('takes a first downward drag at the top, releases on cancel and allows another pull', () => {
+        const { panel, onClose } = openPanel({}, platform)
+        const list = panel.querySelector('#body')!
+        pullEvent(list, 'touchStart', 0, 0)
+        expect(list).toHaveAttribute('data-scroll-y', 'true')
+        pullEvent(list, 'touchMove', 80, 400)
+        expect(panel.style.transform).toMatch(/80(vp|px)/)
+        expect(list).toHaveAttribute('data-scroll-y', 'false')
+        fireEvent.touchCancel(list)
+        expect(list).toHaveAttribute('data-scroll-y', 'true')
+        drag(list, 90)
+        expect(onClose).not.toHaveBeenCalled()
+        drag(list, 130)
+        expect(onClose).toHaveBeenCalledTimes(1)
+      })
+
+      test('keeps an upward start and a mid-list start with the list until release', () => {
+        const { panel, onClose } = openPanel({ expandable: true }, platform)
+        const list = panel.querySelector('#body')!
+        const scroll = (scrollTop: number) =>
+          scrollHandlers.get('body')!.onScroll({ detail: { scrollTop } })
+        pullEvent(list, 'touchStart', 0, 0)
+        pullEvent(list, 'touchMove', -100, 200)
+        expect(list).toHaveAttribute('data-scroll-y', 'true')
+        expect(panel.dataset.height).toBeUndefined()
+        pullEvent(list, 'touchEnd', -100, 220)
+        scroll(60)
+        pullEvent(list, 'touchStart', 0, 300)
+        scroll(0)
+        pullEvent(list, 'touchMove', 200, 600)
+        expect(panel.style.transform).toMatch(/\(0(vp|px)/)
+        pullEvent(list, 'touchEnd', 200, 700)
+        expect(onClose).not.toHaveBeenCalled()
+        drag(list, 140)
+        expect(onClose).toHaveBeenCalledTimes(1)
+      })
+
+      test('allows collapse from the body even when dismissal is disabled', () => {
+        const { panel, onClose } = openPanel(
+          { expandable: true, closeOnPullDown: false },
+          platform
+        )
+        const list = panel.querySelector('#body')!
+        drag(panel, -120)
+        scrollHandlers.get('body')!.onScroll({ detail: { scrollTop: 120 } })
+        drag(list, 250)
+        expect(panel.dataset.height).toMatch(/^800(vp|px)$/)
+        scrollHandlers.get('body')!.onScroll({ detail: { scrollTop: 0 } })
+        drag(list, 250)
+        expect(panel.dataset.height).toBeUndefined()
+        drag(list, 250)
+        expect(onClose).not.toHaveBeenCalled()
+      })
+    }
+  )
+  test('weapp restores body pulls after a throttled scroll misses the final top position', () => {
+    vi.stubEnv('TARO_ENV', 'weapp')
+    try {
+      const { panel, onClose } = openPanel({}, 'weapp')
+      const list = panel.querySelector('#body')!
+      const readScroll = vi.fn()
+      ;(Taro as any).__setMockSystemInfo({ readScroll })
+      const scroll = (scrollTop: number) =>
+        scrollHandlers.get('body')!.onScroll({
+          currentTarget: list,
+          detail: { scrollTop },
+        })
+      scroll(280)
+      scroll(27)
+      act(() => vi.runAllTimers())
+      expect(readScroll).toHaveBeenCalledTimes(1)
+      expect(readScroll.mock.calls[0][0]).toBe(list)
+      scroll(100)
+      readScroll.mock.calls[0][1]([{ scrollTop: 0 }])
+      drag(list, 150)
+      expect(onClose).not.toHaveBeenCalled()
+
+      scroll(12)
+      act(() => vi.runAllTimers())
+      pullEvent(list, 'touchStart', 0, 0)
+      readScroll.mock.calls.at(-1)![1]([{ scrollTop: 0 }])
+      pullEvent(list, 'touchMove', 150, 400)
+      pullEvent(list, 'touchEnd', 150, 450)
+      expect(onClose).not.toHaveBeenCalled()
+      drag(list, 150)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+  test('plain body can pull down but reversing it cannot expand the panel', () => {
+    const { panel, update, onClose } = openPanel(
+      { expandable: true },
+      'android'
+    )
+    update({}, 'short')
+    const body = panel.querySelector('.nut-popup-gesture-body')!
+    pullEvent(body, 'touchStart', 0, 0)
+    pullEvent(body, 'touchMove', 32, 200)
+    pullEvent(body, 'touchMove', -140, 500)
+    pullEvent(body, 'touchEnd', -140, 530)
+    expect(panel.dataset.height).toBeUndefined()
+    drag(body, 130)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+  test.each(['android', 'ios', 'harmony', 'weapp'])(
+    '%s keeps list inertia independent and only accepts header flicks at the top',
+    (platform) => {
+      const { panel, onClose } = openPanel({ title: 'title' }, platform)
+      const list = panel.querySelector('#body')!
+      const scroll = (scrollTop: number) =>
+        scrollHandlers.get('body')!.onScroll({ detail: { scrollTop } })
+      scroll(100)
+      drag(list, 300)
+      drag(panel, 30, 0, 30)
+      scroll(0)
+      expect(list).toHaveAttribute('data-scroll-y', 'true')
+      expect(onClose).not.toHaveBeenCalled()
+      drag(panel, 30, 0, 30)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
+  test.each([false, true])('mask respects click permission %s', (allow) => {
+    const { container, onClose } = openPanel({ onOverlayClick: () => allow })
+    fireEvent.click(container.querySelector('.nut-overlay')!)
+    expect(onClose).toHaveBeenCalledTimes(Number(allow))
+  })
+  test('preserves custom mask bounds', () => {
+    const { container } = openPanel({ overlayStyle: { top: '40%' } })
+    expect(container.querySelector('.nut-overlay')).toHaveStyle({ top: '40%' })
+    expect(container.querySelector('.nut-popup-modal')).toBeNull()
+  })
+  test('uses the actual capped height on relayout and never queries list nodes', () => {
+    let height = 320
+    const rectHeight = vi.fn((node: Element) => (node ? height : 0))
+    ;(Taro as any).__setMockSystemInfo({ rectHeight })
+    const { panel, update, onClose } = openPanel({ className: 'discount' })
+    drag(panel, 95)
+    expect(onClose).not.toHaveBeenCalled()
+    height = 300
+    update({}, 'short')
+    act(() => vi.runAllTimers())
+    drag(panel, 95)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(rectHeight.mock.calls.every((args) => args[0] === panel)).toBe(true)
+  })
+  test('only pauses the Dynamic list during a confirmed swipe and restores it on cancel', () => {
+    const { panel, onClose } = openPanel({ closeOnSwipeRight: true }, 'android')
+    const list = panel.querySelector('#body')!
+    pullEvent(list, 'touchStart', 0, 0, 20)
+    expect(list).toHaveAttribute('data-scroll-y', 'true')
+    pullEvent(list, 'touchMove', 5, 200, 170)
+    expect(list).toHaveAttribute('data-scroll-y', 'false')
+    fireEvent.touchCancel(list)
+    expect(list).toHaveAttribute('data-scroll-y', 'true')
+    expect(onClose).not.toHaveBeenCalled()
+    drag(list, 0, 160)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('preserves horizontal scroll and business touch handlers on Harmony', () => {
+    const { panel, update, onClose } = openPanel(
+      { closeOnSwipeRight: true },
+      'harmony'
+    )
+    const onTouchStart = vi.fn()
+    update(
+      {},
+      <ScrollView scrollY id="list" onTouchStart={onTouchStart}>
+        <ScrollView scrollX id="row">
+          row
+        </ScrollView>
+      </ScrollView>
+    )
+    expect(scrollHandlers.get('list')!.onTouchMove).toBeTypeOf('function')
+    drag(panel.querySelector('#row')!, 0, 180)
+    expect(onTouchStart).toHaveBeenCalledTimes(1)
+    expect(onClose).not.toHaveBeenCalled()
+    drag(panel.querySelector('#list')!, 0, 180)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('uses Dynamic layout for changes in auto content without converting layout height twice', () => {
+    ;(Taro as any).__setMockSystemInfo({ lengthScaleRatio: 2 })
+    const { panel, onClose } = openPanel(
+      { style: { height: 'auto' } },
+      'android'
+    )
+    act(() => layoutHandlers.get(panel.id)!({ detail: { height: 300 } }))
+    drag(panel, 89)
+    expect(onClose).not.toHaveBeenCalled()
+    drag(panel, 90)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('ignores the previous mini measurement after a resize', () => {
+    const { panel, update, onClose } = openPanel(
+      { style: { height: '50%' } },
+      'weapp'
+    )
+    ;(Taro as any).__setMockSystemInfo({
+      pressDelay: 100,
+      panelRectHeight: 640,
+    })
+    update({ style: { height: '80%' } })
+    act(() => vi.advanceTimersByTime(1))
+    ;(Taro as any).__setMockSystemInfo({ pressDelay: 0, panelRectHeight: 320 })
+    update({ style: { height: '40%' } })
+    act(() => vi.runAllTimers())
+    drag(panel, 96)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+  test('opening and closing use one transition for panel and accessory', () => {
+    const { panel, update } = openPanel({
+      top: 'top',
+      animated: true,
+      duration: 180,
+    })
+    const top = panel.querySelector<HTMLElement>('.nut-popup-bottom-top')!
+    expect(top.style.transition).toContain('180ms')
+    expect(top.style.transition).toBe(panel.style.transition)
+    update({ visible: false })
+    expect(top.style.transform).toBe('translateY(100%)')
+    expect(panel.style.transform).toBe('translateY(100%)')
+  })
   test('should render both overlay and popup content with correct zIndex', () => {
     ;(Taro as any).__setMockSystemInfo({
       foldState: 'fullyOpen',
@@ -2031,4 +1749,194 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     expect(rightBottomPopup.style.width).toBe('382px')
     unmountRightBottom()
   })
+
+  test('should render title, left, description and close icon when position is right', () => {
+    const { container } = render(
+      <Popup
+        visible
+        position="right"
+        title="右侧弹层"
+        left="返回"
+        description="描述"
+        closeable
+      />
+    )
+    const titleBar = container.querySelector('.nut-popup-title') as HTMLElement
+    expect(titleBar).toBeInTheDocument()
+    expect(titleBar.querySelector('.nut-popup-title-title')).toHaveTextContent(
+      '右侧弹层'
+    )
+    expect(titleBar.querySelector('.nut-popup-title-left')).toHaveTextContent(
+      '返回'
+    )
+    expect(
+      titleBar.querySelector('.nut-popup-title-description')
+    ).toHaveTextContent('描述')
+    expect(titleBar.querySelector('.nut-popup-title-right')).toBeInTheDocument()
+
+    const { container: zeroTitleContainer } = render(
+      <Popup visible position="right" title={0} />
+    )
+    expect(
+      zeroTitleContainer.querySelector('.nut-popup-title-title')
+    ).toHaveTextContent('0')
+  })
+
+  test.each(['ios', 'android', 'harmony'] as const)(
+    'positions right popup below status bar on %s when style.top is unset',
+    (platform) => {
+      ;(Taro as any).__setMockSystemInfo({
+        platform,
+        windowHeight: 800,
+        windowWidth: 375,
+        lengthScaleRatio: 1.25,
+        safeArea: { top: 50, bottom: 780 },
+      })
+      const { container } = render(
+        <Popup visible position="right" title="右侧标题" closeable>
+          正文
+        </Popup>
+      )
+      const panel = container.querySelector('.nut-popup-right') as HTMLElement
+      expect(panel).toHaveAttribute('data-top', '40vp')
+      expect(panel).toHaveAttribute('data-max-height', '600vp')
+      expect(panel).toHaveAttribute('data-padding-top', '0')
+      expect(panel).toHaveClass('nut-popup-edge-inset')
+      expect(panel.querySelector('.nut-popup-title-title')).toHaveTextContent(
+        '右侧标题'
+      )
+      expect(panel.querySelector('.nut-popup-title-right')).toBeInTheDocument()
+    }
+  )
+
+  test.each(['ios', 'harmony'] as const)(
+    'falls back to statusBarHeight for right popup on %s when safeArea is absent',
+    (platform) => {
+      ;(Taro as any).__setMockSystemInfo({
+        platform,
+        windowHeight: 800,
+        windowWidth: 375,
+        lengthScaleRatio: 1,
+        safeArea: undefined,
+        statusBarHeight: 44,
+      })
+      const { container } = render(
+        <Popup visible position="right" title="右侧标题" closeable />
+      )
+      const panel = container.querySelector('.nut-popup-right') as HTMLElement
+      expect(panel).toHaveAttribute('data-top', '44vp')
+      expect(panel).toHaveAttribute('data-max-height', '756vp')
+    }
+  )
+
+  test('does not fall back to statusBarHeight when safeArea.top is 0', () => {
+    ;(Taro as any).__setMockSystemInfo({
+      platform: 'ios',
+      windowHeight: 800,
+      windowWidth: 375,
+      lengthScaleRatio: 1,
+      safeArea: { top: 0, bottom: 780 },
+      statusBarHeight: 44,
+    })
+    const { container } = render(
+      <Popup visible position="right" title="右侧标题" closeable />
+    )
+    const panel = container.querySelector('.nut-popup-right') as HTMLElement
+    expect(panel).not.toHaveAttribute('data-top')
+    expect(panel).not.toHaveClass('nut-popup-edge-inset')
+  })
+
+  test.each(['ios', 'harmony'] as const)(
+    'avoids top status bar inside right popup on %s when style.top is 0',
+    (platform) => {
+      ;(Taro as any).__setMockSystemInfo({
+        platform,
+        windowHeight: 800,
+        windowWidth: 375,
+        lengthScaleRatio: 1,
+        safeArea: { top: 50, bottom: 780 },
+      })
+      const { container: withTitleContainer } = render(
+        <Popup
+          visible
+          position="right"
+          title="右侧标题"
+          closeable
+          style={{ top: 0 }}
+        />
+      )
+      const panelWithTitle = withTitleContainer.querySelector(
+        '.nut-popup-right'
+      ) as HTMLElement
+      expect(panelWithTitle).toHaveAttribute('data-top', '0')
+      expect(panelWithTitle).toHaveAttribute('data-padding-top', '50vp')
+      expect(panelWithTitle).toHaveClass('nut-popup-edge-inset')
+      expect(
+        panelWithTitle.querySelector('.nut-popup-title-right')
+      ).not.toHaveAttribute('data-margin-top')
+
+      const { container: standaloneContainer } = render(
+        <Popup visible position="right" closeable style={{ top: 0 }} />
+      )
+      const panelStandalone = standaloneContainer.querySelector(
+        '.nut-popup-right'
+      ) as HTMLElement
+      const standaloneClose = panelStandalone.querySelector(
+        '.nut-popup-title-right'
+      ) as HTMLElement
+      expect(standaloneClose.parentElement).toBe(panelStandalone)
+      expect(standaloneClose).toHaveAttribute('data-margin-top', '50vp')
+    }
+  )
+
+  test.each(['ios', 'harmony'] as const)(
+    'avoids right safe area for right popup and standalone close button on %s',
+    (platform) => {
+      ;(Taro as any).__setMockSystemInfo({
+        platform,
+        windowWidth: 867,
+        windowHeight: 669,
+        lengthScaleRatio: 1,
+        safeArea: { top: 44, bottom: 650, left: 0, right: 830 },
+      })
+      const { container } = render(<Popup visible position="right" closeable />)
+      const panel = container.querySelector('.nut-popup-right') as HTMLElement
+      expect(panel).toHaveAttribute('data-padding-right', '37vp')
+      expect(panel).toHaveClass('nut-popup-edge-right-inset')
+      const standaloneClose = panel.querySelector(
+        '.nut-popup-title-right'
+      ) as HTMLElement
+      expect(standaloneClose.parentElement).toBe(panel)
+      expect(standaloneClose).toHaveAttribute('data-margin-right', '37vp')
+    }
+  )
+
+  test.each([
+    ['h5', 'WEAPP', 'h5'],
+    ['weapp', 'WEB', 'mini'],
+    ['alipay', 'WEB', 'mini'],
+    ['dynamic', 'DYNAMIC', 'dynamic'],
+    ['jdharmony_cpp', 'HARMONYHYBRID', 'harmony'],
+    ['dynamic', 'WEB', undefined],
+    ['rn', 'DYNAMIC', undefined],
+    ['custom', 'WEB', 'h5'],
+    ['custom', 'UNKNOWN', undefined],
+  ])(
+    'selects the Popup adapter for build %s and host %s',
+    async (build, env, host) => {
+      // 编译目标在模块初始化时确定，原生宿主和未知构建目标仍需在运行时识别。
+      vi.stubEnv('TARO_ENV', build)
+      vi.resetModules()
+      try {
+        ;(Taro as any).__setMockSystemInfo({ env })
+        const { popupPlatform } = await import('../popup.taro')
+        const adapter = popupPlatform()
+        expect(adapter).toBe(host)
+        expect(popupPlatform()).toBe(adapter)
+      } finally {
+        vi.unstubAllEnvs()
+        vi.resetModules()
+      }
+    }
+  )
 })
