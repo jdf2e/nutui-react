@@ -1,5 +1,5 @@
 import {
-  getPopupPullSpeed,
+  getPopupReleaseSpeed,
   settlePopupDrag,
   shouldClosePopupOnSwipe,
 } from '../utils'
@@ -23,6 +23,7 @@ describe('Popup gesture thresholds', () => {
 
   test('uses downward release speed, ignoring earlier fast motion and horizontal travel', () => {
     const at = (y: number, time: number) => ({ x: 0, y, time })
+    const getPopupPullSpeed = getPopupReleaseSpeed.bind(null, 'pull')
     const moves = [at(0, 0), at(60, 20)]
     expect(getPopupPullSpeed(moves, at(70, 40), 1)).toBe(500)
     expect(getPopupPullSpeed(moves, { ...at(69, 40), x: 100 }, 1)).toBe(450)
@@ -84,18 +85,16 @@ describe('Popup gesture thresholds', () => {
 
   test('accepts a short fast right swipe only when the release direction is horizontal enough', () => {
     const release = { x: 54, y: 0, time: 100 }
+    const samples = [
+      { x: 0, y: 0, time: 0 },
+      { x: 52, y: 0, time: 90 },
+    ]
+    expect(shouldClosePopupOnSwipe(119, 400, 1, samples, release)).toBe(true)
+    expect(shouldClosePopupOnSwipe(119, 400, 2, samples, release)).toBe(false)
     expect(
-      shouldClosePopupOnSwipe(119, 400, 1, { x: 0, y: 0, time: 0 }, release)
-    ).toBe(true)
-    expect(
-      shouldClosePopupOnSwipe(
-        119,
-        400,
-        1,
-        { x: 0, y: 0, time: 0 },
-        { ...release, y: 50 }
-      )
+      shouldClosePopupOnSwipe(119, 400, 1, samples, { ...release, y: 50 })
     ).toBe(false)
-    expect(shouldClosePopupOnSwipe(120, 400, 1, undefined, release)).toBe(true)
+    expect(shouldClosePopupOnSwipe(119, 400, 1, [], release)).toBe(false)
+    expect(shouldClosePopupOnSwipe(120, 400, 1, [], release)).toBe(true)
   })
 })

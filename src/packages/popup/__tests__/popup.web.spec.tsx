@@ -46,6 +46,30 @@ function start(target: Node, pageX = 25, pageY = 550) {
   }
 }
 
+test('keeps the gesture exit duration until afterClose', () => {
+  const afterClose = vi.fn()
+  const popup = (visible: boolean, duration: number) => (
+    <Popup
+      {...sheet}
+      animated
+      closeOnPullDown
+      visible={visible}
+      duration={duration}
+      afterClose={afterClose}
+    />
+  )
+  const { rerender } = render(popup(true, 300))
+  finish()
+  const panel = screen.getByRole('dialog')
+  rerender(popup(false, 200))
+  act(() => vi.advanceTimersByTime(100))
+  rerender(popup(false, 600))
+  expect(panel.style.transition).toContain('200ms')
+  expect(afterClose).not.toHaveBeenCalled()
+  act(() => vi.advanceTimersByTime(100))
+  expect(afterClose).toHaveBeenCalledTimes(1)
+})
+
 test.each([
   {},
   { closeOnPullDown: true, position: 'top' as const },

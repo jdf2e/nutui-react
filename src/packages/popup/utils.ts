@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
+import { usePanelTransition } from '@/hooks/use-panel-transition'
 import type { BasePopup } from '@/types'
 
 export type PopupGesturePanelProps = {
@@ -105,30 +106,8 @@ function isPopupRightSwipe(dx: number, dy: number) {
   return dx > 0 && Math.abs(dy) <= dx * Math.tan(Math.PI / 6)
 }
 
-export function shouldClosePopupOnSwipe(
-  distance: number,
-  height: number,
-  scale: number,
-  sample: PopupTouchSample | undefined,
-  release: PopupTouchSample
-) {
-  if (distance >= height * closeRatio) {
-    return true
-  }
-  if (!sample) {
-    return false
-  }
-  const dx = release.x - sample.x
-  const dy = release.y - sample.y
-  const elapsed = release.time - sample.time
-  return (
-    elapsed > 0 &&
-    isPopupRightSwipe(dx, dy) &&
-    (Math.hypot(dx, dy) * 1000) / elapsed >= flickSpeed * scale
-  )
-}
-
-export function getPopupPullSpeed(
+export function getPopupReleaseSpeed(
+  kind: 'side' | 'pull',
   samples: PopupTouchSample[],
   release: PopupTouchSample,
   scale: number
@@ -137,20 +116,38 @@ export function getPopupPullSpeed(
   for (let i = samples.length - 1; i >= 0; i--) {
     const point = samples[i]
     const age = release.time - point.time
-    if (age < 0 || age > popupSpeedWindow) break
-    // Sparse events can straddle the window. Never reuse motion before
-    // a pause or a deliberate reversal.
-    if (
-      age > releaseWindow &&
-      from &&
-      release.time - from.time >= releaseWindow / 2
-    )
-      break
-    if (point.y - release.y >= popupGestureSlop * scale) return 0
-    if (age > 0) from = point
+    // 右滑取窗口内最早的有效点。下拉只看松手前的连续动作，停顿或反向时不能误关。
+    if (kind === 'pull') {
+      if (age < 0 || age > popupSpeedWindow) break
+      if (
+        age > releaseWindow &&
+        from &&
+        release.time - from.time >= releaseWindow / 2
+      )
+        break
+      if (point.y - release.y >= popupGestureSlop * scale) return 0
+    }
+    if (age > 0 && age <= popupSpeedWindow) from = point
   }
-  if (!from || release.y <= from.y) return 0
-  return ((release.y - from.y) * 1000) / ((release.time - from.time) * scale)
+  if (!from) return 0
+  const dx = release.x - from.x
+  const dy = release.y - from.y
+  if (kind === 'side' && !isPopupRightSwipe(dx, dy)) return 0
+  const distance = kind === 'side' ? Math.hypot(dx, dy) : Math.max(0, dy)
+  return (distance * 1000) / ((release.time - from.time) * scale)
+}
+
+export function shouldClosePopupOnSwipe(
+  distance: number,
+  height: number,
+  scale: number,
+  samples: PopupTouchSample[],
+  release: PopupTouchSample
+) {
+  return (
+    distance >= height * closeRatio ||
+    getPopupReleaseSpeed('side', samples, release, scale) >= flickSpeed
+  )
 }
 
 export function settlePopupDrag({
@@ -236,9 +233,6 @@ export function usePopupGestures(
   } = options
   const scale = width / 375 || 1
   const slop = popupGestureSlop * scale
-  const [phase, setPhase] = useState<
-    'initial' | 'hidden' | 'pending' | 'opening' | 'open' | 'closing'
-  >('initial')
   const [measured, measure] = useState(0)
   const min = height(style.minHeight, full, ratio) ?? full * 0.26
   const max = height(style.maxHeight, full, ratio) ?? full
@@ -254,10 +248,21 @@ export function usePopupGestures(
   const atTop = useRef(false)
   const callbacks = useRef(options)
   callbacks.current = options
+  const { status, duration: ms } = usePanelTransition({
+    in: visible,
+    timeout: duration,
+    mountOnEnter: true,
+    nextFrame,
+    onExited: () => {
+      expand(undefined)
+      measure(0)
+    },
+  })
   const mounted =
-    visible || (phase !== 'initial' && (phase !== 'hidden' || !destroyOnClose))
+    visible ||
+    (status !== 'unmounted' && (status !== 'exited' || !destroyOnClose))
   const resting = expanded ?? base
-  const open = phase === 'open' && visible
+  const open = status === 'entered' && visible
   const dragging = open && dragHeight != null
   const current = dragging ? dragHeight : resting
 
@@ -280,42 +285,11 @@ export function usePopupGestures(
     expandable,
     visible,
   ])
-  useEffect(() => {
-    if (!visible && phase === 'initial') return
-    let active = true
-    let timer: ReturnType<typeof setTimeout>
-    const finish = () => {
-      if (!active) return
-      setPhase(visible ? 'open' : 'hidden')
-      if (!visible) {
-        expand(undefined)
-        measure(0)
-      }
-    }
-    const run = () => {
-      if (!active) return
-      setPhase(visible ? 'opening' : 'closing')
-      if (duration > 0) timer = setTimeout(finish, duration)
-      else finish()
-    }
-    if (visible && duration > 0) {
-      // 首帧前也已接受打开请求，此时关闭仍需完成退场。
-      setPhase('pending')
-      nextFrame(run)
-    } else run()
-    return () => {
-      active = false
-      clearTimeout(timer)
-    }
-    // 每次显隐只启动一次动画，沿用启动时的时长，结束时读取最新回调。
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible])
-
   // 状态提交后再通知业务，避免零时长动画在 StrictMode 下重复通知。
   useEffect(() => {
-    if (phase === 'open') callbacks.current.afterShow?.()
-    if (phase === 'hidden') callbacks.current.afterClose?.()
-  }, [phase])
+    if (status === 'entered') callbacks.current.afterShow?.()
+    if (status === 'exited') callbacks.current.afterClose?.()
+  }, [status])
 
   useEffect(() => {
     const top = open && expandable && current >= full - popupScrollTolerance
@@ -425,10 +399,7 @@ export function usePopupGestures(
           drag.from - offset,
           drag.from,
           scale,
-          drag.samples.find(
-            (p) =>
-              release.time - p.time <= popupSpeedWindow && p.time < release.time
-          ),
+          drag.samples,
           release
         )
       )
@@ -444,7 +415,7 @@ export function usePopupGestures(
         expandableBounce,
         closeOnPullDown,
         pullSpeed: drag.flick
-          ? getPopupPullSpeed(drag.samples, release, scale)
+          ? getPopupReleaseSpeed('pull', drag.samples, release, scale)
           : 0,
       })
     }
@@ -460,12 +431,12 @@ export function usePopupGestures(
     } else expand(target > drag.base ? target : undefined)
     cancel()
   }
-  const hidden = !visible || (phase !== 'opening' && phase !== 'open')
+  const hidden = !visible || (status !== 'entering' && status !== 'entered')
   const panelHeight =
     touch.current?.kind === 'side' ? resting : Math.max(base, current)
   const transition =
-    !dragging && duration > 0
-      ? `transform ${duration}ms ease-out, height ${duration}ms ease-out`
+    !dragging && ms > 0
+      ? `transform ${ms}ms ease-out, height ${ms}ms ease-out`
       : 'none'
   const panel: CSSProperties = {
     ...style,
@@ -475,7 +446,7 @@ export function usePopupGestures(
     }),
     transform: `translateY(${hidden ? '100%' : length(panelHeight - current)})`,
     transition,
-    ...(!visible && phase === 'hidden' && { display: 'none' }),
+    ...(!visible && status === 'exited' && { display: 'none' }),
   }
   const accessory: CSSProperties = {
     bottom: '100%',
