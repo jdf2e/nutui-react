@@ -1,3 +1,10 @@
+# v3.0.24-cpp-beta.10
+
+`2026-12-18`
+
+- :sparkles: feat(popup): 右侧弹层打开时支持 title 标题栏
+- :bug: fix(popup): 修复右侧弹层覆盖状态栏问题
+
 # v3.0.24-cpp-beta.9
 
 `2026-12-17`
