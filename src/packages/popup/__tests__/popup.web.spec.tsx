@@ -26,11 +26,13 @@ function finish() {
   act(() => vi.runAllTimers())
 }
 
-function start(target: Element, pageX = 25, pageY = 550) {
+function start(target: Node, pageX = 25, pageY = 550) {
   const point = (x: number, y: number) => ({
     identifier: 1,
     pageX: x,
     pageY: y,
+    clientX: x,
+    clientY: y,
   })
   fireEvent.touchStart(target, { touches: [point(pageX, pageY)] })
   return {
@@ -79,6 +81,27 @@ test('swipe respects horizontal content, the starting half and cancel', () => {
   const side = start(title)
   side.move(200, 550)
   side.end(200, 550)
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
+
+test('touches on text respect the horizontal list and allow a title swipe', () => {
+  const onClose = vi.fn()
+  render(
+    <Popup {...sheet} closeOnSwipeRight onClose={onClose}>
+      <div style={{ overflowX: 'auto' }}>carousel</div>
+    </Popup>
+  )
+  finish()
+  const carousel = screen.getByText('carousel')
+  Object.defineProperty(carousel, 'scrollWidth', { value: 1000 })
+  const list = start(carousel.firstChild!)
+  expect(list.move(200, 550)).toBe(true)
+  list.end(200, 550)
+  expect(onClose).not.toHaveBeenCalled()
+
+  const title = start(screen.getByText('Title').firstChild!)
+  expect(title.move(200, 550)).toBe(false)
+  title.end(200, 550)
   expect(onClose).toHaveBeenCalledTimes(1)
 })
 
@@ -194,3 +217,22 @@ test.each([false, undefined, true])(
     expect(afterClose).toHaveBeenCalledTimes(1)
   }
 )
+
+test('keeps document scroll lock and handles a list that stops move bubbling', () => {
+  const onClose = vi.fn()
+  const { unmount } = render(
+    <Popup {...sheet} lockScroll closeOnSwipeRight onClose={onClose}>
+      <div>list</div>
+    </Popup>
+  )
+  finish()
+  expect(document.body).toHaveClass('nut-overflow-hidden')
+  const list = screen.getByText('list')
+  list.addEventListener('touchmove', (e) => e.stopPropagation())
+  const finger = start(list)
+  expect(finger.move(185, 551)).toBe(false)
+  finger.end(185, 551)
+  expect(onClose).toHaveBeenCalledTimes(1)
+  unmount()
+  expect(document.body).not.toHaveClass('nut-overflow-hidden')
+})

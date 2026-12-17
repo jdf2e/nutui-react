@@ -32,7 +32,7 @@ const Demo8 = () => {
           {Array.from({ length: 20 }, (_, i) => (
             <Cell key={i} title={`正文内容 ${i + 1}`} />
           ))}
-          <Cell title="已到底部，松手后再上滑可展开" />
+          <Cell title="已到底部，可上滑标题展开" />
         </div>
       </Popup>
     </>

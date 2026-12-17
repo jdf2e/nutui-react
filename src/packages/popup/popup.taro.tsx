@@ -10,7 +10,7 @@ import Taro, { nextTick } from '@tarojs/taro'
 import { createPortal } from 'react-dom'
 import classNames from 'classnames'
 import { Close } from '@nutui/icons-react-taro'
-import { Text, View } from '@tarojs/components'
+import { ScrollView, Text, View } from '@tarojs/components'
 import type { ITouchEvent, CommonEventFunction } from '@tarojs/components'
 import ConfigurableCSSTransition from '@/utils/taro/ConfigurableCSSTransition'
 import { useDuoLayout } from '@/hooks/taro/use-duo-layout'
@@ -23,100 +23,17 @@ import { TaroPopupProps } from '@/types'
 import { pxTransform } from '@/utils/taro/px-transform'
 import { useConfig } from '@/packages/configprovider/configprovider.taro'
 import { getWindowInfo } from '@/utils/taro/get-system-info'
-import { isPopupGestureEnabled } from './utils'
+import { useUuid } from '@/hooks/use-uuid'
+import type { PopupPosition } from '@/types'
 import {
-  DynamicResize,
-  hasDynamicScrollLayout,
-  readNativeViewport,
-  PopupNativePanel,
-} from './PopupNativePanel.taro'
-import { PopupWebPanel } from './PopupWebPanel.taro'
-import { PopupMiniPanel } from './PopupMiniPanel.taro'
-
-// H5 和小程序的状态栏不属于可用窗口。
-function readWindow(platform: 'h5' | 'mini') {
-  const { windowWidth, windowHeight } = getWindowInfo()
-  return {
-    width: windowWidth,
-    height: windowHeight,
-    ratio: 1,
-    safeTop: 0,
-    length: (px: number) => `${px}px`,
-    platform,
-  }
-}
-
-const web = {
-  host: 'h5',
-  Panel: PopupWebPanel,
-  readViewport: () => readWindow('h5'),
-} as const
-const mini = {
-  host: 'mini',
-  Panel: PopupMiniPanel,
-  readViewport: () => readWindow('mini'),
-} as const
-const dynamic = {
-  host: 'dynamic',
-  Panel: PopupNativePanel,
-  readViewport: () => readNativeViewport('dynamic'),
-  DynamicResize,
-  hasDynamicScrollLayout,
-} as const
-const harmony = {
-  host: 'harmony',
-  Panel: PopupNativePanel,
-  readViewport: () => readNativeViewport('harmony'),
-} as const
-
-// 原生包以实际宿主为准，未识别的宿主沿用普通 Popup。
-function nativePlatform(env: string) {
-  if (env === 'dynamic') return dynamic
-  if (/^(harmony|harmonyhybrid|jdharmony)$/.test(env)) return harmony
-}
-
-function runtimePlatform() {
-  const env = Taro.getEnv().toLowerCase()
-  if (env === 'web' || env === 'h5') return web
-  if (/^(mini|weapp|alipay|jd|swan|tt|qq|kwai|lark|xhs)$/.test(env)) return mini
-  return nativePlatform(env)
-}
-
-type PopupPlatform = NonNullable<ReturnType<typeof runtimePlatform>>
-
-// 直接比较编译常量，避免业务构建器沿中间变量推导平台。未注入目标时才根据宿主选择。
-export let popupPlatform: () => PopupPlatform | undefined
-let supportsNative = false
-if (process.env.TARO_ENV === 'h5') {
-  popupPlatform = () => web
-} else if (
-  process.env.TARO_ENV === 'weapp' ||
-  process.env.TARO_ENV === 'alipay' ||
-  process.env.TARO_ENV === 'jd' ||
-  process.env.TARO_ENV === 'tt' ||
-  process.env.TARO_ENV === 'swan' ||
-  process.env.TARO_ENV === 'qq' ||
-  process.env.TARO_ENV === 'kwai' ||
-  process.env.TARO_ENV === 'lark' ||
-  process.env.TARO_ENV === 'xhs'
-) {
-  popupPlatform = () => mini
-} else if (process.env.TARO_ENV === 'rn') {
-  popupPlatform = () => undefined
-} else {
-  supportsNative = true
-  if (
-    process.env.TARO_ENV === 'dynamic' ||
-    process.env.TARO_ENV === 'jdharmony_cpp' ||
-    process.env.TARO_ENV === 'jdharmony' ||
-    process.env.TARO_ENV === 'harmony' ||
-    process.env.TARO_ENV === 'harmony-hybrid'
-  ) {
-    popupPlatform = () => nativePlatform(Taro.getEnv().toLowerCase())
-  } else {
-    popupPlatform = runtimePlatform
-  }
-}
+  usePopupGestureMode,
+  usePopupGestures,
+  bindPopupWeb,
+  observePopupWeb,
+  heightConstraint,
+  popupScrollTolerance,
+} from './utils'
+import type { PopupGesturePanelProps } from './utils'
 
 const defaultProps: TaroPopupProps = {
   ...defaultOverlayProps,
@@ -148,6 +65,352 @@ const defaultProps: TaroPopupProps = {
 
 // 默认1000，参看variables
 const _zIndex = 1100
+const browser =
+  process.env.TARO_ENV === 'dynamic' ||
+  process.env.TARO_ENV === 'jdharmony_cpp' ||
+  process.env.TARO_ENV === 'weapp'
+    ? undefined
+    : { bindPopupWeb, observePopupWeb }
+
+type PopupPlatform = 'dynamic' | 'harmony' | 'mini' | 'h5'
+const miniEnv = /^(mini|weapp|alipay|jd|swan|tt|qq|kwai|lark|xhs)$/
+export function popupPlatform(): PopupPlatform | undefined {
+  const build = process.env.TARO_ENV
+  if (build === 'h5') return 'h5'
+  if (build === 'rn') return
+  if (build && miniEnv.test(build)) return 'mini'
+  const env = Taro.getEnv().toLowerCase()
+  if (env === 'dynamic') return 'dynamic'
+  if (/^(harmony|harmonyhybrid|jdharmony)$/.test(env)) return 'harmony'
+  if (
+    build &&
+    /^(dynamic|jdharmony_cpp|jdharmony|harmony|harmony-hybrid)$/.test(build)
+  )
+    return
+  if (env === 'h5' || env === 'web') return 'h5'
+  if (miniEnv.test(env)) return 'mini'
+}
+
+// H5 和小程序的状态栏不属于可用窗口。
+function readWindow() {
+  const { windowWidth, windowHeight } = getWindowInfo()
+  return {
+    width: windowWidth,
+    height: windowHeight,
+    ratio: 1,
+    safeTop: 0,
+    length: (px: number) => `${px}px`,
+  }
+}
+
+function readNativeViewport() {
+  // 原生宿主的手势坐标和布局 vp 通过 lengthScaleRatio 换算。
+  const {
+    windowWidth,
+    windowHeight,
+    safeArea,
+    lengthScaleRatio = 1,
+  } = Taro.getSystemInfoSync() as ReturnType<typeof Taro.getSystemInfoSync> & {
+    lengthScaleRatio?: number
+  }
+  const ratio =
+    Number.isFinite(lengthScaleRatio) && lengthScaleRatio > 0
+      ? lengthScaleRatio
+      : 1
+  return {
+    width: windowWidth,
+    height: windowHeight,
+    ratio,
+    safeTop:
+      safeArea && safeArea.bottom > safeArea.top
+        ? Math.max(0, Math.min(windowHeight, safeArea.top))
+        : 0,
+    length: (px: number) => `${px / ratio}vp`,
+  }
+}
+
+function DynamicResize({
+  onResize,
+}: {
+  onResize: (edge?: ReturnType<typeof readNativeViewport>) => void
+}) {
+  Taro.useResize?.(() => onResize(readNativeViewport()))
+  // 切到自定义 top 时停止监听，重新启用时不能沿用上次窗口尺寸。
+  useEffect(() => () => onResize(), [onResize])
+  return null
+}
+
+// 百分比高度的正文只能占用标题下方的剩余空间。
+function hasDynamicScrollLayout(
+  children: React.ReactNode,
+  height: React.CSSProperties['height'],
+  position: PopupPosition
+) {
+  return (
+    React.isValidElement<{ scrollY?: boolean }>(children) &&
+    children.type === ScrollView &&
+    children.props.scrollY &&
+    height !== 'auto' &&
+    (height != null || position !== 'top')
+  )
+}
+
+// 鸿蒙 ScrollView 注册触摸监听后才会向父节点冒泡。
+const bubbleTouch = () => {}
+
+function GesturePanel(
+  props: PopupGesturePanelProps & {
+    platform: PopupPlatform
+    panelRef: React.MutableRefObject<any>
+  }
+) {
+  const {
+    platform,
+    panelRef,
+    options,
+    visible,
+    header,
+    className,
+    ariaLabel,
+    style,
+  } = props
+  const {
+    children,
+    top,
+    title,
+    description,
+    left,
+    expandable,
+    closeOnPullDown,
+  } = options
+  const id = `nut-popup-gesture-${useUuid()}`
+  const read =
+    platform === 'dynamic' || platform === 'harmony'
+      ? readNativeViewport
+      : readWindow
+  const [viewport, setViewport] = useState(read)
+  Taro.useResize?.(() => setViewport(read()))
+  const { ratio, height: full, safeTop, length } = viewport
+  const web = platform === 'h5' && browser
+  const dynamic =
+    process.env.TARO_ENV !== 'weapp' &&
+    process.env.TARO_ENV !== 'h5' &&
+    platform === 'dynamic'
+  const gesture = usePopupGestures(props, viewport, nextTick)
+  const {
+    mounted,
+    panel,
+    accessory,
+    measure,
+    watch,
+    panelHeight,
+    start,
+    move,
+    end,
+    cancel,
+  } = gesture
+  const handlers = useRef(gesture)
+  handlers.current = gesture
+  const scrollTop = useRef<number>()
+  const scrollTimer = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => {
+    if (!visible) return
+    setViewport(read())
+    if (web) {
+      const node = document.getElementById(id)
+      if (node) return web.bindPopupWeb(node, handlers)
+    }
+  }, [visible, web, id, read])
+
+  const auto = heightConstraint(style.height, full, ratio) == null
+  const content = auto && children
+  const heading = auto && header
+  useEffect(() => {
+    if (!watch) return
+    if (web) {
+      const node = document.getElementById(id)
+      if (node) return web.observePopupWeb(node, measure)
+      return
+    }
+    // Dynamic 首帧的百分比布局尚未完成。尺寸明确时直接按窗口和样式求值。
+    if (
+      platform === 'dynamic' &&
+      !auto &&
+      !options.className &&
+      typeof style.height === 'string' &&
+      style.height.endsWith('%')
+    ) {
+      measure(0)
+      return
+    }
+    let active = true
+    nextTick(() => {
+      if (!active) return
+      const query = Taro.createSelectorQuery()
+      query.select(`#${id}`).boundingClientRect()
+      query.exec(([rect]) => {
+        if (!active || !rect?.height) return
+        measure(rect.height * ratio)
+      })
+    })
+    return () => {
+      active = false
+    }
+  }, [
+    watch,
+    web,
+    id,
+    ratio,
+    full,
+    platform,
+    style.height,
+    style.maxHeight,
+    style.minHeight,
+    className,
+    auto,
+    options.className,
+    content,
+    heading,
+    measure,
+  ])
+
+  const padding = Math.max(0, safeTop + panelHeight - full)
+  const handle =
+    !left &&
+    !description &&
+    !title &&
+    title !== 0 &&
+    (expandable || closeOnPullDown)
+  // 只观察直接子列表。正文惯性不会触发面板移动。
+  const list =
+    mounted &&
+    !web &&
+    React.isValidElement<React.ComponentProps<typeof ScrollView>>(children) &&
+    children.type === ScrollView &&
+    children.props.scrollY
+      ? children
+      : null
+  const listKey = list?.key
+  useEffect(() => {
+    return () => {
+      clearTimeout(scrollTimer.current)
+      scrollTimer.current = undefined
+      scrollTop.current = undefined
+    }
+  }, [listKey])
+  if (!mounted) return null
+  // 只在按下时读取，列表滚到顶部或惯性结束不会改变本次手势归属。
+  const atBodyTop = () =>
+    (scrollTop.current ?? Number(list?.props.scrollTop ?? 0)) <=
+    popupScrollTolerance
+  const events: React.ComponentProps<typeof View> = web
+    ? {}
+    : {
+        onTouchStart: (e) => start(e as ITouchEvent, { flick: atBodyTop() }),
+        onTouchMove: (e) => move(e as ITouchEvent),
+        onTouchEnd: (e) => end(e as ITouchEvent),
+        onTouchCancel: cancel,
+      }
+  const bodyStart: CommonEventFunction = (event) => {
+    event.stopPropagation()
+    const e = event as ITouchEvent
+    let down = atBodyTop()
+    let node = e.target as unknown as HTMLElement | null
+    while (node && node.id !== id) {
+      if (
+        /swiper/i.test(node.tagName) ||
+        String(node.getAttribute?.('scrollX')) === 'true'
+      ) {
+        cancel()
+        return
+      }
+      // 未监听的嵌套列表自己处理纵滑。
+      if (!list && String(node.getAttribute?.('scrollY')) === 'true')
+        down = false
+      node = node.parentElement || (node.parentNode as HTMLElement)
+    }
+    start(e, { body: true, down })
+  }
+  const body = list
+    ? React.cloneElement(list, {
+        ...(platform === 'harmony' && {
+          onTouchStart: list.props.onTouchStart || bubbleTouch,
+          onTouchMove: list.props.onTouchMove || bubbleTouch,
+          onTouchEnd: list.props.onTouchEnd || bubbleTouch,
+          onTouchCancel: list.props.onTouchCancel || bubbleTouch,
+        }),
+        // 判向前保留原生滚动。Dynamic 侧滑引起的面板平移也可能被列表当成纵滑。
+        ...((gesture.pullingBody || (dynamic && gesture.swiping)) && {
+          scrollY: false,
+          className: classNames(
+            'nut-popup-gesture-scroll',
+            list.props.className
+          ),
+        }),
+        onScroll: (e) => {
+          scrollTop.current = e.detail.scrollTop
+          // 微信可能省略回顶的最后一帧。滚动停稳后只校准当前列表，供下次按下使用。
+          if (process.env.TARO_ENV === 'weapp') {
+            clearTimeout(scrollTimer.current)
+            scrollTimer.current = undefined
+            if (!atBodyTop()) {
+              const target = e.currentTarget.id
+              const timer = setTimeout(() => {
+                const query = Taro.createSelectorQuery()
+                query.select(`#${target}`).scrollOffset()
+                query.exec(([rect]) => {
+                  if (scrollTimer.current === timer && rect)
+                    scrollTop.current = rect.scrollTop
+                })
+              }, 64)
+              scrollTimer.current = timer
+            }
+          }
+          list.props.onScroll?.(e)
+        },
+      })
+    : children
+  return (
+    <View
+      id={id}
+      ref={panelRef}
+      ariaRole="dialog"
+      ariaLabel={ariaLabel}
+      className={`${className} nut-popup-gesture-panel`}
+      style={{ ...panel, ...(padding > 0 && { paddingTop: length(padding) }) }}
+      onClick={options.onClick}
+      catchMove={platform === 'mini' && options.lockScroll}
+      {...(dynamic &&
+        auto &&
+        watch && {
+          // onLayout 与触摸坐标同单位，只有 SelectorQuery 的 vp 需要换算。
+          onLayout: (event: { detail: { height: number } }) =>
+            measure(event.detail.height),
+        })}
+      {...events}
+    >
+      {top && (
+        <View className="nut-popup-bottom-top" style={accessory}>
+          {top}
+        </View>
+      )}
+      <View className="nut-popup-gesture-header">
+        {handle && (
+          <View className="nut-popup-grip">
+            <View className="nut-popup-grip-bar" />
+          </View>
+        )}
+        {header}
+      </View>
+      <View
+        className="nut-popup-gesture-body"
+        onTouchStart={web ? undefined : bodyStart}
+      >
+        {body}
+      </View>
+    </View>
+  )
+}
 
 export const Popup: FunctionComponent<
   Partial<TaroPopupProps> &
@@ -202,18 +465,18 @@ export const Popup: FunctionComponent<
     animated,
   } = options
   const adapter = popupPlatform()
-  const native =
-    supportsNative &&
-    (adapter?.host === 'dynamic' || adapter?.host === 'harmony')
-  const gesturePlatform = isPopupGestureEnabled(options) ? adapter : undefined
+  const native = adapter === 'dynamic' || adapter === 'harmony'
   const { locale } = useConfig()
   const transitionDuration = animated ? Number(duration) : 0
 
   const [index, setIndex] = useState(zIndex || _zIndex)
   const [innerVisible, setInnerVisible] = useState(visible)
+  const gesturePlatform = usePopupGestureMode(options, innerVisible)
+    ? adapter
+    : undefined
 
   const nodeRef = useLockScrollTaro(
-    innerVisible && lockScroll && !gesturePlatform
+    innerVisible && lockScroll
   ) as React.MutableRefObject<any>
   const topNodeRef = useRef<HTMLDivElement | null>(null)
   const rootRect = useRef<any>(null)
@@ -257,14 +520,13 @@ export const Popup: FunctionComponent<
 
   const contentZIndex = (Number(index) || _zIndex) + 1
   const dynamicEdge =
-    supportsNative &&
-    adapter?.host === 'dynamic' &&
+    adapter === 'dynamic' &&
     (position === 'top' || position === 'left' || position === 'right')
   const autoEdge = dynamicEdge && style?.top == null
-  const [edge, setEdge] = useState<ReturnType<PopupPlatform['readViewport']>>()
+  const [edge, setEdge] = useState<ReturnType<typeof readNativeViewport>>()
   const popStyles = useMemo(() => {
     // 退场时保留安全区，避免动画结束前跳到屏幕顶端。
-    const inset = autoEdge && (edge ?? adapter.readViewport())
+    const inset = autoEdge && (edge ?? readNativeViewport())
     return {
       ...(Number.isFinite(transitionDuration) &&
         transitionDuration >= 0 &&
@@ -286,7 +548,6 @@ export const Popup: FunctionComponent<
   }, [
     transitionDuration,
     autoEdge,
-    adapter,
     edge,
     contentZIndex,
     minHeight,
@@ -549,24 +810,11 @@ export const Popup: FunctionComponent<
     [position, resizable, minHeight, onTouchEnd, nodeRef]
   )
 
-  // 自定义遮罩可能只覆盖部分区域，全屏容器会拦截遮罩外的点击。
-  const modal =
-    !!gesturePlatform &&
-    native &&
-    overlay &&
-    overlayProps?.visible !== false &&
-    !overlayClassName &&
-    !overlayProps?.className &&
-    !(duoLayout.enabled && duoOverlayScope === 'base') &&
-    Object.keys(overlayStyles).length === 0
   const mask = overlay ? (
     <Overlay
       {...overlayProps}
       zIndex={index}
       style={{
-        ...(modal
-          ? { position: 'absolute' as const, pointerEvents: 'auto' as const }
-          : {}),
         ...overlayStyles,
         ...(duoLayout.enabled && duoOverlayScope === 'base'
           ? duoLayout.baseMaskStyle
@@ -575,7 +823,7 @@ export const Popup: FunctionComponent<
       className={overlayClassName}
       visible={innerVisible}
       closeOnOverlayClick={closeOnOverlayClick}
-      lockScroll={lockScroll && !modal}
+      lockScroll={lockScroll}
       duration={transitionDuration}
       onClick={handleOverlayClick}
     />
@@ -586,8 +834,9 @@ export const Popup: FunctionComponent<
   const renderPop = () => {
     if (gesturePlatform) {
       return (
-        <gesturePlatform.Panel
-          key={gesturePlatform.host}
+        <GesturePanel
+          platform={gesturePlatform}
+          panelRef={nodeRef}
           options={options}
           ariaLabel={dialogLabel}
           visible={!!innerVisible}
@@ -596,17 +845,13 @@ export const Popup: FunctionComponent<
           duration={transitionDuration}
           onClose={close}
           header={header}
-          readViewport={gesturePlatform.readViewport}
-          mask={modal ? mask : undefined}
-          maskZIndex={index}
-          onMaskClick={closeOnOverlayClick ? handleOverlayClick : undefined}
         />
       )
     }
 
     const scrollLayout =
       dynamicEdge &&
-      adapter.hasDynamicScrollLayout(children, popStyles.height, position)
+      hasDynamicScrollLayout(children, popStyles.height, position)
     return (
       <ConfigurableCSSTransition
         nodeRef={nodeRef}
@@ -650,8 +895,8 @@ export const Popup: FunctionComponent<
 
   const node = (
     <>
-      {autoEdge && <adapter.DynamicResize onResize={setEdge} />}
-      {!modal && mask}
+      {autoEdge && <DynamicResize onResize={setEdge} />}
+      {mask}
       {renderPop()}
     </>
   )

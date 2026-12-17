@@ -16,8 +16,13 @@ import { defaultOverlayProps } from '@/packages/overlay/overlay'
 import Overlay from '@/packages/overlay'
 import { useLockScroll } from '@/hooks/use-lock-scroll'
 import type { WebPopupProps } from '@/types'
-import { isPopupGestureEnabled } from './utils'
-import { PopupWebPanel } from './PopupWebPanel'
+import {
+  usePopupGestureMode,
+  bindPopupWeb,
+  observePopupWeb,
+  usePopupGestures,
+} from './utils'
+import type { PopupGesturePanelProps } from './utils'
 import { useConfig } from '@/packages/configprovider'
 
 const defaultProps: WebPopupProps = {
@@ -48,6 +53,71 @@ const defaultProps: WebPopupProps = {
 
 // 默认1000，参看variables
 const _zIndex = 1100
+
+function readWindow() {
+  return {
+    width: typeof window === 'undefined' ? 0 : window.innerWidth,
+    height: typeof window === 'undefined' ? 0 : window.innerHeight,
+    length: (px: number) => `${px}px`,
+  }
+}
+
+function GesturePanel(
+  props: PopupGesturePanelProps & { panelRef: React.RefObject<HTMLDivElement> }
+) {
+  const { panelRef, options, header, className, ariaLabel, visible } = props
+  const [viewport, setViewport] = useState(readWindow)
+  useEffect(() => {
+    if (!visible) return
+    const resize = () => setViewport(readWindow())
+    resize()
+    window.addEventListener('resize', resize)
+    return () => window.removeEventListener('resize', resize)
+  }, [visible])
+  const gesture = usePopupGestures(props, viewport, (run) =>
+    requestAnimationFrame(run)
+  )
+  const { mounted, panel, accessory, watch, measure } = gesture
+  const handlers = useRef(gesture)
+  handlers.current = gesture
+  useEffect(() => {
+    if (visible && panelRef.current)
+      return bindPopupWeb(panelRef.current, handlers)
+  }, [visible, panelRef])
+  useEffect(() => {
+    if (watch && panelRef.current)
+      return observePopupWeb(panelRef.current, measure)
+  }, [watch, panelRef, measure, options.children, header])
+  if (!mounted) return null
+  return (
+    <div
+      role="dialog"
+      aria-label={ariaLabel}
+      ref={panelRef}
+      className={`${className} nut-popup-gesture-panel`}
+      style={panel}
+      onClick={options.onClick}
+    >
+      {options.top && (
+        <div className="nut-popup-bottom-top" style={accessory}>
+          {options.top}
+        </div>
+      )}
+      <div className="nut-popup-gesture-header">
+        {!options.title &&
+          !options.left &&
+          !options.description &&
+          (options.expandable || options.closeOnPullDown) && (
+            <div className="nut-popup-grip">
+              <div className="nut-popup-grip-bar" />
+            </div>
+          )}
+        {header}
+      </div>
+      <div className="nut-popup-gesture-body">{options.children}</div>
+    </div>
+  )
+}
 
 export const Popup: FunctionComponent<
   Partial<WebPopupProps> &
@@ -102,6 +172,7 @@ export const Popup: FunctionComponent<
   let innerIndex = zIndex || _zIndex
   const [index, setIndex] = useState(innerIndex)
   const [innerVisible, setInnerVisible] = useState(visible)
+  const gestureMode = usePopupGestureMode(options, innerVisible)
   const [showChildren, setShowChildren] = useState(true)
   const [transitionName, setTransitionName] = useState('')
 
@@ -167,18 +238,28 @@ export const Popup: FunctionComponent<
     onOpen && onOpen()
   }
 
-  useEffect(() => {
-    if (topNodeRef.current && nodeRef.current) {
-      topNodeRef.current.style.bottom = `${nodeRef.current?.clientHeight}px`
-    }
-  }, [innerVisible])
-
   const close = () => {
     if (innerVisible) {
       setInnerVisible(false)
       onClose && onClose()
     }
   }
+
+  useEffect(() => {
+    if (topNodeRef.current && nodeRef.current) {
+      topNodeRef.current.style.bottom = `${nodeRef.current?.clientHeight}px`
+    }
+  }, [innerVisible])
+
+  useEffect(() => {
+    visible ? open() : close()
+    // 只同步受控显隐。open 和 close 每次渲染都会重建，依赖它们会重复触发 onOpen。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible])
+
+  useEffect(() => {
+    setTransitionName(transition || `${classPrefix}-slide-${position}`)
+  }, [position, transition])
 
   const handleOverlayClick = (e: React.MouseEvent<Element, MouseEvent>) => {
     e.stopPropagation()
@@ -189,6 +270,59 @@ export const Popup: FunctionComponent<
 
   const handleCloseIconClick = (e: React.MouseEvent | React.KeyboardEvent) => {
     onCloseIconClick(e) && close()
+  }
+
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    if (position !== 'bottom' || !resizable || !nodeRef.current) return
+    // 开始touch，记录下touch的pageY，用以判断是向上滑动还是向下滑动
+    touchStartRef.current = event.touches[0].pageY
+    // 标记开始滑动
+    isTouching.current = true
+    // 标记当前popup的高度
+    heightRef.current = nodeRef.current?.offsetHeight || 0
+    if (!defaultHeightRef.current) defaultHeightRef.current = heightRef.current
+    onTouchStart?.(heightRef.current, event)
+  }
+
+  const handleTouchMove = (event: TouchEvent<HTMLDivElement>) => {
+    if (position !== 'bottom' || !resizable || !nodeRef.current) return
+    event.stopPropagation()
+
+    // move过程中，当前的pageY 与 start值比较
+    touchMoveDistanceRef.current =
+      event.touches[0].pageY - touchStartRef.current
+
+    const min =
+      typeof minHeight === 'number'
+        ? minHeight
+        : parseInt(String(minHeight || 0), 10) || 0
+    const currentHeight = Math.max(
+      min,
+      heightRef.current - touchMoveDistanceRef.current
+    )
+
+    nodeRef.current.style.height = `${currentHeight}px`
+    // 向下滑动
+    if (touchMoveDistanceRef.current > 0) {
+      onTouchMove?.(currentHeight, event, 'down')
+    } else {
+      // 向上滑动
+      onTouchMove?.(currentHeight, event, 'up')
+    }
+  }
+
+  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
+    if (position !== 'bottom' || !resizable || !nodeRef.current) return
+    isTouching.current = false
+    const min =
+      typeof minHeight === 'number'
+        ? minHeight
+        : parseInt(String(minHeight || 0), 10) || 0
+    const currentHeight = Math.max(
+      min,
+      heightRef.current - touchMoveDistanceRef.current
+    )
+    onTouchEnd?.(currentHeight, event)
   }
 
   const renderCloseIcon = () => {
@@ -260,63 +394,10 @@ export const Popup: FunctionComponent<
     }
   }
 
-  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
-    if (position !== 'bottom' || !resizable || !nodeRef.current) return
-    // 开始touch，记录下touch的pageY，用以判断是向上滑动还是向下滑动
-    touchStartRef.current = event.touches[0].pageY
-    // 标记开始滑动
-    isTouching.current = true
-    // 标记当前popup的高度
-    heightRef.current = nodeRef.current?.offsetHeight || 0
-    if (!defaultHeightRef.current) defaultHeightRef.current = heightRef.current
-    onTouchStart?.(heightRef.current, event)
-  }
-
-  const handleTouchMove = (event: TouchEvent<HTMLDivElement>) => {
-    if (position !== 'bottom' || !resizable || !nodeRef.current) return
-    event.stopPropagation()
-
-    // move过程中，当前的pageY 与 start值比较
-    touchMoveDistanceRef.current =
-      event.touches[0].pageY - touchStartRef.current
-
-    const min =
-      typeof minHeight === 'number'
-        ? minHeight
-        : parseInt(String(minHeight || 0), 10) || 0
-    const currentHeight = Math.max(
-      min,
-      heightRef.current - touchMoveDistanceRef.current
-    )
-
-    nodeRef.current.style.height = `${currentHeight}px`
-    // 向下滑动
-    if (touchMoveDistanceRef.current > 0) {
-      onTouchMove?.(currentHeight, event, 'down')
-    } else {
-      // 向上滑动
-      onTouchMove?.(currentHeight, event, 'up')
-    }
-  }
-
-  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
-    if (position !== 'bottom' || !resizable || !nodeRef.current) return
-    isTouching.current = false
-    const min =
-      typeof minHeight === 'number'
-        ? minHeight
-        : parseInt(String(minHeight || 0), 10) || 0
-    const currentHeight = Math.max(
-      min,
-      heightRef.current - touchMoveDistanceRef.current
-    )
-    onTouchEnd?.(currentHeight, event)
-  }
-
   const renderPop = () => {
-    if (isPopupGestureEnabled(options)) {
+    if (gestureMode) {
       return (
-        <PopupWebPanel
+        <GesturePanel
           options={options}
           panelRef={nodeRef}
           visible={!!innerVisible}
@@ -386,14 +467,6 @@ export const Popup: FunctionComponent<
       </>
     )
   }
-
-  useEffect(() => {
-    visible ? open() : close()
-  }, [visible])
-
-  useEffect(() => {
-    setTransitionName(transition || `${classPrefix}-slide-${position}`)
-  }, [position, transition])
 
   const resolveContainer = (getContainer: any) =>
     (typeof getContainer === 'function' ? getContainer() : getContainer) ||

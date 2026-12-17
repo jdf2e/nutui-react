@@ -80,7 +80,7 @@ import { Popup } from '@nutui/nutui-react-taro'
 
 ### 底部弹层手势示例
 
-上滑标题展开弹层，下拉回到初始高度。长正文滚到底部后，松手再上滑也能展开。将 `expandableBounce` 设为 `false` 可停在松手高度。示例还演示了如何拦截手势关闭，同时保留遮罩和关闭图标。可以在横向列表内右滑，确认弹层保持打开。
+上滑标题展开弹层，下拉回到初始高度。没有标题栏时，拖动面板顶部的短横条。将 `expandableBounce` 设为 `false` 可停在松手高度。示例还演示了如何拦截手势关闭，同时保留遮罩和关闭图标。
 
 :::demo
 
@@ -143,47 +143,47 @@ import { Popup } from '@nutui/nutui-react-taro'
 手势适用于 Taro H5、小程序、Dynamic 和鸿蒙的 `position="bottom"` 弹层。开启 `resizable` 或配置自定义 `transition` 时沿用原来的弹层实现。未传对应的关闭拦截回调时，手势达标即可关闭。传入回调后，只有明确返回 `true` 才会关闭，返回 `false` 或没有返回值时面板回弹。
 
 - 在面板内从屏幕左半区（不含中线）起手向右滑动，水平偏角不超过 30°，移动 10 设计像素后开始跟手。松手时，有效右滑距离（手指水平向右位移扣除 10 设计像素）达到当前停靠高度的 30%，或末段右滑速度达到每秒 500 设计像素且方向符合要求，即可请求关闭。Popup 不拦截页面返回，iOS 屏幕边缘的返回手势由宿主处理。
-- 从初始高度下拉，松手时面板实际下移达到初始高度的 30%，或正文在按下时已位于顶部、面板下移至少 10 设计像素且离手时向下速度达到每秒 500 设计像素，即可请求关闭。从正文中间开始下拉时，只有面板实际下移的距离计入关闭阈值，回到顶部的速度不触发快甩关闭。
-- 开启 `expandable` 后，上滑达到 64 设计像素时松手展开，关闭吸附则保留松手高度。从高于初始高度的位置下拉达到 64 设计像素时，松手先恢复初始高度，再次下拉才可关闭。关闭吸附且停留高度与初始高度相差不足 64 设计像素时，拖回初始高度即可复位。
+- 从初始高度下拉，松手时面板下移达到初始高度的 30%，或正文位于顶部、下移至少 10 设计像素且离手速度达到每秒 500 设计像素，即可请求关闭。
+- 上滑达到 64 设计像素后松手展开。设为 `expandableBounce={false}` 时停在松手高度。展开后下拉 64 设计像素先恢复初始高度，再次下拉才可关闭。距离目标不足 64 设计像素时，拖到目标位置即可。设计像素按 375 宽度等比换算。
 
-#### H5 和小程序
+#### 正文滚动与操作区域
 
-H5 和小程序使用纵向 `ScrollView` 时，给弹层设置明确高度，正文设置 `scrollY` 和 `height: '100%'`。标题占用的空间会自动扣除。将列表直接放入 Popup，或仅用 `View`、`Fragment` 包裹，方便 Popup 获取滚动位置。H5 还可识别普通的 `overflow-y: auto` 容器。正文滑到边界后先松手，再在底部上滑展开或在顶部下拉收起。同一手势内反向滑动仍由原容器处理。
-
-小程序中，右滑和下拉关闭的距离阈值默认为当前停靠高度的 30%。如果本次手势起手时发起的测量在松手前返回有效的面板高度，则按实测高度的 30% 判断，已开始的拖动不会改变位移起点。
-
-横向 `ScrollView` 和横向 `Swiper` 内的右滑优先交给控件。嵌在纵向正文中时，仍可从该区域上下滑动正文。H5 还会识别实际存在横向溢出的 `overflow-x: auto` 或 `scroll` 容器。
-
-小程序开启 `expandable` 且宿主未返回 `scrollHeight` 时，Popup 会在纵向 `ScrollView` 末尾添加一个高度为 0 的 `View`，用于判断首次滚动前的内容是否已到底。列表项样式如依赖 `:last-child`，请改用显式的类名标识最后一项。
+- 在标题栏上拖动面板。开启纵向手势且没有标题栏时，顶部显示拖动条。短正文或按下时已在顶部的正文也可直接下拉。若本次滑动途中才到顶，需松手后重新下拉。上滑展开请拖动标题栏或拖动条，Taro H5 还支持在正文到底后松手再上滑。
+- 长正文请给弹层设置高度，直接放入开启 `scrollY` 的 `ScrollView`，高度设为 `100%`。Popup 不修改 `nestedScroll`、`scrollForward` 或 `scrollBackward`。正文惯性不会拉动面板。
+- 正文下拉和标题快甩依据按下时的滚动位置判断。小程序和原生端只监听直接子列表。自定义组件内部和多层列表的滚动位置不保证可识别。
+- 可识别的横向列表和轮播优先处理横滑。自定义横向手势如有冲突，可关闭 `closeOnSwipeRight`。小程序和原生端从正文下拉面板时会暂停直接子列表的纵向滚动，松手或取消后恢复。Dynamic 在确认右滑后也会暂停列表滚动。
 
 ```tsx
-<Popup
-  visible={visible}
-  position="bottom"
-  title="配送与服务"
-  style={{ height: '70%' }}
-  closeOnSwipeRight
-  expandable
-  closeOnPullDown
-  onClose={() => setVisible(false)}
->
-  <ScrollView scrollY style={{ height: '100%' }}>
-    {content}
-  </ScrollView>
-</Popup>
+import React, { useState } from 'react'
+import { ScrollView } from '@tarojs/components'
+import { Cell, Popup } from '@nutui/nutui-react-taro'
+
+export default function DeliveryPopup() {
+  const [visible, setVisible] = useState(false)
+
+  return (
+    <>
+      <Cell title="查看配送与服务" onClick={() => setVisible(true)} />
+      <Popup
+        visible={visible}
+        position="bottom"
+        title="配送与服务"
+        style={{ height: '70%' }}
+        closeOnSwipeRight
+        expandable
+        closeOnPullDown
+        onClose={() => setVisible(false)}
+      >
+        <ScrollView scrollY style={{ height: '100%' }}>
+          {Array.from({ length: 20 }, (_, i) => (
+            <Cell key={i} title={`配送说明 ${i + 1}`} />
+          ))}
+        </ScrollView>
+      </Popup>
+    </>
+  )
+}
 ```
-
-#### Dynamic 和鸿蒙
-
-将纵向 `ScrollView` 直接放入 Popup，或仅用 `View`、`Fragment` 包裹，并开启 `scrollY` 和 `nestedScroll`。自定义组件内部的列表自行管理滚动。
-
-开启 `expandable` 或 `closeOnPullDown` 后，正文下滑默认使用 `scrollBackward="selfFirst"`，上滑默认使用 `scrollForward="parentFirst"`。两个方向可独立设置，显式配置优先。例如，上滑设为 `selfFirst` 后，反向上滑时正文优先滚动，面板不再保证先复位。鸿蒙仅在按住当前列表时启用下滑交接，松手或取消后临时使用 `selfOnly`，避免正文惯性传给面板。
-
-- 从开启 `scrollX` 的 `ScrollView`（含双向滚动）或 `Swiper` 内起手时，本次横滑由内部组件处理。即使内容已在最左端，或手指滑出该区域，也不会触发右滑关闭。松手后可从标题或普通正文重新起手右滑关闭。
-- **下拉和反向**　默认配置下，正文回到顶部后，继续下拉即可带动面板，无需松手。此时反向上滑，面板先回到本次按下时的停靠高度，剩余位移交给正文。正文已经在顶部时，第一次下拉就能带动面板。`scrollBackward="selfOnly"` 禁用正文下拉交接。
-- **上滑展开**　正文滚到底部后，松手再上滑才可触发展开。同一次触摸中到达底部再反向，仍可滚动正文。`scrollForward="selfOnly"` 禁用从正文上滑展开。
-
-iOS 下 Popup 会关闭外层容器以及可直接访问的正文 `ScrollView` 的边界回弹。自定义组件内部的 `ScrollView` 可自行设置 `bounces={false}`。
 
 ## 主题定制
 
