@@ -659,20 +659,6 @@ $popup-dismiss-size: $popup-icon-size !default;
   flex-direction: column;
 }
 
-.nut-popup-grip {
-  height: 44px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.nut-popup-grip-bar {
-  width: 36px;
-  height: 4px;
-  border-radius: 2px;
-  background-color: #ccc;
-}
-
 .nut-popup-gesture-header {
   position: relative;
   width: 100%;

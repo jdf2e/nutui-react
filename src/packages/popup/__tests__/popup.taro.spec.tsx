@@ -1160,17 +1160,25 @@ describe('Popup Taro Component & Duo Adaptation', () => {
           expect(onClose).toHaveBeenCalledTimes(1)
         }
       )
+      test('keeps a custom header flush with the top and allows pulling down', () => {
+        const { panel, update, onClose } = openTouchPanel()
+        update({}, <View id="custom-header">优惠</View>)
+        expect(panel.firstElementChild).toHaveClass('nut-popup-gesture-body')
+        drag(panel.querySelector('#custom-header')!, 140)
+        expect(onClose).toHaveBeenCalledTimes(1)
+      })
       test('free height, cancel, leave top and disable expansion', () => {
         const { panel, update, onClose } = openTouchPanel({
           expandable: true,
           expandableBounce: false,
+          title: '标题',
         })
-        const handle = panel.querySelector('.nut-popup-grip')!
-        drag(handle, -70)
+        const header = panel.querySelector('.nut-popup-title')!
+        drag(header, -70)
         expect(panel.dataset.height).toMatch(/^470(vp|px)$/)
-        pullEvent(handle, 'touchStart', 0, 100)
-        pullEvent(handle, 'touchMove', 200, 600)
-        fireEvent.touchCancel(handle)
+        pullEvent(header, 'touchStart', 0, 100)
+        pullEvent(header, 'touchMove', 200, 600)
+        fireEvent.touchCancel(header)
         expect(panel.dataset.height).toMatch(/^470(vp|px)$/)
         update({ expandable: false })
         expect(panel.dataset.height).toBe('50%')

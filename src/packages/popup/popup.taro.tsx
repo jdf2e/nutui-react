@@ -264,15 +264,7 @@ function GesturePanel(
     ariaLabel,
     style,
   } = props
-  const {
-    children,
-    top,
-    title,
-    description,
-    left,
-    expandable,
-    closeOnPullDown,
-  } = options
+  const { children, top } = options
   const id = `nut-popup-gesture-${useUuid()}`
   const dynamic = adapters.device && platform === 'dynamic'
   const harmony = adapters.device && platform === 'harmony'
@@ -353,12 +345,6 @@ function GesturePanel(
   ])
 
   const padding = Math.max(0, safeTop + panelHeight - full)
-  const handle =
-    !left &&
-    !description &&
-    !title &&
-    title !== 0 &&
-    (expandable || closeOnPullDown)
   // 只观察直接子列表。正文惯性不会触发面板移动。
   const list =
     process.env.TARO_ENV !== 'h5' &&
@@ -464,14 +450,7 @@ function GesturePanel(
           {top}
         </View>
       )}
-      <View className="nut-popup-gesture-header">
-        {handle && (
-          <View className="nut-popup-grip">
-            <View className="nut-popup-grip-bar" />
-          </View>
-        )}
-        {header}
-      </View>
+      {header && <View className="nut-popup-gesture-header">{header}</View>}
       <View className="nut-popup-gesture-body" onTouchStart={bodyStart}>
         {body}
       </View>
@@ -963,8 +942,8 @@ export const Popup: FunctionComponent<
 
     const scrollLayout = Boolean(
       native &&
-        edgePosition &&
-        adapters.device?.scrollLayout(children, popStyles.height, position)
+      edgePosition &&
+      adapters.device?.scrollLayout(children, popStyles.height, position)
     )
     return (
       <ConfigurableCSSTransition

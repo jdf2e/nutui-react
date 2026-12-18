@@ -103,17 +103,7 @@ function GesturePanel(
           {options.top}
         </div>
       )}
-      <div className="nut-popup-gesture-header">
-        {!options.title &&
-          !options.left &&
-          !options.description &&
-          (options.expandable || options.closeOnPullDown) && (
-            <div className="nut-popup-grip">
-              <div className="nut-popup-grip-bar" />
-            </div>
-          )}
-        {header}
-      </div>
+      {header && <div className="nut-popup-gesture-header">{header}</div>}
       <div className="nut-popup-gesture-body">{options.children}</div>
     </div>
   )
