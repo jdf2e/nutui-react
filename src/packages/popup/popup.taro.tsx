@@ -88,7 +88,6 @@ const device = {
   read: readNativeViewport,
   Resize: DynamicResize,
   scrollLayout: hasDynamicScrollLayout,
-  bubble: harmonyTouchEvents,
   // onLayout 与触摸坐标同单位，只有 SelectorQuery 的 vp 需要换算。
   layout: (measure: (height: number) => void) => ({
     onLayout: (event: { detail: { height: number } }) =>
@@ -161,6 +160,8 @@ function readNativeViewport() {
     windowWidth,
     windowHeight,
     safeArea,
+    statusBarHeight,
+    platform,
     lengthScaleRatio = 1,
   } = Taro.getSystemInfoSync() as ReturnType<typeof Taro.getSystemInfoSync> & {
     lengthScaleRatio?: number
@@ -169,14 +170,33 @@ function readNativeViewport() {
     Number.isFinite(lengthScaleRatio) && lengthScaleRatio > 0
       ? lengthScaleRatio
       : 1
+  const hasValidSafeArea = Boolean(safeArea && safeArea.bottom > safeArea.top)
+  let safeTop = 0
+  if (hasValidSafeArea) {
+    safeTop = Math.max(0, Math.min(windowHeight, safeArea!.top))
+  } else if (
+    typeof statusBarHeight === 'number' &&
+    Number.isFinite(statusBarHeight) &&
+    statusBarHeight > 0
+  ) {
+    safeTop = Math.max(0, Math.min(windowHeight, statusBarHeight))
+  }
+  const safeRight =
+    safeArea &&
+    typeof safeArea.left === 'number' &&
+    typeof safeArea.right === 'number' &&
+    safeArea.right > safeArea.left &&
+    typeof windowWidth === 'number' &&
+    windowWidth > 0
+      ? Math.max(0, Math.min(windowWidth, windowWidth - safeArea.right))
+      : 0
   return {
     width: windowWidth,
     height: windowHeight,
     ratio,
-    safeTop:
-      safeArea && safeArea.bottom > safeArea.top
-        ? Math.max(0, Math.min(windowHeight, safeArea.top))
-        : 0,
+    safeTop,
+    safeRight,
+    android: platform === 'android',
     length: (px: number) => `${px / ratio}vp`,
   }
 }
@@ -207,15 +227,43 @@ function hasDynamicScrollLayout(
   )
 }
 
-// 鸿蒙 ScrollView 注册触摸监听后才会向父节点冒泡。
-function bubbleTouch() {}
+function findScrollViews(body: HTMLElement | null) {
+  if (!body) return
+  let vertical: HTMLElement | undefined
+  let horizontal: HTMLElement | undefined
+  const stack = [body]
+  while (stack.length) {
+    const node = stack.pop()!
+    if (/^scroll-?view$/i.test(node.tagName)) {
+      const y = node.getAttribute('scrollY') || node.getAttribute('scroll-y')
+      const x = node.getAttribute('scrollX') || node.getAttribute('scroll-x')
+      if (!vertical && String(y) === 'true') vertical = node
+      if (!horizontal && String(x) === 'true') horizontal = node
+      if (vertical && horizontal) break
+    }
+    const children = node.childNodes ?? []
+    for (let i = children.length - 1; i >= 0; i--) {
+      stack.push(children[i] as HTMLElement)
+    }
+  }
+  return { vertical, horizontal }
+}
 
-function harmonyTouchEvents(props: React.ComponentProps<typeof ScrollView>) {
-  return {
-    onTouchStart: props.onTouchStart || bubbleTouch,
-    onTouchMove: props.onTouchMove || bubbleTouch,
-    onTouchEnd: props.onTouchEnd || bubbleTouch,
-    onTouchCancel: props.onTouchCancel || bubbleTouch,
+// Dynamic 节点支持布尔属性。只对已经开启纵滚的列表调用，恢复时也写入布尔值。
+function pauseVerticalScroll(node: HTMLElement) {
+  const list = node as HTMLElement & {
+    setAttribute(name: string, value: boolean): void
+  }
+  const key =
+    String(list.getAttribute('scrollY')) === 'true' ? 'scrollY' : 'scroll-y'
+  // Dynamic 节点不一定提供 classList，沿用业务节点的属性名和原有样式。
+  const attr = list.getAttribute('className') != null ? 'className' : 'class'
+  const original = list.getAttribute(attr) || ''
+  list.setAttribute(attr, classNames('nut-popup-gesture-scroll', original))
+  list.setAttribute(key, false)
+  return () => {
+    list.setAttribute(key, true)
+    list.setAttribute(attr, original)
   }
 }
 
@@ -245,24 +293,30 @@ function GesturePanel(
     ariaLabel,
     style,
   } = props
-  const {
-    children,
-    top,
-    title,
-    description,
-    left,
-    expandable,
-    closeOnPullDown,
-  } = options
+  const { children, top } = options
   const id = `nut-popup-gesture-${useUuid()}`
   const dynamic = adapters.device && platform === 'dynamic'
-  const harmony = adapters.device && platform === 'harmony'
+  const native = dynamic || platform === 'harmony' ? adapters.device : undefined
+  const mini = process.env.TARO_ENV !== 'h5' && platform === 'mini'
   const web = platform === 'h5' && adapters.browser
-  const read = dynamic || harmony ? adapters.device.read : readWindow
+  const read = native?.read ?? readWindow
   const [viewport, setViewport] = useState(read)
   Taro.useResize?.(() => setViewport(read()))
   const { ratio, height: full, safeTop, length } = viewport
-  const gesture = usePopupGestures(props, viewport, nextTick, taroGesture)
+  const scrollViews = useRef<ReturnType<typeof findScrollViews>>()
+  const android = dynamic && 'android' in viewport && viewport.android
+  const gesture = usePopupGestures(
+    props,
+    viewport,
+    nextTick,
+    taroGesture,
+    android
+      ? () => {
+          const list = scrollViews.current?.vertical
+          return list && pauseVerticalScroll(list)
+        }
+      : undefined
+  )
   const {
     mounted,
     panel,
@@ -277,8 +331,6 @@ function GesturePanel(
   } = gesture
   const handlers = useRef(gesture)
   handlers.current = gesture
-  const scrollTop = useRef<number>()
-  const scrollTimer = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => {
     if (!visible) return
     setViewport(read())
@@ -334,98 +386,58 @@ function GesturePanel(
   ])
 
   const padding = Math.max(0, safeTop + panelHeight - full)
-  const handle =
-    !left &&
-    !description &&
-    !title &&
-    title !== 0 &&
-    (expandable || closeOnPullDown)
-  // 只观察直接子列表。正文惯性不会触发面板移动。
-  const list =
-    process.env.TARO_ENV !== 'h5' &&
-    mounted &&
-    !web &&
-    React.isValidElement<React.ComponentProps<typeof ScrollView>>(children) &&
-    children.type === ScrollView &&
-    children.props.scrollY
-      ? children
-      : null
-  const listKey = list?.key
+  const pauseScroll = dynamic && !android && gesture.swiping
+  const bodyRef = useRef<HTMLElement>(null)
+  const scrollTop = useRef(0)
+  const scrollLeft = useRef(0)
   useEffect(() => {
+    const previous = scrollViews.current
+    const views = findScrollViews(bodyRef.current)
+    scrollViews.current = views
+    const { vertical, horizontal } = views ?? {}
+    if (pauseScroll && vertical) return pauseVerticalScroll(vertical)
+    if (!mini) return
+
+    if (vertical !== previous?.vertical)
+      scrollTop.current = Number(vertical?.getAttribute('scrollTop') || 0)
+    if (horizontal !== previous?.horizontal)
+      scrollLeft.current = Number(horizontal?.getAttribute('scrollLeft') || 0)
+
+    function onScrollY(event: Event) {
+      scrollTop.current = (event as CustomEvent).detail.scrollTop
+    }
+    function onScrollX(event: Event) {
+      scrollLeft.current = (event as CustomEvent).detail.scrollLeft
+    }
+    vertical?.addEventListener('scroll', onScrollY)
+    horizontal?.addEventListener('scroll', onScrollX)
     return () => {
-      clearTimeout(scrollTimer.current)
-      scrollTimer.current = undefined
-      scrollTop.current = undefined
+      vertical?.removeEventListener('scroll', onScrollY)
+      horizontal?.removeEventListener('scroll', onScrollX)
     }
-  }, [listKey])
+  }, [mini, mounted, children, pauseScroll])
+
   if (!mounted) return null
-  let events: React.ComponentProps<typeof View> = {}
+  const events: React.ComponentProps<typeof View> = {}
   let bodyStart: CommonEventFunction | undefined
-  let body = children
-  if (process.env.TARO_ENV !== 'h5' && !web) {
-    // 只在按下时读取，列表滚到顶部或惯性结束不会改变本次手势归属。
-    const atBodyTop = () =>
-      (scrollTop.current ?? Number(list?.props.scrollTop ?? 0)) <=
-      popupScrollTolerance
-    events = {
-      onTouchStart: (e) => start(e as ITouchEvent, { flick: atBodyTop() }),
-      onTouchMove: (e) => move(e as ITouchEvent),
-      onTouchEnd: (e) => end(e as ITouchEvent),
-      onTouchCancel: cancel,
-    }
-    bodyStart = (event) => {
-      event.stopPropagation()
-      const e = event as ITouchEvent
-      let down = atBodyTop()
-      let node = e.target as unknown as HTMLElement | null
-      while (node && node.id !== id) {
-        if (
-          /swiper/i.test(node.tagName) ||
-          String(node.getAttribute?.('scrollX')) === 'true'
-        ) {
-          cancel()
-          return
-        }
-        // 未监听的嵌套列表自己处理纵滑。
-        if (!list && String(node.getAttribute?.('scrollY')) === 'true')
-          down = false
-        node = node.parentElement || (node.parentNode as HTMLElement)
+  if (native || mini) {
+    events.onTouchStart = (e) => start(e as ITouchEvent)
+    events.onTouchMove = (e) => move(e as ITouchEvent)
+    events.onTouchEnd = (e) => end(e as ITouchEvent)
+    events.onTouchCancel = cancel
+
+    bodyStart = (e) => {
+      // 原生端在按下时读取，小程序由 scroll 事件更新。
+      if (native) {
+        scrollTop.current = scrollViews.current?.vertical?.scrollTop ?? 0
+        scrollLeft.current = scrollViews.current?.horizontal?.scrollLeft ?? 0
       }
-      start(e, { body: true, down })
-    }
-    if (list)
-      body = React.cloneElement(list, {
-        ...(harmony && adapters.device.bubble(list.props)),
-        // 判向前保留原生滚动。Dynamic 侧滑引起的面板平移也可能被列表当成纵滑。
-        ...((gesture.pullingBody || (dynamic && gesture.swiping)) && {
-          scrollY: false,
-          className: classNames(
-            'nut-popup-gesture-scroll',
-            list.props.className
-          ),
-        }),
-        onScroll: (e) => {
-          scrollTop.current = e.detail.scrollTop
-          // 微信可能省略回顶的最后一帧。滚动停稳后只校准当前列表，供下次按下使用。
-          if (process.env.TARO_ENV === 'weapp') {
-            clearTimeout(scrollTimer.current)
-            scrollTimer.current = undefined
-            if (!atBodyTop()) {
-              const target = e.currentTarget.id
-              const timer = setTimeout(() => {
-                const query = Taro.createSelectorQuery()
-                query.select(`#${target}`).scrollOffset()
-                query.exec(([rect]) => {
-                  if (scrollTimer.current === timer && rect)
-                    scrollTop.current = rect.scrollTop
-                })
-              }, 64)
-              scrollTimer.current = timer
-            }
-          }
-          list.props.onScroll?.(e)
-        },
+      start(e as ITouchEvent, {
+        up: false,
+        down: scrollTop.current <= popupScrollTolerance,
+        side: scrollLeft.current <= popupScrollTolerance,
       })
+    }
   }
   return (
     <View
@@ -436,25 +448,26 @@ function GesturePanel(
       className={`${className} nut-popup-gesture-panel`}
       style={{ ...panel, ...(padding > 0 && { paddingTop: length(padding) }) }}
       onClick={options.onClick}
-      catchMove={platform === 'mini' && options.lockScroll}
+      catchMove={mini && options.lockScroll}
       {...(dynamic && auto && watch && adapters.device.layout(measure))}
-      {...events}
     >
       {top && (
-        <View className="nut-popup-bottom-top" style={accessory}>
+        <View className="nut-popup-bottom-top" style={accessory} {...events}>
           {top}
         </View>
       )}
-      <View className="nut-popup-gesture-header">
-        {handle && (
-          <View className="nut-popup-grip">
-            <View className="nut-popup-grip-bar" />
-          </View>
-        )}
-        {header}
-      </View>
-      <View className="nut-popup-gesture-body" onTouchStart={bodyStart}>
-        {body}
+      {header && (
+        <View className="nut-popup-gesture-header" {...events}>
+          {header}
+        </View>
+      )}
+      <View
+        ref={native || mini ? bodyRef : undefined}
+        className="nut-popup-gesture-body"
+        {...events}
+        onTouchStart={bodyStart}
+      >
+        {children}
       </View>
     </View>
   )
@@ -568,15 +581,27 @@ export const Popup: FunctionComponent<
   )
 
   const contentZIndex = (Number(index) || _zIndex) + 1
-  const dynamicEdge =
-    adapters.device &&
-    adapter === 'dynamic' &&
-    (position === 'top' || position === 'left' || position === 'right')
-  const autoEdge = dynamicEdge && style?.top == null
+  const edgePosition =
+    position === 'top' || position === 'left' || position === 'right'
+  const isZeroTop =
+    style?.top === 0 ||
+    style?.top === '0' ||
+    style?.top === '0px' ||
+    style?.top === '0vp'
+  const topInsetEdge = Boolean(
+    native && edgePosition && (style?.top == null || isZeroTop)
+  )
   const [edge, setEdge] = useState<ReturnType<typeof readNativeViewport>>()
+  // 退场时保留安全区，避免动画结束前跳到屏幕顶端。
+  const inset =
+    topInsetEdge && adapters.device ? (edge ?? adapters.device.read()) : null
+  const edgeTop = inset?.safeTop ? inset.length(inset.safeTop) : undefined
+  const edgeRight =
+    topInsetEdge && position === 'right' && inset?.safeRight
+      ? inset.length(inset.safeRight)
+      : undefined
+
   const popStyles = useMemo(() => {
-    // 退场时保留安全区，避免动画结束前跳到屏幕顶端。
-    const inset = autoEdge && (edge ?? adapters.device.read())
     return {
       ...(Number.isFinite(transitionDuration) &&
         transitionDuration >= 0 &&
@@ -586,24 +611,14 @@ export const Popup: FunctionComponent<
       zIndex: contentZIndex,
       minHeight,
       ...(duoLayout.enabled ? duoLayout.contentStyle : {}),
-      ...(inset && inset.safeTop
-        ? {
-            top: inset.length(inset.safeTop),
-            maxHeight: inset.length(inset.height - inset.safeTop),
-            ...(position === 'top' ? { paddingTop: 0 } : {}),
-          }
-        : {}),
       ...style,
     }
   }, [
     transitionDuration,
-    autoEdge,
-    edge,
     contentZIndex,
     minHeight,
     duoLayout.enabled,
     duoLayout.contentStyle,
-    position,
     style,
   ])
 
@@ -624,6 +639,8 @@ export const Popup: FunctionComponent<
       [`${classPrefix}-center-segment-right`]:
         position === 'center' && segment === 'right',
       [`${classPrefix}-duo`]: isDuoActive,
+      [`${classPrefix}-edge-inset`]: Boolean(topInsetEdge && edgeTop),
+      [`${classPrefix}-edge-right-inset`]: Boolean(edgeRight),
     },
     className
   )
@@ -694,40 +711,57 @@ export const Popup: FunctionComponent<
     [closeOnOverlayClick, onOverlayClick, close]
   )
 
-  const closeButton = useMemo(() => {
-    if (!closeable) return null
-    // Dynamic iOS 上曾出现 SVG 图标能点击却看不见的情况，Dynamic 和鸿蒙统一用文本叉号。
-    const defaultIcon = native ? (
-      <Text className={`${classPrefix}-title-dismiss`}>×</Text>
-    ) : (
-      <Close {...({ 'aria-hidden': true } as any)} />
-    )
-    const closeClasses = classNames(
-      `${classPrefix}-title-right`,
-      `${classPrefix}-title-right-${closeIconPosition}`
-    )
-    return (
-      <View
-        className={closeClasses}
-        onClick={(event) => {
-          if (onCloseIconClick(event)) close()
-        }}
-        ariaRole="button"
-        ariaLabel={closeAriaLabel || locale.close}
-      >
-        {React.isValidElement(closeIcon) ? closeIcon : defaultIcon}
-      </View>
-    )
-  }, [
-    closeable,
-    closeIconPosition,
-    native,
-    onCloseIconClick,
-    close,
-    closeAriaLabel,
-    locale.close,
-    closeIcon,
-  ])
+  const renderCloseIcon = useCallback(
+    (standalone = false) => {
+      if (!closeable) return null
+      // Dynamic iOS 上曾出现 SVG 图标能点击却看不见的情况，Dynamic 和鸿蒙统一用文本叉号。
+      const defaultIcon = native ? (
+        <Text className={`${classPrefix}-title-dismiss`}>×</Text>
+      ) : (
+        <Close {...({ 'aria-hidden': true } as any)} />
+      )
+      const closeClasses = classNames(
+        `${classPrefix}-title-right`,
+        `${classPrefix}-title-right-${closeIconPosition}`
+      )
+      const closeStyle: React.CSSProperties = {}
+      if (standalone && topInsetEdge) {
+        if (edgeTop && closeIconPosition.startsWith('top-')) {
+          closeStyle.marginTop = edgeTop
+        }
+        if (edgeRight && closeIconPosition.endsWith('-right')) {
+          closeStyle.marginRight = edgeRight
+        }
+      }
+      const hasCloseStyle = Object.keys(closeStyle).length > 0
+      return (
+        <View
+          className={closeClasses}
+          style={hasCloseStyle ? closeStyle : undefined}
+          onClick={(event) => {
+            if (onCloseIconClick(event)) close()
+          }}
+          ariaRole="button"
+          ariaLabel={closeAriaLabel || locale.close}
+        >
+          {React.isValidElement(closeIcon) ? closeIcon : defaultIcon}
+        </View>
+      )
+    },
+    [
+      closeable,
+      closeIconPosition,
+      native,
+      topInsetEdge,
+      edgeTop,
+      edgeRight,
+      onCloseIconClick,
+      close,
+      closeAriaLabel,
+      locale.close,
+      closeIcon,
+    ]
+  )
 
   const accessory = useMemo(() => {
     if (!top) return null
@@ -745,9 +779,22 @@ export const Popup: FunctionComponent<
   const header = useMemo(() => {
     const hasTitle = Boolean(title) || title === 0
     if (left || hasTitle || description) {
+      const headerStyle: React.CSSProperties = {}
+      if (topInsetEdge) {
+        if (edgeTop) {
+          headerStyle.marginTop = edgeTop
+        }
+        if (edgeRight) {
+          headerStyle.marginRight = edgeRight
+        }
+      }
+      const hasHeaderStyle = Object.keys(headerStyle).length > 0
       return (
-        <View className={`${classPrefix}-title`}>
-          {position === 'bottom' && (
+        <View
+          className={`${classPrefix}-title`}
+          style={hasHeaderStyle ? headerStyle : undefined}
+        >
+          {(position === 'bottom' || position === 'right') && (
             <>
               {left && (
                 <View className={`${classPrefix}-title-left`}>{left}</View>
@@ -770,12 +817,21 @@ export const Popup: FunctionComponent<
               )}
             </>
           )}
-          {closeButton}
+          {renderCloseIcon()}
         </View>
       )
     }
-    return closeButton
-  }, [left, title, description, position, closeButton])
+    return renderCloseIcon(true)
+  }, [
+    left,
+    title,
+    description,
+    position,
+    topInsetEdge,
+    edgeTop,
+    edgeRight,
+    renderCloseIcon,
+  ])
 
   const handleTouchStart: CommonEventFunction = useCallback(
     async (event) => {
@@ -899,9 +955,11 @@ export const Popup: FunctionComponent<
       )
     }
 
-    const scrollLayout =
-      dynamicEdge &&
-      adapters.device.scrollLayout(children, popStyles.height, position)
+    const scrollLayout = Boolean(
+      native &&
+      edgePosition &&
+      adapters.device?.scrollLayout(children, popStyles.height, position)
+    )
     return (
       <ConfigurableCSSTransition
         nodeRef={nodeRef}
@@ -945,7 +1003,9 @@ export const Popup: FunctionComponent<
 
   const node = (
     <>
-      {autoEdge && <adapters.device.Resize onResize={setEdge} />}
+      {topInsetEdge && adapters.device && (
+        <adapters.device.Resize onResize={setEdge} />
+      )}
       {mask}
       {renderPop()}
     </>

@@ -40,10 +40,8 @@ type Drag = {
   from: number
   base: number
   side: boolean
-  body: boolean
   up: boolean
   down: boolean
-  flick: boolean
   kind?: 'side' | 'pull'
 }
 
@@ -222,7 +220,8 @@ export function usePopupGestures(
       full: number,
       ratio: number
     ) => number | undefined
-  } = {}
+  } = {},
+  pauseOnSwipe: (() => (() => void) | undefined) | undefined = undefined
 ) {
   const {
     expandable = false,
@@ -245,6 +244,11 @@ export function usePopupGestures(
   const [expanded, expand] = useState<number>()
   const [dragHeight, dragTo] = useState<number>()
   const touch = useRef<Drag>()
+  const resumeScroll = useRef<() => void>()
+  function releaseScroll() {
+    resumeScroll.current?.()
+    resumeScroll.current = undefined
+  }
   const atTop = useRef(false)
   const callbacks = useRef(options)
   callbacks.current = options
@@ -276,6 +280,7 @@ export function usePopupGestures(
     touch.current = undefined
     dragTo(undefined)
     if (visible) expand(undefined)
+    return releaseScroll
   }, [
     full,
     width,
@@ -307,6 +312,7 @@ export function usePopupGestures(
   }, [open, expandable, current, full, expanded, dragHeight, duration])
 
   function cancel() {
+    releaseScroll()
     touch.current = undefined
     dragTo(undefined)
   }
@@ -316,12 +322,10 @@ export function usePopupGestures(
   function start(
     event: Touch,
     {
-      body = false,
-      up = !body,
+      up = true,
       down = true,
       side = true,
-      flick = true,
-    }: Partial<Pick<Drag, 'body' | 'up' | 'down' | 'side' | 'flick'>> = {}
+    }: Partial<Pick<Drag, 'up' | 'down' | 'side'>> = {}
   ) {
     cancel()
     if (!open || event.touches.length !== 1) return
@@ -333,20 +337,18 @@ export function usePopupGestures(
       samples: [first],
       from: resting,
       base,
-      body,
       side: !!closeOnSwipeRight && side && first.x >= 0 && first.x < width / 2,
       up: up && expandable && resting < full,
       down: down && (closeOnPullDown || resting > base),
-      flick,
     }
   }
 
   function position(drag: Drag, point: PopupTouchSample) {
     if (drag.kind === 'side')
       return Math.max(0, drag.from - Math.max(0, point.x - drag.start.x - slop))
-    const lower = closeOnPullDown && drag.from === drag.base ? 0 : drag.base
+    const lower = drag.from === drag.base ? 0 : drag.base
     return Math.max(
-      lower,
+      drag.down ? lower : drag.from,
       Math.min(drag.up ? full : drag.from, drag.from + drag.start.y - point.y)
     )
   }
@@ -364,8 +366,10 @@ export function usePopupGestures(
     const dy = point.y - drag.start.y
     if (!drag.kind) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < slop) return false
-      if (drag.side && isPopupRightSwipe(dx, dy)) drag.kind = 'side'
-      else if (Math.abs(dy) > Math.abs(dx) && (dy < 0 ? drag.up : drag.down))
+      if (drag.side && isPopupRightSwipe(dx, dy)) {
+        drag.kind = 'side'
+        resumeScroll.current = pauseOnSwipe?.()
+      } else if (Math.abs(dy) > Math.abs(dx) && (dy < 0 ? drag.up : drag.down))
         drag.kind = 'pull'
       else {
         touch.current = undefined
@@ -414,9 +418,7 @@ export function usePopupGestures(
         expandable,
         expandableBounce,
         closeOnPullDown,
-        pullSpeed: drag.flick
-          ? getPopupReleaseSpeed('pull', drag.samples, release, scale)
-          : 0,
+        pullSpeed: getPopupReleaseSpeed('pull', drag.samples, release, scale),
       })
     }
     if (target === 0) {
@@ -425,6 +427,7 @@ export function usePopupGestures(
         : options.onCloseOnPullDown
       if (!guard || guard() === true) {
         // 保留最后显示的位移，直到 visible 切换后直接退场。
+        releaseScroll()
         touch.current = undefined
         return onClose()
       }
@@ -464,8 +467,7 @@ export function usePopupGestures(
     end,
     cancel,
     panelHeight,
-    swiping: touch.current?.kind === 'side',
-    pullingBody: touch.current?.kind === 'pull' && touch.current.body,
+    swiping: dragging && touch.current?.kind === 'side',
   }
 }
 
@@ -490,10 +492,6 @@ export function bindPopupWeb(
   handlers: React.MutableRefObject<ReturnType<typeof usePopupGestures>>,
   horizontalSelector = '.nut-swiper-canmove-horizontal'
 ) {
-  let scrolled: HTMLElement | undefined
-  const scroll = (e: Event) => {
-    scrolled = e.target as HTMLElement
-  }
   function start(event: TouchEvent) {
     const origin = event.target as Node
     const target = origin instanceof Element ? origin : origin.parentElement
@@ -521,12 +519,7 @@ export function bindPopupWeb(
         down = down && node.scrollTop <= popupScrollTolerance
       }
     }
-    handlers.current.start(event, {
-      up,
-      down,
-      side,
-      flick: !scrolled?.scrollTop || !panel.contains(scrolled),
-    })
+    handlers.current.start(event, { up, down, side })
   }
   function move(e: TouchEvent) {
     if (!e.cancelable) handlers.current.cancel()
@@ -534,13 +527,11 @@ export function bindPopupWeb(
   }
   const end = (e: TouchEvent) => handlers.current.end(e)
   const cancel = () => handlers.current.cancel()
-  panel.addEventListener('scroll', scroll, true)
   panel.addEventListener('touchstart', start)
   panel.addEventListener('touchmove', move, { passive: false, capture: true })
   panel.addEventListener('touchend', end, true)
   panel.addEventListener('touchcancel', cancel, true)
   return () => {
-    panel.removeEventListener('scroll', scroll, true)
     panel.removeEventListener('touchstart', start)
     panel.removeEventListener('touchmove', move, true)
     panel.removeEventListener('touchend', end, true)
