@@ -145,3 +145,182 @@ test('should display loading when onConfirm returns a promise', async () => {
 
   expect(mockOnConfirm).toHaveBeenCalled()
 })
+
+test('should forward ref to .nut-dialog element', () => {
+  const dialogRef = React.createRef<HTMLDivElement>()
+  const callbackRef = vi.fn()
+
+  const { container, rerender } = render(
+    <Dialog ref={dialogRef} title="Ref Title" visible>
+      ref content
+    </Dialog>
+  )
+
+  const dialogEle = container.querySelector('.nut-dialog')
+  expect(dialogRef.current).toBe(dialogEle)
+  expect(dialogRef.current).toHaveClass('nut-dialog')
+
+  rerender(
+    <Dialog ref={callbackRef} title="Ref Title" visible>
+      ref content
+    </Dialog>
+  )
+  expect(callbackRef).toHaveBeenCalledWith(
+    container.querySelector('.nut-dialog')
+  )
+})
+
+test('should support badge, beforeCancel, beforeClose, overlay click, and rejected onConfirm', async () => {
+  const onCancel = vi.fn()
+  const onClose = vi.fn()
+  const onOverlayClick = vi.fn(() => true)
+  const beforeCancel = vi.fn(() => false)
+  const beforeClose = vi.fn(() => false)
+  const onConfirmReject = vi.fn(() => Promise.reject(new Error('fail')))
+
+  const { container, rerender } = render(
+    <Dialog
+      visible
+      badge="推荐"
+      closeIcon
+      closeIconPosition="top-right"
+      beforeCancel={beforeCancel}
+      beforeClose={beforeClose}
+      onCancel={onCancel}
+      onClose={onClose}
+      onConfirm={onConfirmReject}
+      onOverlayClick={onOverlayClick}
+    >
+      content
+    </Dialog>
+  )
+
+  expect(
+    container.querySelector('.nut-dialog-footer-ok-badge')
+  ).toHaveTextContent('推荐')
+
+  fireEvent.click(container.querySelector('.nut-dialog-footer-cancel')!)
+  expect(beforeCancel).toHaveBeenCalled()
+  expect(onCancel).not.toHaveBeenCalled()
+
+  fireEvent.click(container.querySelector('.nut-dialog-close')!)
+  expect(beforeClose).toHaveBeenCalled()
+  expect(onClose).not.toHaveBeenCalled()
+
+  await act(async () => {
+    fireEvent.click(container.querySelector('.nut-dialog-footer-ok')!)
+  })
+  expect(onConfirmReject).toHaveBeenCalled()
+  expect(onClose).not.toHaveBeenCalled()
+
+  const overlayEle = container.querySelector('.nut-overlay')!
+  fireEvent.click(overlayEle)
+  expect(onOverlayClick).toHaveBeenCalled()
+
+  rerender(
+    <Dialog
+      visible
+      closeIcon={<span className="custom-close-icon">X</span>}
+      onCancel={onCancel}
+      onOverlayClick={() => true}
+    >
+      content
+    </Dialog>
+  )
+  expect(container.querySelector('.custom-close-icon')).toBeInTheDocument()
+  fireEvent.click(container.querySelector('.nut-overlay')!)
+  expect(onCancel).toHaveBeenCalled()
+})
+
+test('should support Dialog.confirm and Dialog.alert imperative methods', async () => {
+  const onConfirm = vi.fn()
+  const onCancel = vi.fn()
+  const onClose = vi.fn()
+
+  const instance = Dialog.confirm({
+    title: 'Confirm Title',
+    content: 'Confirm Content',
+    onConfirm,
+    onCancel,
+    onClose,
+  })
+
+  await act(async () => {
+    await Promise.resolve()
+  })
+
+  expect(document.querySelector('.nut-dialog-header')).toHaveTextContent(
+    'Confirm Title'
+  )
+
+  act(() => {
+    instance.update({ title: 'Updated Title' })
+  })
+  expect(document.querySelector('.nut-dialog-header')).toHaveTextContent(
+    'Updated Title'
+  )
+
+  act(() => {
+    fireEvent.click(document.querySelector('.nut-dialog-footer-cancel')!)
+  })
+  expect(onCancel).toHaveBeenCalled()
+
+  const alertInstance = Dialog.alert({
+    title: 'Alert Title',
+    content: 'Alert Content',
+    onClose,
+  })
+
+  await act(async () => {
+    await Promise.resolve()
+  })
+
+  act(() => {
+    fireEvent.click(document.querySelector('.nut-dialog-footer-ok')!)
+  })
+  expect(document.querySelectorAll('.nut-dialog').length).toBe(0)
+
+  const asyncConfirm = vi.fn(() => Promise.resolve())
+  const asyncInstance = Dialog.confirm({
+    title: 'Async Title',
+    content: 'Async Content',
+    onConfirm: asyncConfirm,
+    onClose,
+  })
+
+  await act(async () => {
+    await Promise.resolve()
+  })
+
+  await act(async () => {
+    fireEvent.click(document.querySelector('.nut-dialog-footer-ok')!)
+    await Promise.resolve()
+  })
+  expect(asyncConfirm).toHaveBeenCalled()
+
+  const rejectSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const asyncReject = vi.fn(() => Promise.reject(new Error('confirm err')))
+  const rejectInstance = Dialog.confirm({
+    title: 'Reject Title',
+    content: 'Reject Content',
+    onConfirm: asyncReject,
+    onClose,
+  })
+
+  await act(async () => {
+    await Promise.resolve()
+  })
+
+  await act(async () => {
+    fireEvent.click(document.querySelector('.nut-dialog-footer-ok')!)
+    await Promise.resolve()
+  })
+  expect(asyncReject).toHaveBeenCalled()
+
+  act(() => {
+    rejectInstance.close()
+    asyncInstance.close()
+    alertInstance.close()
+  })
+  rejectSpy.mockRestore()
+})
