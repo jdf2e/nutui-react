@@ -419,14 +419,13 @@ function GesturePanel(
 
   if (!mounted) return null
   const events: React.ComponentProps<typeof View> = {}
-  let headerStart: CommonEventFunction | undefined
   let bodyStart: CommonEventFunction | undefined
   if (native || mini) {
+    events.onTouchStart = (e) => start(e as ITouchEvent)
     events.onTouchMove = (e) => move(e as ITouchEvent)
     events.onTouchEnd = (e) => end(e as ITouchEvent)
     events.onTouchCancel = cancel
 
-    headerStart = (e) => start(e as ITouchEvent)
     bodyStart = (e) => {
       // 原生端在按下时读取，小程序由 scroll 事件更新。
       if (native) {
@@ -451,25 +450,21 @@ function GesturePanel(
       onClick={options.onClick}
       catchMove={mini && options.lockScroll}
       {...(dynamic && auto && watch && adapters.device.layout(measure))}
-      {...events}
     >
       {top && (
-        <View
-          className="nut-popup-bottom-top"
-          style={accessory}
-          onTouchStart={headerStart}
-        >
+        <View className="nut-popup-bottom-top" style={accessory} {...events}>
           {top}
         </View>
       )}
       {header && (
-        <View className="nut-popup-gesture-header" onTouchStart={headerStart}>
+        <View className="nut-popup-gesture-header" {...events}>
           {header}
         </View>
       )}
       <View
         ref={native || mini ? bodyRef : undefined}
         className="nut-popup-gesture-body"
+        {...events}
         onTouchStart={bodyStart}
       >
         {children}

@@ -627,9 +627,10 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       },
       'android'
     )
-    pullEvent(panel.querySelector('.nut-popup-title')!, 'touchStart', 0, 0)
-    pullEvent(panel, 'touchMove', -100, 120)
-    pullEvent(panel, 'touchEnd', -100, 140)
+    const header = panel.querySelector('.nut-popup-title')!
+    pullEvent(header, 'touchStart', 0, 0)
+    pullEvent(header, 'touchMove', -100, 120)
+    pullEvent(header, 'touchEnd', -100, 140)
     update({ expandable: false })
     expect(onReachTopChange.mock.calls).toEqual([[true], [false]])
   })
@@ -639,8 +640,9 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       { closeOnSwipeRight: true },
       'android'
     )
-    pullEvent(panel.querySelector('#body')!, 'touchStart', 0, 0, 15)
-    pullEvent(panel, 'touchMove', 0, 120, 180)
+    const body = panel.querySelector('#body')!
+    pullEvent(body, 'touchStart', 0, 0, 15)
+    pullEvent(body, 'touchMove', 0, 120, 180)
     expect(panel.style.transform).toBe('translateY(155vp)')
     update({ closeOnSwipeRight: false })
     expect(panel.style.transform).toBe('translateY(0vp)')
@@ -648,7 +650,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       'data-scroll-y',
       'true'
     )
-    pullEvent(panel, 'touchEnd', 0, 140, 180)
+    pullEvent(body, 'touchEnd', 0, 140, 180)
     expect(onClose).not.toHaveBeenCalled()
   })
 
@@ -674,9 +676,9 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     drag(panel, 150)
     expect(onClose).not.toHaveBeenCalled()
     pullEvent(list, 'touchStart', 0, 100)
-    pullEvent(panel, 'touchMove', 150, 400)
+    pullEvent(list, 'touchMove', 150, 400)
     expect(panel.style.transform).toBe('translateY(0vp)')
-    pullEvent(panel, 'touchEnd', 150, 500)
+    pullEvent(list, 'touchEnd', 150, 500)
     expect(onClose).not.toHaveBeenCalled()
     drag(panel.querySelector('.nut-popup-gesture-header')!, 150)
     expect(onClose).toHaveBeenCalledTimes(1)
@@ -1076,10 +1078,10 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     const header = panel.querySelector('.nut-popup-title')!
     drag(header, -120)
     pullEvent(header, 'touchStart', 0, 100, 20)
-    pullEvent(panel, 'touchMove', -12, 400, 280)
+    pullEvent(header, 'touchMove', -12, 400, 280)
     expect(panel.dataset.height).toBe('800vp')
     expect(panel.style.transform).toBe('translateY(250vp)')
-    pullEvent(panel, 'touchEnd', -12, 550, 280)
+    pullEvent(header, 'touchEnd', -12, 550, 280)
     expect(panel.style.transform).toBe('translateY(0vp)')
     expect(panel.dataset.height).toBe('800vp')
     expect(guard).toHaveBeenCalledTimes(1)
@@ -1092,9 +1094,10 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     host.offNavigateBack = vi.fn()
     try {
       const { panel, unmount } = openPanel({ closeOnSwipeRight: true })
-      pullEvent(panel.querySelector('#body')!, 'touchStart', 0, 0, 15)
-      pullEvent(panel, 'touchMove', 0, 120, 160)
-      pullEvent(panel, 'touchEnd', 0, 140, 160)
+      const body = panel.querySelector('#body')!
+      pullEvent(body, 'touchStart', 0, 0, 15)
+      pullEvent(body, 'touchMove', 0, 120, 160)
+      pullEvent(body, 'touchEnd', 0, 140, 160)
       unmount()
       expect(host.onNavigateBack).not.toHaveBeenCalled()
       expect(host.offNavigateBack).not.toHaveBeenCalled()
@@ -1238,12 +1241,13 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     })
     for (const pageX of [20, 100]) {
       const finger = { identifier: 1, pageX, pageY: 50 }
-      fireEvent.touchStart(panel.querySelector('#body')!, { touches: [finger] })
-      fireEvent.touchMove(panel, {
+      const body = panel.querySelector('#body')!
+      fireEvent.touchStart(body, { touches: [finger] })
+      fireEvent.touchMove(body, {
         touches: [{ ...finger, pageX: pageX === 20 ? 40 : pageX, pageY: 70 }],
       })
-      fireEvent.touchMove(panel, { touches: [{ ...finger, pageX: 260 }] })
-      fireEvent.touchEnd(panel, { changedTouches: [{ ...finger, pageX: 260 }] })
+      fireEvent.touchMove(body, { touches: [{ ...finger, pageX: 260 }] })
+      fireEvent.touchEnd(body, { changedTouches: [{ ...finger, pageX: 260 }] })
     }
     expect(guard).not.toHaveBeenCalled()
     expect(onClose).not.toHaveBeenCalled()
@@ -1318,7 +1322,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
           drag(body, 119)
           expect(guard).not.toHaveBeenCalled()
           drag(body, 120)
-          pullEvent(panel, 'touchEnd', 120, 600)
+          pullEvent(body, 'touchEnd', 120, 600)
           expect(guard).toHaveBeenCalledTimes(1)
           expect(onClose).toHaveBeenCalledTimes(Number(!!result))
           if (!result) fireEvent.click(container.querySelector('.nut-overlay')!)
@@ -1331,9 +1335,9 @@ describe('Popup Taro Component & Duo Adaptation', () => {
         expect(top).toHaveTextContent('挂件')
         scrollList(panel.querySelector('#body')!, 100)
         pullEvent(top, 'touchStart', 0, 20)
-        pullEvent(panel, 'touchMove', 160, 300)
+        pullEvent(top, 'touchMove', 160, 300)
         expect(panel.style.transform).toMatch(/160(vp|px)/)
-        fireEvent.touchCancel(panel)
+        fireEvent.touchCancel(top)
         expect(panel.style.transform).toMatch(/\(0(vp|px)/)
         expect(onClose).not.toHaveBeenCalled()
       })
