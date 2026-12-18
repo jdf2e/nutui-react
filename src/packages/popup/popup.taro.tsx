@@ -88,7 +88,6 @@ const device = {
   read: readNativeViewport,
   Resize: DynamicResize,
   scrollLayout: hasDynamicScrollLayout,
-  bubble: harmonyTouchEvents,
   // onLayout 与触摸坐标同单位，只有 SelectorQuery 的 vp 需要换算。
   layout: (measure: (height: number) => void) => ({
     onLayout: (event: { detail: { height: number } }) =>
@@ -162,6 +161,7 @@ function readNativeViewport() {
     windowHeight,
     safeArea,
     statusBarHeight,
+    platform,
     lengthScaleRatio = 1,
   } = Taro.getSystemInfoSync() as ReturnType<typeof Taro.getSystemInfoSync> & {
     lengthScaleRatio?: number
@@ -196,6 +196,7 @@ function readNativeViewport() {
     ratio,
     safeTop,
     safeRight,
+    android: platform === 'android',
     length: (px: number) => `${px / ratio}vp`,
   }
 }
@@ -226,15 +227,43 @@ function hasDynamicScrollLayout(
   )
 }
 
-// 鸿蒙 ScrollView 注册触摸监听后才会向父节点冒泡。
-function bubbleTouch() {}
+function findScrollViews(body: HTMLElement | null) {
+  if (!body) return
+  let vertical: HTMLElement | undefined
+  let horizontal: HTMLElement | undefined
+  const stack = [body]
+  while (stack.length) {
+    const node = stack.pop()!
+    if (/^scroll-?view$/i.test(node.tagName)) {
+      const y = node.getAttribute('scrollY') || node.getAttribute('scroll-y')
+      const x = node.getAttribute('scrollX') || node.getAttribute('scroll-x')
+      if (!vertical && String(y) === 'true') vertical = node
+      if (!horizontal && String(x) === 'true') horizontal = node
+      if (vertical && horizontal) break
+    }
+    const children = node.childNodes ?? []
+    for (let i = children.length - 1; i >= 0; i--) {
+      stack.push(children[i] as HTMLElement)
+    }
+  }
+  return { vertical, horizontal }
+}
 
-function harmonyTouchEvents(props: React.ComponentProps<typeof ScrollView>) {
-  return {
-    onTouchStart: props.onTouchStart || bubbleTouch,
-    onTouchMove: props.onTouchMove || bubbleTouch,
-    onTouchEnd: props.onTouchEnd || bubbleTouch,
-    onTouchCancel: props.onTouchCancel || bubbleTouch,
+// Dynamic 节点支持布尔属性。只对已经开启纵滚的列表调用，恢复时也写入布尔值。
+function pauseVerticalScroll(node: HTMLElement) {
+  const list = node as HTMLElement & {
+    setAttribute(name: string, value: boolean): void
+  }
+  const key =
+    String(list.getAttribute('scrollY')) === 'true' ? 'scrollY' : 'scroll-y'
+  // Dynamic 节点不一定提供 classList，沿用业务节点的属性名和原有样式。
+  const attr = list.getAttribute('className') != null ? 'className' : 'class'
+  const original = list.getAttribute(attr) || ''
+  list.setAttribute(attr, classNames('nut-popup-gesture-scroll', original))
+  list.setAttribute(key, false)
+  return () => {
+    list.setAttribute(key, true)
+    list.setAttribute(attr, original)
   }
 }
 
@@ -267,13 +296,27 @@ function GesturePanel(
   const { children, top } = options
   const id = `nut-popup-gesture-${useUuid()}`
   const dynamic = adapters.device && platform === 'dynamic'
-  const harmony = adapters.device && platform === 'harmony'
+  const native = dynamic || platform === 'harmony' ? adapters.device : undefined
+  const mini = process.env.TARO_ENV !== 'h5' && platform === 'mini'
   const web = platform === 'h5' && adapters.browser
-  const read = dynamic || harmony ? adapters.device.read : readWindow
+  const read = native?.read ?? readWindow
   const [viewport, setViewport] = useState(read)
   Taro.useResize?.(() => setViewport(read()))
   const { ratio, height: full, safeTop, length } = viewport
-  const gesture = usePopupGestures(props, viewport, nextTick, taroGesture)
+  const scrollViews = useRef<ReturnType<typeof findScrollViews>>()
+  const android = dynamic && 'android' in viewport && viewport.android
+  const gesture = usePopupGestures(
+    props,
+    viewport,
+    nextTick,
+    taroGesture,
+    android
+      ? () => {
+          const list = scrollViews.current?.vertical
+          return list && pauseVerticalScroll(list)
+        }
+      : undefined
+  )
   const {
     mounted,
     panel,
@@ -288,8 +331,6 @@ function GesturePanel(
   } = gesture
   const handlers = useRef(gesture)
   handlers.current = gesture
-  const scrollTop = useRef<number>()
-  const scrollTimer = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => {
     if (!visible) return
     setViewport(read())
@@ -345,92 +386,59 @@ function GesturePanel(
   ])
 
   const padding = Math.max(0, safeTop + panelHeight - full)
-  // 只观察直接子列表。正文惯性不会触发面板移动。
-  const list =
-    process.env.TARO_ENV !== 'h5' &&
-    mounted &&
-    !web &&
-    React.isValidElement<React.ComponentProps<typeof ScrollView>>(children) &&
-    children.type === ScrollView &&
-    children.props.scrollY
-      ? children
-      : null
-  const listKey = list?.key
+  const pauseScroll = dynamic && !android && gesture.swiping
+  const bodyRef = useRef<HTMLElement>(null)
+  const scrollTop = useRef(0)
+  const scrollLeft = useRef(0)
   useEffect(() => {
+    const previous = scrollViews.current
+    const views = findScrollViews(bodyRef.current)
+    scrollViews.current = views
+    const { vertical, horizontal } = views ?? {}
+    if (pauseScroll && vertical) return pauseVerticalScroll(vertical)
+    if (!mini) return
+
+    if (vertical !== previous?.vertical)
+      scrollTop.current = Number(vertical?.getAttribute('scrollTop') || 0)
+    if (horizontal !== previous?.horizontal)
+      scrollLeft.current = Number(horizontal?.getAttribute('scrollLeft') || 0)
+
+    function onScrollY(event: Event) {
+      scrollTop.current = (event as CustomEvent).detail.scrollTop
+    }
+    function onScrollX(event: Event) {
+      scrollLeft.current = (event as CustomEvent).detail.scrollLeft
+    }
+    vertical?.addEventListener('scroll', onScrollY)
+    horizontal?.addEventListener('scroll', onScrollX)
     return () => {
-      clearTimeout(scrollTimer.current)
-      scrollTimer.current = undefined
-      scrollTop.current = undefined
+      vertical?.removeEventListener('scroll', onScrollY)
+      horizontal?.removeEventListener('scroll', onScrollX)
     }
-  }, [listKey])
+  }, [mini, mounted, children, pauseScroll])
+
   if (!mounted) return null
-  let events: React.ComponentProps<typeof View> = {}
+  const events: React.ComponentProps<typeof View> = {}
+  let headerStart: CommonEventFunction | undefined
   let bodyStart: CommonEventFunction | undefined
-  let body = children
-  if (process.env.TARO_ENV !== 'h5' && !web) {
-    // 只在按下时读取，列表滚到顶部或惯性结束不会改变本次手势归属。
-    const atBodyTop = () =>
-      (scrollTop.current ?? Number(list?.props.scrollTop ?? 0)) <=
-      popupScrollTolerance
-    events = {
-      onTouchStart: (e) => start(e as ITouchEvent, { flick: atBodyTop() }),
-      onTouchMove: (e) => move(e as ITouchEvent),
-      onTouchEnd: (e) => end(e as ITouchEvent),
-      onTouchCancel: cancel,
-    }
-    bodyStart = (event) => {
-      event.stopPropagation()
-      const e = event as ITouchEvent
-      let down = atBodyTop()
-      let node = e.target as unknown as HTMLElement | null
-      while (node && node.id !== id) {
-        if (
-          /swiper/i.test(node.tagName) ||
-          String(node.getAttribute?.('scrollX')) === 'true'
-        ) {
-          cancel()
-          return
-        }
-        // 未监听的嵌套列表自己处理纵滑。
-        if (!list && String(node.getAttribute?.('scrollY')) === 'true')
-          down = false
-        node = node.parentElement || (node.parentNode as HTMLElement)
+  if (native || mini) {
+    events.onTouchMove = (e) => move(e as ITouchEvent)
+    events.onTouchEnd = (e) => end(e as ITouchEvent)
+    events.onTouchCancel = cancel
+
+    headerStart = (e) => start(e as ITouchEvent)
+    bodyStart = (e) => {
+      // 原生端在按下时读取，小程序由 scroll 事件更新。
+      if (native) {
+        scrollTop.current = scrollViews.current?.vertical?.scrollTop ?? 0
+        scrollLeft.current = scrollViews.current?.horizontal?.scrollLeft ?? 0
       }
-      start(e, { body: true, down })
-    }
-    if (list)
-      body = React.cloneElement(list, {
-        ...(harmony && adapters.device.bubble(list.props)),
-        // 判向前保留原生滚动。Dynamic 侧滑引起的面板平移也可能被列表当成纵滑。
-        ...((gesture.pullingBody || (dynamic && gesture.swiping)) && {
-          scrollY: false,
-          className: classNames(
-            'nut-popup-gesture-scroll',
-            list.props.className
-          ),
-        }),
-        onScroll: (e) => {
-          scrollTop.current = e.detail.scrollTop
-          // 微信可能省略回顶的最后一帧。滚动停稳后只校准当前列表，供下次按下使用。
-          if (process.env.TARO_ENV === 'weapp') {
-            clearTimeout(scrollTimer.current)
-            scrollTimer.current = undefined
-            if (!atBodyTop()) {
-              const target = e.currentTarget.id
-              const timer = setTimeout(() => {
-                const query = Taro.createSelectorQuery()
-                query.select(`#${target}`).scrollOffset()
-                query.exec(([rect]) => {
-                  if (scrollTimer.current === timer && rect)
-                    scrollTop.current = rect.scrollTop
-                })
-              }, 64)
-              scrollTimer.current = timer
-            }
-          }
-          list.props.onScroll?.(e)
-        },
+      start(e as ITouchEvent, {
+        up: false,
+        down: scrollTop.current <= popupScrollTolerance,
+        side: scrollLeft.current <= popupScrollTolerance,
       })
+    }
   }
   return (
     <View
@@ -441,18 +449,30 @@ function GesturePanel(
       className={`${className} nut-popup-gesture-panel`}
       style={{ ...panel, ...(padding > 0 && { paddingTop: length(padding) }) }}
       onClick={options.onClick}
-      catchMove={platform === 'mini' && options.lockScroll}
+      catchMove={mini && options.lockScroll}
       {...(dynamic && auto && watch && adapters.device.layout(measure))}
       {...events}
     >
       {top && (
-        <View className="nut-popup-bottom-top" style={accessory}>
+        <View
+          className="nut-popup-bottom-top"
+          style={accessory}
+          onTouchStart={headerStart}
+        >
           {top}
         </View>
       )}
-      {header && <View className="nut-popup-gesture-header">{header}</View>}
-      <View className="nut-popup-gesture-body" onTouchStart={bodyStart}>
-        {body}
+      {header && (
+        <View className="nut-popup-gesture-header" onTouchStart={headerStart}>
+          {header}
+        </View>
+      )}
+      <View
+        ref={native || mini ? bodyRef : undefined}
+        className="nut-popup-gesture-body"
+        onTouchStart={bodyStart}
+      >
+        {children}
       </View>
     </View>
   )
