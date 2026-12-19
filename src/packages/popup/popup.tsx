@@ -17,6 +17,7 @@ import Overlay from '@/packages/overlay'
 import { useLockScroll } from '@/hooks/use-lock-scroll'
 import type { WebPopupProps } from '@/types'
 import {
+  isPopupAtTop,
   usePopupGestureMode,
   bindPopupWeb,
   observePopupWeb,
@@ -199,11 +200,15 @@ export const Popup: FunctionComponent<
     minHeight,
   }
 
+  const hasTitle = Boolean(title) || title === 0
+  const hasHeader = Boolean(left || hasTitle || description)
   const popClassName = classNames(
     classPrefix,
     {
       [`${classPrefix}-round`]: round || position === 'bottom',
       [`${classPrefix}-${position}`]: true,
+      [`${classPrefix}-body-inset`]:
+        position === 'top' && !hasHeader && isPopupAtTop(style?.top),
     },
     className
   )
@@ -351,8 +356,7 @@ export const Popup: FunctionComponent<
   }
 
   const renderTitle = () => {
-    const hasTitle = Boolean(title) || title === 0
-    if (left || hasTitle || description) {
+    if (hasHeader) {
       return (
         <div className={`${classPrefix}-title`}>
           {(position === 'bottom' || position === 'right') && (

@@ -251,6 +251,10 @@ $popup-dismiss-size: $popup-icon-size !default;
     }
   }
 
+  &-body-inset {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
   &-edge-inset {
     &.nut-popup-top,
     &.nut-popup-left,

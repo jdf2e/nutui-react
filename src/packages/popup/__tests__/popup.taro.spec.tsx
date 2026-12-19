@@ -684,6 +684,58 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  test.each(['ios', 'android', 'harmony', 'weapp'])(
+    '%s discovers lists mounted and replaced inside a stable child',
+    (platform) => {
+      if (platform === 'weapp')
+        (Taro as any).__setMockSystemInfo({ env: 'WEAPP' })
+      if (platform === 'harmony')
+        (Taro as any).__setMockSystemInfo({ env: 'HARMONY' })
+      const { panel, update, onClose } = openPanel(
+        { closeOnSwipeRight: true },
+        platform
+      )
+      let load: (value: number) => void
+      function Content() {
+        const [version, setVersion] = React.useState(0)
+        load = setVersion
+        return version ? <ScrollView key={version} scrollY scrollX /> : null
+      }
+      update({}, <Content />)
+      for (const version of [1, 2]) {
+        act(() => load(version))
+        const list = panel.querySelector('scroll-view')!
+        if (platform === 'weapp') {
+          list.setAttribute('scrollTop', '100')
+          list.setAttribute('scrollLeft', '100')
+        } else {
+          list.scrollTop = 100
+          list.scrollLeft = 100
+        }
+        drag(list, 150)
+        drag(list, 0, 180)
+        expect(onClose).not.toHaveBeenCalled()
+        scrollList(list, 0)
+      }
+      drag(panel.querySelector('scroll-view')!, 150)
+      expect(onClose).toHaveBeenCalledTimes(1)
+    }
+  )
+
+  test('allows the first pull on a late mini list without scroll events', () => {
+    const { panel, update, onClose } = openPanel({}, 'weapp')
+    let load: () => void
+    function Content() {
+      const [ready, setReady] = React.useState(false)
+      load = () => setReady(true)
+      return ready ? <ScrollView scrollY>短列表</ScrollView> : null
+    }
+    update({}, <Content />)
+    act(() => load())
+    drag(panel.querySelector('scroll-view')!, 150)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   test('keeps the nested scroll position across reopen until the list is replaced', () => {
     const { panel, update, onClose } = openPanel({}, 'ios')
     const Content = () => (
@@ -796,6 +848,7 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       expect(panel).not.toHaveAttribute('data-top')
       expect(panel).not.toHaveAttribute('data-max-height')
       expect(panel).toHaveClass('nut-popup-edge-inset')
+      expect(panel).toHaveAttribute('data-padding-top', '40vp')
       expect(panel.querySelector('.nut-popup-title-right')).toHaveAttribute(
         'data-margin-top',
         '40vp'
@@ -834,6 +887,26 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       }
     }
   )
+
+  test('respects custom padding on a headerless edge panel', () => {
+    ;(Taro as any).__setMockSystemInfo({
+      env: 'DYNAMIC',
+      safeArea: { top: 50, bottom: 780 },
+    })
+    const { container, rerender } = render(
+      <Popup visible position="top" style={{ paddingTop: 0 }}>
+        正文
+      </Popup>
+    )
+    const panel = container.querySelector('.nut-popup')
+    expect(panel).toHaveAttribute('data-padding-top', '0')
+    rerender(
+      <Popup visible position="top" style={{ padding: '8px' }}>
+        正文
+      </Popup>
+    )
+    expect(panel).not.toHaveAttribute('data-padding-top')
+  })
 
   test('updates the edge inset on window resize', () => {
     const taro = Taro as any

@@ -26,6 +26,7 @@ import { getWindowInfo } from '@/utils/taro/get-system-info'
 import { useUuid } from '@/hooks/use-uuid'
 import type { PopupPosition } from '@/types'
 import {
+  isPopupAtTop,
   usePopupGestureMode,
   usePopupGestures,
   bindPopupWeb,
@@ -390,32 +391,55 @@ function GesturePanel(
   const bodyRef = useRef<HTMLElement>(null)
   const scrollTop = useRef(0)
   const scrollLeft = useRef(0)
+  const onScrollY = useCallback((event: Event) => {
+    scrollTop.current = (event as CustomEvent).detail.scrollTop
+  }, [])
+  const onScrollX = useCallback((event: Event) => {
+    scrollLeft.current = (event as CustomEvent).detail.scrollLeft
+  }, [])
+
+  const refreshScrollViews = useCallback(
+    (touch = false) => {
+      const previous = scrollViews.current
+      const views = findScrollViews(bodyRef.current)
+      scrollViews.current = views
+      const { vertical, horizontal } = views ?? {}
+      if (mini) {
+        if (vertical !== previous?.vertical) {
+          previous?.vertical?.removeEventListener('scroll', onScrollY)
+          scrollTop.current = Number(vertical?.getAttribute('scrollTop') || 0)
+          vertical?.addEventListener('scroll', onScrollY)
+        }
+        if (horizontal !== previous?.horizontal) {
+          previous?.horizontal?.removeEventListener('scroll', onScrollX)
+          scrollLeft.current = Number(
+            horizontal?.getAttribute('scrollLeft') || 0
+          )
+          horizontal?.addEventListener('scroll', onScrollX)
+        }
+      } else if (touch) {
+        scrollTop.current = vertical?.scrollTop ?? 0
+        scrollLeft.current = horizontal?.scrollLeft ?? 0
+      }
+      return vertical
+    },
+    [mini, onScrollY, onScrollX]
+  )
+
   useEffect(() => {
-    const previous = scrollViews.current
-    const views = findScrollViews(bodyRef.current)
-    scrollViews.current = views
-    const { vertical, horizontal } = views ?? {}
+    const vertical = refreshScrollViews()
     if (pauseScroll && vertical) return pauseVerticalScroll(vertical)
-    if (!mini) return
+  }, [refreshScrollViews, mounted, children, pauseScroll])
 
-    if (vertical !== previous?.vertical)
-      scrollTop.current = Number(vertical?.getAttribute('scrollTop') || 0)
-    if (horizontal !== previous?.horizontal)
-      scrollLeft.current = Number(horizontal?.getAttribute('scrollLeft') || 0)
-
-    function onScrollY(event: Event) {
-      scrollTop.current = (event as CustomEvent).detail.scrollTop
-    }
-    function onScrollX(event: Event) {
-      scrollLeft.current = (event as CustomEvent).detail.scrollLeft
-    }
-    vertical?.addEventListener('scroll', onScrollY)
-    horizontal?.addEventListener('scroll', onScrollX)
-    return () => {
-      vertical?.removeEventListener('scroll', onScrollY)
-      horizontal?.removeEventListener('scroll', onScrollX)
-    }
-  }, [mini, mounted, children, pauseScroll])
+  useEffect(
+    () => () => {
+      if (!mini) return
+      scrollViews.current?.vertical?.removeEventListener('scroll', onScrollY)
+      scrollViews.current?.horizontal?.removeEventListener('scroll', onScrollX)
+      scrollViews.current = undefined
+    },
+    [mini, onScrollY, onScrollX]
+  )
 
   if (!mounted) return null
   const events: React.ComponentProps<typeof View> = {}
@@ -427,11 +451,8 @@ function GesturePanel(
     events.onTouchCancel = cancel
 
     bodyStart = (e) => {
-      // 原生端在按下时读取，小程序由 scroll 事件更新。
-      if (native) {
-        scrollTop.current = scrollViews.current?.vertical?.scrollTop ?? 0
-        scrollLeft.current = scrollViews.current?.horizontal?.scrollLeft ?? 0
-      }
+      // 子组件可能独立挂载或替换列表，按下时重新查找，移动中不再遍历。
+      refreshScrollViews(true)
       start(e as ITouchEvent, {
         up: false,
         down: scrollTop.current <= popupScrollTolerance,
@@ -581,16 +602,11 @@ export const Popup: FunctionComponent<
   )
 
   const contentZIndex = (Number(index) || _zIndex) + 1
+  const hasTitle = Boolean(title) || title === 0
+  const hasHeader = Boolean(left || hasTitle || description)
   const edgePosition =
     position === 'top' || position === 'left' || position === 'right'
-  const isZeroTop =
-    style?.top === 0 ||
-    style?.top === '0' ||
-    style?.top === '0px' ||
-    style?.top === '0vp'
-  const topInsetEdge = Boolean(
-    native && edgePosition && (style?.top == null || isZeroTop)
-  )
+  const topInsetEdge = native && edgePosition && isPopupAtTop(style?.top)
   const [edge, setEdge] = useState<ReturnType<typeof readNativeViewport>>()
   // 退场时保留安全区，避免动画结束前跳到屏幕顶端。
   const inset =
@@ -601,6 +617,15 @@ export const Popup: FunctionComponent<
       ? inset.length(inset.safeRight)
       : undefined
 
+  // 独立关闭按钮绝对定位，不会为正文留出安全区。
+  const bodyInset =
+    edgeTop &&
+    !hasHeader &&
+    children != null &&
+    style?.padding == null &&
+    style?.paddingTop == null
+      ? edgeTop
+      : undefined
   const popStyles = useMemo(() => {
     return {
       ...(Number.isFinite(transitionDuration) &&
@@ -611,6 +636,7 @@ export const Popup: FunctionComponent<
       zIndex: contentZIndex,
       minHeight,
       ...(duoLayout.enabled ? duoLayout.contentStyle : {}),
+      ...(bodyInset && { paddingTop: bodyInset }),
       ...style,
     }
   }, [
@@ -619,6 +645,7 @@ export const Popup: FunctionComponent<
     minHeight,
     duoLayout.enabled,
     duoLayout.contentStyle,
+    bodyInset,
     style,
   ])
 
@@ -634,6 +661,11 @@ export const Popup: FunctionComponent<
     {
       [`${classPrefix}-round`]: round || position === 'bottom',
       [`${classPrefix}-${position}`]: true,
+      [`${classPrefix}-body-inset`]:
+        adapter === 'h5' &&
+        position === 'top' &&
+        !hasHeader &&
+        isPopupAtTop(style?.top),
       [`${classPrefix}-center-full`]:
         position === 'center' && centerBase === 'full',
       [`${classPrefix}-center-segment-right`]:
@@ -777,8 +809,7 @@ export const Popup: FunctionComponent<
   }, [top, topBottom])
 
   const header = useMemo(() => {
-    const hasTitle = Boolean(title) || title === 0
-    if (left || hasTitle || description) {
+    if (hasHeader) {
       const headerStyle: React.CSSProperties = {}
       if (topInsetEdge) {
         if (edgeTop) {
@@ -825,6 +856,8 @@ export const Popup: FunctionComponent<
   }, [
     left,
     title,
+    hasTitle,
+    hasHeader,
     description,
     position,
     topInsetEdge,

@@ -14,6 +14,12 @@ export type PopupGesturePanelProps = {
   onClose: () => void
 }
 
+export function isPopupAtTop(top: CSSProperties['top']) {
+  return (
+    top == null || top === 0 || top === '0' || top === '0px' || top === '0vp'
+  )
+}
+
 type WindowSize = {
   width: number
   height: number
