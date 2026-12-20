@@ -15,6 +15,7 @@ $popup-dismiss-size: $popup-icon-size !default;
     flex-direction: row;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     border-bottom: $popup-title-border-bottom;
     padding: $popup-title-padding;
     position: relative;
@@ -194,9 +195,101 @@ $popup-dismiss-size: $popup-icon-size !default;
     bottom: auto;
     width: 100px;
     height: 100%;
+    box-sizing: border-box;
 
     &.nut-popup-round {
       border-radius: $popup-border-radius 0 0 $popup-border-radius;
+    }
+
+    & > .nut-popup-title {
+      margin-right: env(safe-area-inset-right, 0px);
+    }
+
+    & > .nut-popup-title-right {
+      right: calc(#{$popup-title-padding} + env(safe-area-inset-right, 0px));
+
+      &.nut-popup-title-right-top-left {
+        right: auto;
+        left: $popup-title-padding;
+      }
+
+      &.nut-popup-title-right-bottom-left {
+        right: auto;
+        bottom: calc(
+          #{$popup-title-padding} + env(safe-area-inset-bottom, 0px)
+        );
+        left: $popup-title-padding;
+      }
+
+      &.nut-popup-title-right-bottom-right {
+        right: calc(#{$popup-title-padding} + env(safe-area-inset-right, 0px));
+        bottom: calc(
+          #{$popup-title-padding} + env(safe-area-inset-bottom, 0px)
+        );
+      }
+    }
+  }
+
+  &-top,
+  &-left,
+  &-right {
+    & > .nut-popup-title {
+      margin-top: env(safe-area-inset-top, 0px);
+    }
+
+    & > .nut-popup-title-right {
+      top: calc(#{$popup-title-padding} + env(safe-area-inset-top, 0px));
+
+      &.nut-popup-title-right-top-left {
+        top: calc(#{$popup-title-padding} + env(safe-area-inset-top, 0px));
+      }
+
+      &.nut-popup-title-right-bottom-left,
+      &.nut-popup-title-right-bottom-right {
+        top: auto;
+      }
+    }
+  }
+
+  &-edge-inset {
+    &.nut-popup-top,
+    &.nut-popup-left,
+    &.nut-popup-right {
+      & > .nut-popup-title {
+        margin-top: 0;
+      }
+
+      & > .nut-popup-title-right {
+        top: $popup-title-padding;
+
+        &.nut-popup-title-right-top-left {
+          top: $popup-title-padding;
+        }
+
+        &.nut-popup-title-right-bottom-left,
+        &.nut-popup-title-right-bottom-right {
+          top: auto;
+        }
+      }
+    }
+  }
+
+  &-edge-right-inset {
+    &.nut-popup-right > .nut-popup-title {
+      margin-right: 0;
+    }
+
+    &.nut-popup-right > .nut-popup-title-right {
+      right: $popup-title-padding;
+
+      &.nut-popup-title-right-top-left,
+      &.nut-popup-title-right-bottom-left {
+        right: auto;
+      }
+
+      &.nut-popup-title-right-bottom-right {
+        right: $popup-title-padding;
+      }
     }
   }
 
@@ -207,6 +300,7 @@ $popup-dismiss-size: $popup-icon-size !default;
     bottom: auto;
     width: 100px;
     height: 100%;
+    box-sizing: border-box;
 
     &.nut-popup-round {
       border-radius: 0 $popup-border-radius $popup-border-radius 0;
@@ -222,7 +316,6 @@ $popup-dismiss-size: $popup-icon-size !default;
     margin-left: auto;
     margin-right: auto;
     box-sizing: border-box;
-    padding-top: env(safe-area-inset-top, 0px);
 
     @media screen and (orientation: landscape),
       screen and (min-width: 768px),
@@ -524,6 +617,33 @@ $popup-dismiss-size: $popup-icon-size !default;
   &-top {
     left: auto;
     right: 0;
+  }
+
+  &-right > .nut-popup-title-right {
+    right: auto;
+    left: $popup-title-padding;
+
+    &.nut-popup-title-right-top-left {
+      left: auto;
+      right: calc(#{$popup-title-padding} + env(safe-area-inset-right, 0px));
+    }
+
+    &.nut-popup-title-right-bottom-left {
+      left: auto;
+      right: calc(#{$popup-title-padding} + env(safe-area-inset-right, 0px));
+    }
+
+    &.nut-popup-title-right-bottom-right {
+      right: auto;
+      left: $popup-title-padding;
+    }
+  }
+
+  &-edge-right-inset.nut-popup-right > .nut-popup-title-right {
+    &.nut-popup-title-right-top-left,
+    &.nut-popup-title-right-bottom-left {
+      right: $popup-title-padding;
+    }
   }
 }
 .nut-popup-scroll-layout {

@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 
 export type TransitionStatus =
-  'entering' | 'entered' | 'exiting' | 'exited' | 'unmounted'
+  | 'entering'
+  | 'entered'
+  | 'exiting'
+  | 'exited'
+  | 'unmounted'
 
 export interface PanelTransitionProps {
   in?: boolean

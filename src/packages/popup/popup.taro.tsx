@@ -161,6 +161,7 @@ function readNativeViewport() {
     windowWidth,
     windowHeight,
     safeArea,
+    statusBarHeight,
     lengthScaleRatio = 1,
   } = Taro.getSystemInfoSync() as ReturnType<typeof Taro.getSystemInfoSync> & {
     lengthScaleRatio?: number
@@ -169,14 +170,32 @@ function readNativeViewport() {
     Number.isFinite(lengthScaleRatio) && lengthScaleRatio > 0
       ? lengthScaleRatio
       : 1
+  const hasValidSafeArea = Boolean(safeArea && safeArea.bottom > safeArea.top)
+  let safeTop = 0
+  if (hasValidSafeArea) {
+    safeTop = Math.max(0, Math.min(windowHeight, safeArea!.top))
+  } else if (
+    typeof statusBarHeight === 'number' &&
+    Number.isFinite(statusBarHeight) &&
+    statusBarHeight > 0
+  ) {
+    safeTop = Math.max(0, Math.min(windowHeight, statusBarHeight))
+  }
+  const safeRight =
+    safeArea &&
+    typeof safeArea.left === 'number' &&
+    typeof safeArea.right === 'number' &&
+    safeArea.right > safeArea.left &&
+    typeof windowWidth === 'number' &&
+    windowWidth > 0
+      ? Math.max(0, Math.min(windowWidth, windowWidth - safeArea.right))
+      : 0
   return {
     width: windowWidth,
     height: windowHeight,
     ratio,
-    safeTop:
-      safeArea && safeArea.bottom > safeArea.top
-        ? Math.max(0, Math.min(windowHeight, safeArea.top))
-        : 0,
+    safeTop,
+    safeRight,
     length: (px: number) => `${px / ratio}vp`,
   }
 }
@@ -568,15 +587,27 @@ export const Popup: FunctionComponent<
   )
 
   const contentZIndex = (Number(index) || _zIndex) + 1
-  const dynamicEdge =
-    adapters.device &&
-    adapter === 'dynamic' &&
-    (position === 'top' || position === 'left' || position === 'right')
-  const autoEdge = dynamicEdge && style?.top == null
+  const edgePosition =
+    position === 'top' || position === 'left' || position === 'right'
+  const isZeroTop =
+    style?.top === 0 ||
+    style?.top === '0' ||
+    style?.top === '0px' ||
+    style?.top === '0vp'
+  const topInsetEdge = Boolean(
+    native && edgePosition && (style?.top == null || isZeroTop)
+  )
   const [edge, setEdge] = useState<ReturnType<typeof readNativeViewport>>()
+  // 退场时保留安全区，避免动画结束前跳到屏幕顶端。
+  const inset =
+    topInsetEdge && adapters.device ? (edge ?? adapters.device.read()) : null
+  const edgeTop = inset?.safeTop ? inset.length(inset.safeTop) : undefined
+  const edgeRight =
+    topInsetEdge && position === 'right' && inset?.safeRight
+      ? inset.length(inset.safeRight)
+      : undefined
+
   const popStyles = useMemo(() => {
-    // 退场时保留安全区，避免动画结束前跳到屏幕顶端。
-    const inset = autoEdge && (edge ?? adapters.device.read())
     return {
       ...(Number.isFinite(transitionDuration) &&
         transitionDuration >= 0 &&
@@ -586,24 +617,14 @@ export const Popup: FunctionComponent<
       zIndex: contentZIndex,
       minHeight,
       ...(duoLayout.enabled ? duoLayout.contentStyle : {}),
-      ...(inset && inset.safeTop
-        ? {
-            top: inset.length(inset.safeTop),
-            maxHeight: inset.length(inset.height - inset.safeTop),
-            ...(position === 'top' ? { paddingTop: 0 } : {}),
-          }
-        : {}),
       ...style,
     }
   }, [
     transitionDuration,
-    autoEdge,
-    edge,
     contentZIndex,
     minHeight,
     duoLayout.enabled,
     duoLayout.contentStyle,
-    position,
     style,
   ])
 
@@ -624,6 +645,8 @@ export const Popup: FunctionComponent<
       [`${classPrefix}-center-segment-right`]:
         position === 'center' && segment === 'right',
       [`${classPrefix}-duo`]: isDuoActive,
+      [`${classPrefix}-edge-inset`]: Boolean(topInsetEdge && edgeTop),
+      [`${classPrefix}-edge-right-inset`]: Boolean(edgeRight),
     },
     className
   )
@@ -694,40 +717,57 @@ export const Popup: FunctionComponent<
     [closeOnOverlayClick, onOverlayClick, close]
   )
 
-  const closeButton = useMemo(() => {
-    if (!closeable) return null
-    // Dynamic iOS 上曾出现 SVG 图标能点击却看不见的情况，Dynamic 和鸿蒙统一用文本叉号。
-    const defaultIcon = native ? (
-      <Text className={`${classPrefix}-title-dismiss`}>×</Text>
-    ) : (
-      <Close {...({ 'aria-hidden': true } as any)} />
-    )
-    const closeClasses = classNames(
-      `${classPrefix}-title-right`,
-      `${classPrefix}-title-right-${closeIconPosition}`
-    )
-    return (
-      <View
-        className={closeClasses}
-        onClick={(event) => {
-          if (onCloseIconClick(event)) close()
-        }}
-        ariaRole="button"
-        ariaLabel={closeAriaLabel || locale.close}
-      >
-        {React.isValidElement(closeIcon) ? closeIcon : defaultIcon}
-      </View>
-    )
-  }, [
-    closeable,
-    closeIconPosition,
-    native,
-    onCloseIconClick,
-    close,
-    closeAriaLabel,
-    locale.close,
-    closeIcon,
-  ])
+  const renderCloseIcon = useCallback(
+    (standalone = false) => {
+      if (!closeable) return null
+      // Dynamic iOS 上曾出现 SVG 图标能点击却看不见的情况，Dynamic 和鸿蒙统一用文本叉号。
+      const defaultIcon = native ? (
+        <Text className={`${classPrefix}-title-dismiss`}>×</Text>
+      ) : (
+        <Close {...({ 'aria-hidden': true } as any)} />
+      )
+      const closeClasses = classNames(
+        `${classPrefix}-title-right`,
+        `${classPrefix}-title-right-${closeIconPosition}`
+      )
+      const closeStyle: React.CSSProperties = {}
+      if (standalone && topInsetEdge) {
+        if (edgeTop && closeIconPosition.startsWith('top-')) {
+          closeStyle.marginTop = edgeTop
+        }
+        if (edgeRight && closeIconPosition.endsWith('-right')) {
+          closeStyle.marginRight = edgeRight
+        }
+      }
+      const hasCloseStyle = Object.keys(closeStyle).length > 0
+      return (
+        <View
+          className={closeClasses}
+          style={hasCloseStyle ? closeStyle : undefined}
+          onClick={(event) => {
+            if (onCloseIconClick(event)) close()
+          }}
+          ariaRole="button"
+          ariaLabel={closeAriaLabel || locale.close}
+        >
+          {React.isValidElement(closeIcon) ? closeIcon : defaultIcon}
+        </View>
+      )
+    },
+    [
+      closeable,
+      closeIconPosition,
+      native,
+      topInsetEdge,
+      edgeTop,
+      edgeRight,
+      onCloseIconClick,
+      close,
+      closeAriaLabel,
+      locale.close,
+      closeIcon,
+    ]
+  )
 
   const accessory = useMemo(() => {
     if (!top) return null
@@ -745,9 +785,22 @@ export const Popup: FunctionComponent<
   const header = useMemo(() => {
     const hasTitle = Boolean(title) || title === 0
     if (left || hasTitle || description) {
+      const headerStyle: React.CSSProperties = {}
+      if (topInsetEdge) {
+        if (edgeTop) {
+          headerStyle.marginTop = edgeTop
+        }
+        if (edgeRight) {
+          headerStyle.marginRight = edgeRight
+        }
+      }
+      const hasHeaderStyle = Object.keys(headerStyle).length > 0
       return (
-        <View className={`${classPrefix}-title`}>
-          {position === 'bottom' && (
+        <View
+          className={`${classPrefix}-title`}
+          style={hasHeaderStyle ? headerStyle : undefined}
+        >
+          {(position === 'bottom' || position === 'right') && (
             <>
               {left && (
                 <View className={`${classPrefix}-title-left`}>{left}</View>
@@ -770,12 +823,21 @@ export const Popup: FunctionComponent<
               )}
             </>
           )}
-          {closeButton}
+          {renderCloseIcon()}
         </View>
       )
     }
-    return closeButton
-  }, [left, title, description, position, closeButton])
+    return renderCloseIcon(true)
+  }, [
+    left,
+    title,
+    description,
+    position,
+    topInsetEdge,
+    edgeTop,
+    edgeRight,
+    renderCloseIcon,
+  ])
 
   const handleTouchStart: CommonEventFunction = useCallback(
     async (event) => {
@@ -899,9 +961,11 @@ export const Popup: FunctionComponent<
       )
     }
 
-    const scrollLayout =
-      dynamicEdge &&
-      adapters.device.scrollLayout(children, popStyles.height, position)
+    const scrollLayout = Boolean(
+      native &&
+        edgePosition &&
+        adapters.device?.scrollLayout(children, popStyles.height, position)
+    )
     return (
       <ConfigurableCSSTransition
         nodeRef={nodeRef}
@@ -945,7 +1009,9 @@ export const Popup: FunctionComponent<
 
   const node = (
     <>
-      {autoEdge && <adapters.device.Resize onResize={setEdge} />}
+      {topInsetEdge && adapters.device && (
+        <adapters.device.Resize onResize={setEdge} />
+      )}
       {mask}
       {renderPop()}
     </>
