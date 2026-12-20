@@ -74,9 +74,9 @@ On touch screens, set `position="bottom"`. The `resizable` option and custom `tr
 
 For long content, set a sheet height and use `height: 100%` and `overflow-y: auto` on the scroll container. Lift your finger at the top or bottom, then start a new drag. Horizontal lists keep horizontal swipes. System back gestures remain under browser control.
 
-Use the top handle if the sheet has no header. Drag 64 design pixels to expand or collapse, or reach the target if it is closer. Distances scale with the viewport width relative to 375.
+Without a header, drag the content down when it is at the top or up when it is at the bottom. Drag 64 design pixels to expand or collapse, or reach the target if it is closer. Distances scale with the viewport width relative to 375.
 
-Swipe right from the left half of the screen within 30° of horizontal. After the first 10 design pixels, travel 30% of the resting height or finish at 500 design pixels per second to dismiss. From the initial height, pull down 30% to dismiss. With content at the top, a downward flick at the same speed also works after 10 design pixels.
+Swipe right from the left half of the screen within 30° of horizontal. After the first 10 design pixels, travel 30% of the resting height or finish at 500 design pixels per second to dismiss. From the initial height, pull down 30% to dismiss. A downward flick at the same speed also works after 10 design pixels. You can flick from the title bar or a non-scrolling area regardless of the list position. A flick inside a scrollable list requires the list to be at the top when you touch it.
 
 :::demo
 

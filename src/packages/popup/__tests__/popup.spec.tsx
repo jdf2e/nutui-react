@@ -35,13 +35,24 @@ test('prop close-on-click-overlay test', async () => {
 test('pop from top', () => {
   const { container } = render(<Popup visible position="top" />)
   const pop = container.querySelector('.nut-popup-top') as HTMLElement
-  expect(pop).toBeTruthy()
+  expect(pop).toHaveClass('nut-popup-body-inset')
+})
+
+test('skips the top body inset with a header or a custom offset', () => {
+  const { container, rerender } = render(
+    <Popup visible position="top" title={0} />
+  )
+  const panel = container.querySelector('.nut-popup-top')
+  expect(panel).not.toHaveClass('nut-popup-body-inset')
+  rerender(<Popup visible position="top" style={{ top: '12px' }} />)
+  expect(panel).not.toHaveClass('nut-popup-body-inset')
 })
 
 test('pop from bottom', () => {
   const { container } = render(<Popup visible position="bottom" />)
   const pop = container.querySelector('.nut-popup-bottom') as HTMLElement
   expect(pop).toBeTruthy()
+  expect(pop).not.toHaveClass('nut-popup-body-inset')
   expect(pop).toHaveClass('nut-popup-round')
 })
 
