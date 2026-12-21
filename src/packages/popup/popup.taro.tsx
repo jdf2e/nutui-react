@@ -96,45 +96,38 @@ const device = {
   }),
 }
 
-// 显式比较构建常量，便于打包器移除无关平台。未识别的构建目标仍按宿主选择。
-function selectAdapters() {
-  let selected
-  if (process.env.TARO_ENV === 'h5') selected = { browser }
-  else if (process.env.TARO_ENV === 'rn') selected = {}
-  else if (
-    process.env.TARO_ENV === 'mini' ||
-    process.env.TARO_ENV === 'weapp' ||
-    process.env.TARO_ENV === 'alipay' ||
-    process.env.TARO_ENV === 'jd' ||
-    process.env.TARO_ENV === 'swan' ||
-    process.env.TARO_ENV === 'tt' ||
-    process.env.TARO_ENV === 'qq' ||
-    process.env.TARO_ENV === 'kwai' ||
-    process.env.TARO_ENV === 'lark' ||
-    process.env.TARO_ENV === 'xhs'
-  )
-    selected = { mini: true }
-  else if (
-    process.env.TARO_ENV === 'dynamic' ||
-    process.env.TARO_ENV === 'jdharmony_cpp' ||
-    process.env.TARO_ENV === 'jdharmony' ||
-    process.env.TARO_ENV === 'harmony' ||
-    process.env.TARO_ENV === 'harmony-hybrid'
-  )
-    selected = { device }
-  else selected = { browser, device, fallback: fallbackPlatform }
-  return selected
-}
-const adapters = selectAdapters()
+// 构建时裁剪无关平台，未知构建目标仍按宿主选择。
+const isH5Build = process.env.TARO_ENV === 'h5'
+const isRNBuild = process.env.TARO_ENV === 'rn'
+const isMiniBuild =
+  process.env.TARO_ENV === 'mini' ||
+  process.env.TARO_ENV === 'weapp' ||
+  process.env.TARO_ENV === 'alipay' ||
+  process.env.TARO_ENV === 'jd' ||
+  process.env.TARO_ENV === 'swan' ||
+  process.env.TARO_ENV === 'tt' ||
+  process.env.TARO_ENV === 'qq' ||
+  process.env.TARO_ENV === 'kwai' ||
+  process.env.TARO_ENV === 'lark' ||
+  process.env.TARO_ENV === 'xhs'
+const isNativeBuild =
+  process.env.TARO_ENV === 'dynamic' ||
+  process.env.TARO_ENV === 'jdharmony_cpp' ||
+  process.env.TARO_ENV === 'jdharmony' ||
+  process.env.TARO_ENV === 'harmony' ||
+  process.env.TARO_ENV === 'harmony-hybrid'
+const unknownBuild = !isH5Build && !isRNBuild && !isMiniBuild && !isNativeBuild
+const deviceAdapter = isNativeBuild || unknownBuild ? device : undefined
+const webAdapter = isH5Build || unknownBuild ? browser : undefined
 
 export function popupPlatform(): PopupPlatform | undefined {
-  if (process.env.TARO_ENV === 'h5') return 'h5'
-  if (process.env.TARO_ENV === 'rn') return
-  if (adapters.mini) return 'mini'
+  if (isH5Build) return 'h5'
+  if (isRNBuild) return
+  if (isMiniBuild) return 'mini'
   const env = Taro.getEnv().toLowerCase()
   if (env === 'dynamic') return 'dynamic'
   if (/^(harmony|harmonyhybrid|jdharmony)$/.test(env)) return 'harmony'
-  return adapters.fallback?.(env)
+  if (unknownBuild) return fallbackPlatform(env)
 }
 
 function fallbackPlatform(env: string): PopupPlatform | undefined {
@@ -296,11 +289,12 @@ function GesturePanel(
   } = props
   const { children, top } = options
   const id = `nut-popup-gesture-${useUuid()}`
-  const dynamic = adapters.device && platform === 'dynamic'
-  const native = dynamic || platform === 'harmony' ? adapters.device : undefined
-  const mini = process.env.TARO_ENV !== 'h5' && platform === 'mini'
-  const web = platform === 'h5' && adapters.browser
-  const read = native?.read ?? readWindow
+  const dynamic = deviceAdapter && platform === 'dynamic'
+  const native = dynamic || platform === 'harmony' ? deviceAdapter : undefined
+  const mini = isMiniBuild || (unknownBuild && platform === 'mini')
+  const web = platform === 'h5' && webAdapter
+  // 原生构建需完全移除 readWindow 对 getWindowInfo 的引用。
+  const read = isNativeBuild ? readNativeViewport : (native?.read ?? readWindow)
   const [viewport, setViewport] = useState(read)
   Taro.useResize?.(() => setViewport(read()))
   const { ratio, height: full, safeTop, length } = viewport
@@ -470,7 +464,7 @@ function GesturePanel(
       style={{ ...panel, ...(padding > 0 && { paddingTop: length(padding) }) }}
       onClick={options.onClick}
       catchMove={mini && options.lockScroll}
-      {...(dynamic && auto && watch && adapters.device.layout(measure))}
+      {...(dynamic && auto && watch && deviceAdapter.layout(measure))}
     >
       {top && (
         <View className="nut-popup-bottom-top" style={accessory} {...events}>
@@ -548,7 +542,7 @@ export const Popup: FunctionComponent<
   } = options
   const adapter = popupPlatform()
   const native =
-    adapters.device && (adapter === 'dynamic' || adapter === 'harmony')
+    deviceAdapter && (adapter === 'dynamic' || adapter === 'harmony')
   const { locale } = useConfig()
   const transitionDuration = animated ? Number(duration) : 0
 
@@ -610,7 +604,7 @@ export const Popup: FunctionComponent<
   const [edge, setEdge] = useState<ReturnType<typeof readNativeViewport>>()
   // 退场时保留安全区，避免动画结束前跳到屏幕顶端。
   const inset =
-    topInsetEdge && adapters.device ? (edge ?? adapters.device.read()) : null
+    topInsetEdge && deviceAdapter ? (edge ?? deviceAdapter.read()) : null
   const edgeTop = inset?.safeTop ? inset.length(inset.safeTop) : undefined
   const edgeRight =
     topInsetEdge && position === 'right' && inset?.safeRight
@@ -662,7 +656,7 @@ export const Popup: FunctionComponent<
       [`${classPrefix}-round`]: round || position === 'bottom',
       [`${classPrefix}-${position}`]: true,
       [`${classPrefix}-body-inset`]:
-        adapter === 'h5' &&
+        (isH5Build || (unknownBuild && adapter === 'h5')) &&
         position === 'top' &&
         !hasHeader &&
         isPopupAtTop(style?.top),
@@ -991,7 +985,7 @@ export const Popup: FunctionComponent<
     const scrollLayout = Boolean(
       native &&
       edgePosition &&
-      adapters.device?.scrollLayout(children, popStyles.height, position)
+      deviceAdapter?.scrollLayout(children, popStyles.height, position)
     )
     return (
       <ConfigurableCSSTransition
@@ -1036,8 +1030,8 @@ export const Popup: FunctionComponent<
 
   const node = (
     <>
-      {topInsetEdge && adapters.device && (
-        <adapters.device.Resize onResize={setEdge} />
+      {topInsetEdge && deviceAdapter && (
+        <deviceAdapter.Resize onResize={setEdge} />
       )}
       {mask}
       {renderPop()}
