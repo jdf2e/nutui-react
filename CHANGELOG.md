@@ -1,3 +1,10 @@
+# v3.0.24-cpp-beta.12
+
+`2026-12-21`
+
+- :bug: fix(popup): 移除 Dynamic 和鸿蒙产物中不支持的 getWindowInfo 引用，统一按编译时平台常量裁剪 (#3649)
+- :broom: chore(utils): 清理 `get-system-info.ts` 中注释掉的无用代码
+
 # v3.0.24-cpp-beta.11
 
 `2026-12-20`
