@@ -1,0 +1,7 @@
+interface:
+  display_name: "NutUI 设计规范与代码差距审计"
+  short_description: "逐项对照设计规范和代码，区分默认行为与可选能力，列出最小改动范围。"
+  default_prompt: "使用 $design-spec-code-audit 对照设计规范和当前实现，列出差距、证据和验收方式。"
+
+policy:
+  allow_implicit_invocation: false
