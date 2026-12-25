@@ -1,0 +1,7 @@
+interface:
+  display_name: "NutUI Taro 编码原则"
+  short_description: "开发或审查 NutUI 组件，检查 API 兼容性、主题适配和 Taro 分端构建。"
+  default_prompt: "使用 $nutui-taro-principles 审查当前改动，检查组件职责、旧用法兼容性和跨端行为。"
+
+policy:
+  allow_implicit_invocation: false

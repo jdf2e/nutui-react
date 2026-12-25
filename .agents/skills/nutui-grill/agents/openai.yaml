@@ -1,0 +1,7 @@
+interface:
+  display_name: "NutUI 需求与方案澄清"
+  short_description: "查明组件当前能力，逐步澄清方案取舍、兼容性和各端验收条件。"
+  default_prompt: "使用 $nutui-grill 结合现有实现，逐步问清这个组件需求中的关键取舍和验收条件。"
+
+policy:
+  allow_implicit_invocation: false
