@@ -23,7 +23,7 @@ import {
   Search,
   Cart,
   Edit,
-  Shop,
+  Store,
   Del,
 } from '@nutui/icons-react'
 
@@ -35,7 +35,7 @@ const Demo = () => {
     { title: 'Search', icon: <Search /> },
     { title: 'Cart', icon: <Cart /> },
     { title: 'Feedback', icon: <Edit /> },
-    { title: 'Often Buy', icon: <Shop /> },
+    { title: 'Often Buy', icon: <Store /> },
     { title: 'Order Trash', icon: <Del /> },
   ]
 
@@ -69,7 +69,7 @@ import {
   Search,
   Cart,
   Edit,
-  Shop,
+  Store,
   Del,
   Star,
   Heart,
@@ -84,7 +84,7 @@ const Demo = () => {
     { title: 'Search', icon: <Search /> },
     { title: 'Cart', icon: <Cart /> },
     { title: 'Feedback', icon: <Edit /> },
-    { title: 'Often Buy', icon: <Shop /> },
+    { title: 'Often Buy', icon: <Store /> },
     { title: 'Order Trash', icon: <Del /> },
     { title: 'Star', icon: <Star /> },
     { title: 'Heart', icon: <Heart /> },
