@@ -23,7 +23,7 @@ import {
   Search,
   Cart,
   Edit,
-  Shop,
+  Store,
   Del,
 } from '@nutui/icons-react'
 
@@ -35,7 +35,7 @@ const Demo = () => {
     { title: '蒐索', icon: <Search /> },
     { title: '購物車', icon: <Cart /> },
     { title: '功能反饋', icon: <Edit /> },
-    { title: '我的常購', icon: <Shop /> },
+    { title: '我的常購', icon: <Store /> },
     { title: '訂單回收站', icon: <Del /> },
   ]
 
