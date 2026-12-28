@@ -1,6 +1,9 @@
 import React, { FunctionComponent } from 'react'
 import classNames from 'classnames'
 import { View } from '@tarojs/components'
+import { useConfig } from '@/packages/configprovider/index.taro'
+import { calcByProfile } from '@/utils/scale-f'
+import { harmony, td } from '@/utils/taro/platform'
 import { DataContext } from './context'
 import { ComponentDefaults } from '@/utils/typings'
 import { TaroRowProps } from '@/types'
@@ -48,15 +51,24 @@ export const Row: FunctionComponent<
     )
   }
   const columns = React.Children.toArray(children)
+  const { direction, theme } = useConfig()
+  const native = td() || harmony()
+  const rtl = native && direction === 'rtl'
+  const scale = Number(theme?.nutScaleF)
   const parentRow = {
-    gutter,
+    rtl,
+    gutter:
+      native && scale > 0 && scale !== 1
+        ? calcByProfile(Number(gutter), { scale })
+        : gutter,
   }
 
   return (
     <DataContext.Provider value={parentRow}>
       <View
         className={classNames(getClasses(), className)}
-        style={style}
+        ariaRole={props.onClick ? 'button' : undefined}
+        style={rtl ? { flexDirection: 'row-reverse', ...style } : style}
         onClick={(e) => {
           onClick?.(e as any, 'row')
         }}

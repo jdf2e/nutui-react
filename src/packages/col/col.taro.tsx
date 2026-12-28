@@ -21,12 +21,12 @@ export const Col: FunctionComponent<Partial<TaroColProps>> = (props) => {
       ...defaultProps,
       ...props,
     }
-  const { gutter = 0 } = useContext(DataContext) as Pick<TaroColProps, 'gutter'>
+  const { gutter = 0, rtl } = useContext(DataContext)
   const spacing: CSSProperties = {}
   if (Number(gutter)) {
     const half = pxTransform(Number(gutter) / 2)
-    if (!isFirst) spacing.paddingLeft = half
-    if (!isLast) spacing.paddingRight = half
+    if (!(rtl ? isLast : isFirst)) spacing.paddingLeft = half
+    if (!(rtl ? isFirst : isLast)) spacing.paddingRight = half
   }
 
   return (
@@ -38,6 +38,7 @@ export const Col: FunctionComponent<Partial<TaroColProps>> = (props) => {
         { 'nut-col-gutter': gutter },
         className
       )}
+      ariaRole={props.onClick ? 'button' : undefined}
       style={{ ...style, ...spacing }}
       onClick={(e) => {
         onClick && onClick(e, 'col')
