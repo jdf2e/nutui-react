@@ -1,0 +1,21 @@
+src/packages/avatarcropper/avatarcropper.taro.tsx
+  s_a02e278c39bd2a::t_e56f9ddd575873 17-18,22-34,150,152,160,164,168-181,193,275,292-297,309,355-363,409-483,672-682,689,695-697,716,722-724,782
+src/packages/avatarcropper/demo.taro.tsx
+  s_a02e278c39bd2a::t_e56f9ddd575873 31-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "f2f68568c6d7c9d69b7171392f1f1e2109b81d39",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
