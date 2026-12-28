@@ -1,0 +1,23 @@
+src/packages/uploader/uploader.scss
+  s_a02e278c39bd2a::t_7b6e8ef060d98e 25-48,51,64-65,67,125,127-129,143,156-158,201-202,237-247,250-252,266-267
+src/packages/uploader/preview.taro.tsx
+  s_a02e278c39bd2a::t_7b6e8ef060d98e 11-12,30,36-38,41-45,48-53,74-115,118,120-124,126,135,141,143-147,152-154,163,165,167-168,170,173-174
+src/packages/uploader/uploader.taro.tsx
+  s_a02e278c39bd2a::t_7b6e8ef060d98e 21-25,45-46,69,122-143,167,214,219-220,223-224,229,234,269,341-346,350-351,366-373,401-402
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "451713aa692b6addaa4c8528443253d4687358d2",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
