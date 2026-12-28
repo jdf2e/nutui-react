@@ -1,0 +1,20 @@
+src/packages/drag/drag.taro.tsx
+  s_a02e278c39bd2a::t_4948e117a90a22 91-92
+  s_a02e278c39bd2a::t_714c50214a837e 10,75-76,98-101,110,114,188
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "96b057a58ceead5008e0ff992643d8261cdb919a",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
