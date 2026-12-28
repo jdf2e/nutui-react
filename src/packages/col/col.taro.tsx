@@ -1,11 +1,4 @@
-import React, {
-  CSSProperties,
-  FunctionComponent,
-  useContext,
-  useEffect,
-  useState,
-  useMemo,
-} from 'react'
+import React, { CSSProperties, FunctionComponent, useContext } from 'react'
 import classNames from 'classnames'
 import { View } from '@tarojs/components'
 import { pxTransform } from '@/utils/taro/px-transform'
@@ -28,39 +21,24 @@ export const Col: FunctionComponent<Partial<TaroColProps>> = (props) => {
       ...defaultProps,
       ...props,
     }
-  const { gutter } = useContext(DataContext) as any
-
-  const classs = useMemo(() => {
-    const prefixCls = 'nut-col'
-    return `${prefixCls} ${prefixCls}-${span} ${
-      gutter ? `${prefixCls}-gutter` : ''
-    } ${prefixCls}-offset-${offset}`
-  }, [offset, span, gutter])
-
-  const getStyle = useMemo(() => {
-    const style: CSSProperties = {}
-    if (!isFirst) {
-      style.paddingLeft = pxTransform((gutter as number) / 2)
-    }
-    if (!isLast) {
-      style.paddingRight = pxTransform((gutter as number) / 2)
-    }
-    return style
-  }, [isFirst, isLast, gutter])
-
-  const [colName, setColName] = useState(classs)
-  const [colStyle, setColStyle] = useState(getStyle)
-
-  useEffect(() => {
-    setColName(classs)
-    setColStyle(getStyle)
-  }, [classs, getStyle])
+  const { gutter = 0 } = useContext(DataContext) as Pick<TaroColProps, 'gutter'>
+  const spacing: CSSProperties = {}
+  if (Number(gutter)) {
+    const half = pxTransform(Number(gutter) / 2)
+    if (!isFirst) spacing.paddingLeft = half
+    if (!isLast) spacing.paddingRight = half
+  }
 
   return (
     <View
-      className={classNames(colName, className)}
-      style={{ ...style, ...colStyle }}
-      key={classNames(colName, className)}
+      className={classNames(
+        'nut-col',
+        `nut-col-${span}`,
+        `nut-col-offset-${offset}`,
+        { 'nut-col-gutter': gutter },
+        className
+      )}
+      style={{ ...style, ...spacing }}
       onClick={(e) => {
         onClick && onClick(e, 'col')
       }}

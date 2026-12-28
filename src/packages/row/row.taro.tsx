@@ -47,6 +47,7 @@ export const Row: FunctionComponent<
       getClass('flex', wrap)
     )
   }
+  const columns = React.Children.toArray(children)
   const parentRow = {
     gutter,
   }
@@ -60,13 +61,13 @@ export const Row: FunctionComponent<
           onClick?.(e as any, 'row')
         }}
       >
-        {React.Children.map(children, (child, index) => {
+        {columns.map((child, index) => {
           // @ts-ignore
           return child?.type?.displayName === 'NutCol'
             ? // @ts-ignore
               React.cloneElement(child, {
                 isFirst: index === 0,
-                isLast: index === React.Children.count(children) - 1,
+                isLast: index === columns.length - 1,
               })
             : child
         })}
