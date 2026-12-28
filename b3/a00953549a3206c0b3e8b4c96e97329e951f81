@@ -1,0 +1,27 @@
+src/packages/uploader/preview.taro.tsx
+  s_a02e278c39bd2a::t_29db02b5663594 8,106-108,123,127
+  s_a02e278c39bd2a::t_59373ed491716a 9,13-20,24,29,53-58,92-96
+src/packages/uploader/uploader.taro.tsx
+  s_a02e278c39bd2a::t_59373ed491716a 19,112,137-139,180-185,204,238,240,255,295,371
+  s_a02e278c39bd2a::t_29db02b5663594 10,12,16,27-28,113-117,121-127,130-131,141-142,145,162,165-172,174,177,179,187-192,195-196,198-203,205-209,211-215,217,223-225,228,237,243,245,248-250,254,256,273-274,277,285-294,296-298,300-303,306-311,313-315,317,327,329-335,346,353-358
+src/packages/uploader/demos/taro/demo10.tsx
+  s_a02e278c39bd2a::t_29db02b5663594 2,67-72
+src/packages/uploader/demo.taro.tsx
+  s_a02e278c39bd2a::t_29db02b5663594 62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "b3a00953549a3206c0b3e8b4c96e97329e951f81",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
