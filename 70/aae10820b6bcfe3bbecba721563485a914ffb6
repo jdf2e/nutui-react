@@ -1,0 +1,20 @@
+src/packages/backtop/backtop.taro.tsx
+  s_a02e278c39bd2a::t_97ba9105e86787 79-81,104
+  s_a02e278c39bd2a::t_ef4c7bc23e271d 9-11,42,51,76,78,82,90,96,100-103,105-107
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "70aae10820b6bcfe3bbecba721563485a914ffb6",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
