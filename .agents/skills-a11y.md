@@ -31,11 +31,15 @@ AI 必须根据当前编辑的文件后缀切换属性命名风格：
 
 ### 2.2 角色显式声明 (Roles)
 
-交互式容器或承载特定功能的组件必须声明 `role` (Web) 或 `ariaRole` (Taro)：
+按组件和平台声明角色。
 
 - **Button**: `role="button"` / `ariaRole="button"`
-- **Dialog/Popup**: `role="dialog"` / `ariaRole="dialog"` + `aria-modal="true"` / `ariaModal={true}`
+- **Dialog**: `role="dialog"` / `ariaRole="dialog"` + `aria-modal="true"` / `ariaModal={true}`
 - **TabItem**: `role="tab"` / `ariaRole="tab"`
+- **Web Popup** 保留 `role="dialog"`。
+- **Taro Popup** 面板根节点不设置 `ariaRole="dialog"` 或 `ariaLabel`，也不将 `title` 用作整层的无障碍名称。关闭按钮保留 `ariaRole="button"` 和独立的 `ariaLabel`。
+
+Dynamic iOS 真机实测，在面板根节点单独设置 `ariaRole="dialog"` 或 `ariaLabel` 都会影响 VoiceOver 逐项聚焦。移除两者后，无论是否启用手势，内部控件均可独立朗读和操作。
 
 ### 2.3 视觉隐藏处理
 
@@ -117,7 +121,8 @@ AI 在生成的代码中必须自检：
 1. [ ] 所有的图片/图标是否有 `alt` 或 `aria-hidden`？
 2. [ ] 无文字的按钮是否强制要求了 `aria-label`/`ariaLabel`？
 3. [ ] 状态（Disabled/Busy）是否双向绑定到 ARIA？
-4. [ ] 弹出层是否设置了 `role="dialog"` 和 `modal` 标记？
+4. [ ] Dialog 和 Popup 的角色是否符合 2.2 节中各自的平台规则？
+5. [ ] Taro Popup 启用和停用手势时，读屏用户能否逐项聚焦、朗读并操作内部控件和关闭按钮？
 
 ## 6. 自动化治理工具 (Automation Tools)
 
