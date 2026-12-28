@@ -1,0 +1,24 @@
+src/packages/trendarrow/trendarrow.taro.tsx
+  s_a02e278c39bd2a::t_46125af0135f51 52,66,84
+  s_a02e278c39bd2a::t_842bcb19bf49ab 54-60,67-68,70,81-83,85-88
+src/packages/trendarrow/trendarrow.scss
+  s_a02e278c39bd2a::t_842bcb19bf49ab 8,10-12,21-26
+  s_a02e278c39bd2a::t_2a9c26e825d4d1 9
+  s_a02e278c39bd2a::t_46125af0135f51 13-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "b69171e34b331d1a4f35121e54ce25baf308c503",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
