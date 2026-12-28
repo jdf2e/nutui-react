@@ -46,6 +46,22 @@ function start(target: Node, pageX = 25, pageY = 550) {
   }
 }
 
+test.each([false, true])(
+  'keeps the original web dialog and close button (gestures=%s)',
+  (closeOnPullDown) => {
+    render(
+      <Popup
+        {...sheet}
+        closeOnPullDown={closeOnPullDown}
+        closeable
+        closeAriaLabel="Close"
+      />
+    )
+    expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-label')
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+  }
+)
+
 test('keeps the gesture exit duration until afterClose', () => {
   const afterClose = vi.fn()
   const popup = (visible: boolean, duration: number) => (

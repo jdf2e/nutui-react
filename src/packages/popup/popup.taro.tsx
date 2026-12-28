@@ -277,16 +277,8 @@ function GesturePanel(
     panelRef: React.MutableRefObject<any>
   }
 ) {
-  const {
-    platform,
-    panelRef,
-    options,
-    visible,
-    header,
-    className,
-    ariaLabel,
-    style,
-  } = props
+  const { platform, panelRef, options, visible, header, className, style } =
+    props
   const { children, top } = options
   const id = `nut-popup-gesture-${useUuid()}`
   const dynamic = deviceAdapter && platform === 'dynamic'
@@ -458,8 +450,6 @@ function GesturePanel(
     <View
       id={id}
       ref={panelRef}
-      ariaRole="dialog"
-      ariaLabel={ariaLabel}
       className={`${className} nut-popup-gesture-panel`}
       style={{ ...panel, ...(padding > 0 && { paddingTop: length(padding) }) }}
       onClick={options.onClick}
@@ -523,7 +513,6 @@ export const Popup: FunctionComponent<
     centerBase,
     segment,
     duoOverlayScope,
-    ariaLabel,
     resizable,
     minHeight,
     onOpen,
@@ -962,8 +951,6 @@ export const Popup: FunctionComponent<
     />
   ) : null
 
-  const dialogLabel =
-    ariaLabel || (typeof title === 'string' ? title : undefined)
   const renderPop = () => {
     if (gesturePlatform) {
       return (
@@ -971,7 +958,6 @@ export const Popup: FunctionComponent<
           platform={gesturePlatform}
           panelRef={nodeRef}
           options={options}
-          ariaLabel={dialogLabel}
           visible={!!innerVisible}
           className={popClassName}
           style={popStyles}
@@ -1013,8 +999,6 @@ export const Popup: FunctionComponent<
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
-          ariaRole="dialog"
-          ariaLabel={dialogLabel}
         >
           {accessory}
           {header}
