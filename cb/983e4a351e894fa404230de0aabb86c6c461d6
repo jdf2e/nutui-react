@@ -1,0 +1,31 @@
+src/packages/drag/demo.taro.tsx
+  s_a02e278c39bd2a::t_59d48351871a3b 40
+src/packages/drag/drag.taro.tsx
+  s_a02e278c39bd2a::t_59d48351871a3b 1-7,9,14,73-75,83-97,99-105,129-130,171,180-192,194-204,206-217,219
+  s_a02e278c39bd2a::t_27133180ae94e6 8,46-55,111-113,116,122,125-126,128
+  s_a02e278c39bd2a::t_e6a9fe3dd50317 10-12,17,32,45,60,70,72,76-79,82,98,107-108,114-115,117,123-124,131-132,134-136,153-154,158-166,172-173
+  s_a02e278c39bd2a::t_2b56d5d758ff44 63,137-152,170,174-177
+  s_a02e278c39bd2a::t_41acf0b20c9135 81,109
+src/packages/drag/demos/taro/demo4.tsx
+  s_a02e278c39bd2a::t_59d48351871a3b 3,26-42
+  s_a02e278c39bd2a::t_e6a9fe3dd50317 1-2,4-5,7-10,12,15,18-19,24-25,43-44,48-50,58-60
+  s_a02e278c39bd2a::t_2b56d5d758ff44 6,16,20-23,64
+src/packages/drag/drag.scss
+  s_a02e278c39bd2a::t_e6a9fe3dd50317 4,7,12,14,16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "cb983e4a351e894fa404230de0aabb86c6c461d6",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
