@@ -1,0 +1,35 @@
+src/locales/ja-JP.ts
+  s_a02e278c39bd2a::t_c4f3d1fb94286d 15,86-87
+src/locales/vi-VN.ts
+  s_a02e278c39bd2a::t_c4f3d1fb94286d 15,83-84
+src/locales/base.ts
+  s_a02e278c39bd2a::t_c4f3d1fb94286d 13,66-67
+src/locales/zh-CN.ts
+  s_a02e278c39bd2a::t_c4f3d1fb94286d 15,86-87
+src/locales/tr-TR.ts
+  s_a02e278c39bd2a::t_c4f3d1fb94286d 15,91-92
+src/locales/en-US.ts
+  s_a02e278c39bd2a::t_c4f3d1fb94286d 15,82-83
+src/locales/zh-TW.ts
+  s_a02e278c39bd2a::t_c4f3d1fb94286d 15,86-87
+src/locales/id-ID.ts
+  s_a02e278c39bd2a::t_c4f3d1fb94286d 15,83-84
+src/locales/zh-UG.ts
+  s_a02e278c39bd2a::t_c4f3d1fb94286d 15,82-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "4f63bb158b32f1dee8aa12d99bc9e71c6fccdc22",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
