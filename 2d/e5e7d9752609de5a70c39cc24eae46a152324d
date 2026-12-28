@@ -1,0 +1,21 @@
+src/packages/tag/tag.taro.tsx
+  s_a02e278c39bd2a::t_ee1bc258e82ac1 7-8,44,51,72,74,76,93-99,104-109,115-119
+src/packages/tag/tag.scss
+  s_a02e278c39bd2a::t_ee1bc258e82ac1 28-41,47,106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "2de5e7d9752609de5a70c39cc24eae46a152324d",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
