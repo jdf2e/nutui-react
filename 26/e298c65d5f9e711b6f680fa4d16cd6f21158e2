@@ -1,0 +1,19 @@
+src/packages/trendarrow/trendarrow.taro.tsx
+  s_a02e278c39bd2a::t_dda149a98a82ec 1,5,17-18,44,56-57,66,92-93,95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "26e298c65d5f9e711b6f680fa4d16cd6f21158e2",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
