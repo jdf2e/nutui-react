@@ -1,0 +1,29 @@
+src/packages/backtop/backtop.taro.tsx
+  s_a02e278c39bd2a::t_8ce400f269e908 32,59,65,78-83
+  s_a02e278c39bd2a::t_b6ba3cf5ebad57 10,40-42,50-52,58,75-76,84-86
+  s_a02e278c39bd2a::t_45b55c4a29914a 1
+  s_a02e278c39bd2a::t_063d2cb1c27990 68-69,77
+src/packages/backtop/demo.taro.tsx
+  s_a02e278c39bd2a::t_b6ba3cf5ebad57 4,30-31
+src/packages/backtop/demos/taro/demo5.tsx
+  s_a02e278c39bd2a::t_b6ba3cf5ebad57 5-6,14-16,19-23,25-30,34-35,38
+  s_a02e278c39bd2a::t_031a938bfb5b9e 24
+  s_a02e278c39bd2a::t_8ce400f269e908 7,17-18,31-32
+  s_a02e278c39bd2a::t_063d2cb1c27990 1,9-11,33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "b7b56c2be949337c997240305e0e71530115348b",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
