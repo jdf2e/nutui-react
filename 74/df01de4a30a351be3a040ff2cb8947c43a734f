@@ -1,0 +1,30 @@
+src/packages/menuitem/menuitem.taro.tsx
+  s_a02e278c39bd2a::t_e214fb95923d0b 16,60,168-169,209,216,220,223-224,237,241,246
+  s_a02e278c39bd2a::t_4b35629c0cd722 225
+  s_a02e278c39bd2a::t_4b8ac147b56feb 210-212
+  s_a02e278c39bd2a::t_8253fac4dcb979 256
+src/packages/menu/menu.scss
+  s_a02e278c39bd2a::t_e214fb95923d0b 41-42
+src/packages/menuitem/menuitem.scss
+  s_a02e278c39bd2a::t_e214fb95923d0b 31-36
+src/packages/menu/menu.taro.tsx
+  s_a02e278c39bd2a::t_8253fac4dcb979 147-148,172,176-178
+  s_a02e278c39bd2a::t_4b35629c0cd722 179-180
+  s_a02e278c39bd2a::t_e214fb95923d0b 14,50,146,149,154,156,165,175,181,183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "74df01de4a30a351be3a040ff2cb8947c43a734f",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
