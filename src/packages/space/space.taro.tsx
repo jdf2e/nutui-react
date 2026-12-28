@@ -2,6 +2,7 @@ import React, { FunctionComponent } from 'react'
 import { View } from '@tarojs/components'
 import classNames from 'classnames'
 import { useRtl } from '@/packages/configprovider/index.taro'
+import { harmony, td } from '@/utils/taro/platform'
 import { TaroSpaceProps } from '@/types'
 
 const prefixCls = 'nut-space'
@@ -18,6 +19,7 @@ export const Space: FunctionComponent<
     ...props,
   }
   const rtl = useRtl()
+  const reverse = rtl && direction === 'horizontal' && (td() || harmony())
   const cls = classNames(prefixCls, {
     [`${prefixCls}-${direction}`]: direction,
     [`${prefixCls}-${direction}-wrap`]: wrap,
@@ -33,7 +35,10 @@ export const Space: FunctionComponent<
   const childrenCount = React.Children.count(children)
 
   return (
-    <View className={cls} style={style}>
+    <View
+      className={cls}
+      style={reverse ? { flexDirection: 'row-reverse', ...style } : style}
+    >
       {React.Children.map(children, (child, idx) => {
         const isLast = idx === childrenCount - 1
         return (
