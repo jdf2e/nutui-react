@@ -66,7 +66,7 @@ function readWindow() {
 function GesturePanel(
   props: PopupGesturePanelProps & { panelRef: React.RefObject<HTMLDivElement> }
 ) {
-  const { panelRef, options, header, className, ariaLabel, visible } = props
+  const { panelRef, options, header, className, visible } = props
   const [viewport, setViewport] = useState(readWindow)
   useEffect(() => {
     if (!visible) return
@@ -93,7 +93,6 @@ function GesturePanel(
   return (
     <div
       role="dialog"
-      aria-label={ariaLabel}
       ref={panelRef}
       className={`${className} nut-popup-gesture-panel`}
       style={panel}
@@ -399,9 +398,6 @@ export const Popup: FunctionComponent<
           duration={transitionDuration}
           onClose={close}
           header={renderTitle()}
-          ariaLabel={
-            options.ariaLabel || (typeof title === 'string' ? title : undefined)
-          }
           className={popClassName}
           style={popStyles}
         />

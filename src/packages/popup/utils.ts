@@ -5,7 +5,6 @@ import type { BasePopup } from '@/types'
 
 export type PopupGesturePanelProps = {
   options: BasePopup
-  ariaLabel?: string
   header: React.ReactNode
   className: string
   style: React.CSSProperties

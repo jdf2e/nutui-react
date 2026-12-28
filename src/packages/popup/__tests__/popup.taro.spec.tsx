@@ -157,27 +157,42 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     vi.useRealTimers()
   })
 
-  test('should expose an accessible dialog name', () => {
-    const { container, rerender } = render(
-      <Popup visible title="选择地址">
-        内容
-      </Popup>
-    )
-    expect(container.querySelector('.nut-popup')).toHaveAttribute(
-      'role',
-      'dialog'
-    )
-    expect(container.querySelector('.nut-popup')).toHaveAttribute(
-      'aria-label',
-      '选择地址'
-    )
-
-    rerender(<Popup visible ariaLabel="地址弹层" />)
-    expect(container.querySelector('.nut-popup')).toHaveAttribute(
-      'aria-label',
-      '地址弹层'
-    )
-  })
+  describe.each(['ios', 'android', 'harmony', 'weapp', 'h5'])(
+    '%s accessibility',
+    (platform) => {
+      test.each([false, true])(
+        'keeps labels on individual controls (gestures=%s)',
+        (closeOnPullDown) => {
+          ;(Taro as any).__setMockSystemInfo({
+            platform,
+            env: platform === 'h5' ? 'WEB' : undefined,
+          })
+          const { container, getByRole } = render(
+            <Popup
+              visible
+              position="bottom"
+              title="配送"
+              ariaLabel="配送地址"
+              closeable
+              closeAriaLabel="关闭配送"
+              closeOnPullDown={closeOnPullDown}
+              animated={false}
+            >
+              <View ariaRole="button" ariaLabel="选择地址" />
+            </Popup>
+          )
+          const panel = container.querySelector('.nut-popup')!
+          expect(panel).not.toHaveAttribute('role')
+          expect(panel).not.toHaveAttribute('aria-label')
+          expect(
+            panel.querySelector('.nut-popup-title-title')
+          ).not.toHaveAttribute('aria-label')
+          expect(getByRole('button', { name: '选择地址' })).toBeInTheDocument()
+          expect(getByRole('button', { name: '关闭配送' })).toBeInTheDocument()
+        }
+      )
+    }
+  )
 
   test('should open once and stay closed after an internal overlay close', () => {
     const onOpen = vi.fn()
@@ -763,17 +778,6 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     scrollList(panel.querySelector('#body')!, 100)
     drag(panel.querySelector('.nut-popup-bottom-top')!, 30, 0, 30)
     expect(onClose).toHaveBeenCalledTimes(1)
-  })
-
-  test('uses the dialog name on the panel only', () => {
-    const { panel, rerender, container } = openPanel({ title: '配送' })
-    expect(panel).toHaveAttribute('role', 'dialog')
-    expect(panel).toHaveAttribute('aria-label', '配送')
-    rerender(
-      <Popup visible position="bottom" closeOnPullDown ariaLabel="配送地址" />
-    )
-    expect(panel).toHaveAttribute('aria-label', '配送地址')
-    expect(container.querySelectorAll('[role=dialog]')).toHaveLength(1)
   })
 
   test.each(['ios', 'android', 'harmony'])(
