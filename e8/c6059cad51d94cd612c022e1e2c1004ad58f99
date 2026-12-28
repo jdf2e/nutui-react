@@ -1,0 +1,21 @@
+.agents/skills-a11y.md
+  s_a15314e0dbfb5f::t_ef553897ed5505 34,39-40,125
+  s_a15314e0dbfb5f::t_68f28c626df477 42
+  s_a15314e0dbfb5f::t_b089d50c489376 37,124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "e8c6059cad51d94cd612c022e1e2c1004ad58f99",
+  "prompts": {},
+  "sessions": {
+    "s_a15314e0dbfb5f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a278b2-94de-7a92-a393-6f9a6ff5b439",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
