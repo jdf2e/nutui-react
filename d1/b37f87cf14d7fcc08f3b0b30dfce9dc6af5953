@@ -1,0 +1,21 @@
+src/packages/indicator/indicator.scss
+  s_a02e278c39bd2a::t_7171e41db9b70d 218-220,222,226-227
+src/packages/indicator/indicator.taro.tsx
+  s_a02e278c39bd2a::t_7171e41db9b70d 49,56,72-75,82,110-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "d1b37f87cf14d7fcc08f3b0b30dfce9dc6af5953",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
