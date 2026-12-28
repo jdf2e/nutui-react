@@ -1,0 +1,25 @@
+src/packages/safearea/demo.taro.tsx
+  s_a02e278c39bd2a::t_fef7a29e997d13 27-29
+  s_a02e278c39bd2a::t_1b6c9483075f2c 4,25-26,30
+src/packages/safearea/safearea.taro.tsx
+  s_a02e278c39bd2a::t_1b6c9483075f2c 3,5-6,10-26,38,41,47
+  s_a02e278c39bd2a::t_fef7a29e997d13 27-37,44-45
+src/packages/safearea/demos/taro/demo1.tsx
+  s_a02e278c39bd2a::t_1b6c9483075f2c 2,22-23,28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "91390e08e2582fb2fa5f2070c73e000e5560ef7c",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
