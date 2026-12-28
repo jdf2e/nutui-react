@@ -1,0 +1,24 @@
+src/packages/elevator/elevator.taro.tsx
+  s_a02e278c39bd2a::t_aed32e4e1a79e7 116-119,138-140,176-177,180-181,243-247,295-299
+  s_a02e278c39bd2a::t_2d12c26610643e 20,73,82,109-111,115,121-122,124,132,137,149,230,252,257,260-262,285,309-311,335
+src/packages/elevator/elevator.scss
+  s_a02e278c39bd2a::t_a1a9c21932e068 143,173-175
+  s_a02e278c39bd2a::t_2d12c26610643e 28-29,35-36,45-46,66,71,114-116,144
+  s_a02e278c39bd2a::t_7c82d2e0948ed0 176-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "d420deba4cb19d949aa06ec0b2c5aaa9a5e6f467",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
