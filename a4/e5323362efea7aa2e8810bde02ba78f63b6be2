@@ -1,0 +1,21 @@
+src/packages/elevator/elevator.taro.tsx
+  s_a02e278c39bd2a::t_1974b933348e5b 79-80,301
+src/packages/elevator/elevator.scss
+  s_a02e278c39bd2a::t_1974b933348e5b 95-96,101-108
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "a4e5323362efea7aa2e8810bde02ba78f63b6be2",
+  "prompts": {},
+  "sessions": {
+    "s_a02e278c39bd2a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2b346-c725-7f12-a5b0-9641c22acc10",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
