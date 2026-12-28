@@ -54,7 +54,7 @@ export const Row: FunctionComponent<
   const { direction, theme } = useConfig()
   const native = td() || harmony()
   const rtl = native && direction === 'rtl'
-  const scale = Number(theme?.nutScaleF)
+  const scale = Number(theme?.nutScaleF ?? theme?.['--nut-scale-f'])
   const parentRow = {
     rtl,
     gutter:
