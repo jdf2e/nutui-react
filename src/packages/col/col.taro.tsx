@@ -13,7 +13,7 @@ const defaultProps = {
   gutter: '0',
   isFirst: false,
   isLast: false,
-} as TaroColProps
+} satisfies Partial<TaroColProps>
 
 export const Col: FunctionComponent<Partial<TaroColProps>> = (props) => {
   const { className, style, span, offset, children, isFirst, isLast, onClick } =
@@ -39,11 +39,9 @@ export const Col: FunctionComponent<Partial<TaroColProps>> = (props) => {
         { 'nut-col-gutter': !rtl && gutter },
         className
       )}
-      ariaRole={props.onClick ? 'button' : undefined}
+      ariaRole={onClick ? 'button' : undefined}
       style={{ ...style, ...spacing }}
-      onClick={(e) => {
-        onClick && onClick(e, 'col')
-      }}
+      onClick={onClick ? (e) => onClick(e, 'col') : undefined}
     >
       {children}
     </View>

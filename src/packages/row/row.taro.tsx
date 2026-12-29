@@ -17,7 +17,7 @@ const defaultProps = {
   align: 'flex-start',
   wrap: 'nowrap',
   gutter: '0',
-} as TaroRowProps
+} satisfies Partial<TaroRowProps>
 export const Row: FunctionComponent<
   Partial<TaroRowProps> & Omit<React.HTMLAttributes<HTMLDivElement>, 'onClick'>
 > = (props) => {
@@ -67,11 +67,9 @@ export const Row: FunctionComponent<
     <DataContext.Provider value={parentRow}>
       <View
         className={classNames(getClasses(), className)}
-        ariaRole={props.onClick ? 'button' : undefined}
+        ariaRole={onClick ? 'button' : undefined}
         style={rtl ? { flexDirection: 'row-reverse', ...style } : style}
-        onClick={(e) => {
-          onClick?.(e as any, 'row')
-        }}
+        onClick={onClick ? (e) => onClick(e, 'row') : undefined}
       >
         {columns.map((child, index) => {
           // @ts-ignore
