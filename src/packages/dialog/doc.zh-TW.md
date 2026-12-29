@@ -78,6 +78,14 @@ import { Dialog } from '@nutui/nutui-react'
 
 :::
 
+### 通過 ref 獲取彈窗節點
+
+:::demo
+
+<CodeBlock src='h5/demo9.tsx'></CodeBlock>
+
+:::
+
 ## Dialog
 
 ### Props
@@ -107,6 +115,7 @@ import { Dialog } from '@nutui/nutui-react'
 | onClose | 關閉回調，任何情況關閉彈窗都會觸發 | `() => void` | `-` |
 | onClick | 點擊自身回調 | `() => void` | `-` |
 | onOverlayClick | 點擊蒙層觸發 | `() => void` | `-` |
+| ref | 獲取對話框主體（`.nut-dialog`）節點引用 | `React.Ref<HTMLDivElement>` | `-` |
 
 對於**指令式**創建出來的 Dialog，**並不會感知父組件的重渲染和其中 state 的更新**，因此下面這種寫法是錯誤的：
 

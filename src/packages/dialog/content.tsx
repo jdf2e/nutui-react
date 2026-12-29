@@ -1,4 +1,9 @@
-import React, { FunctionComponent, HTMLAttributes, MouseEvent } from 'react'
+import React, {
+  ForwardRefRenderFunction,
+  HTMLAttributes,
+  MouseEvent,
+  forwardRef,
+} from 'react'
 import classNames from 'classnames'
 import { WebContentProps } from '@/types'
 
@@ -12,10 +17,11 @@ export const defaultContentProps = {
   onClick: () => {},
 }
 
-export const Content: FunctionComponent<
+const InternalContent: ForwardRefRenderFunction<
+  HTMLDivElement,
   Partial<WebContentProps> &
     Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'content'>
-> = (props) => {
+> = (props, ref) => {
   const {
     visible,
     title,
@@ -67,6 +73,7 @@ export const Content: FunctionComponent<
       {close}
       {header}
       <div
+        ref={ref}
         className={classPrefix}
         style={{ display: visible ? 'flex' : 'none' }}
       >
@@ -78,4 +85,5 @@ export const Content: FunctionComponent<
   )
 }
 
+export const Content = forwardRef(InternalContent)
 Content.displayName = 'NutContent'

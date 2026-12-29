@@ -78,6 +78,14 @@ import { Dialog } from '@nutui/nutui-react'
 
 :::
 
+### Get dialog element via ref
+
+:::demo
+
+<CodeBlock src='h5/demo9.tsx'></CodeBlock>
+
+:::
+
 ## Dialog
 
 ### Props
@@ -107,6 +115,7 @@ import { Dialog } from '@nutui/nutui-react'
 | onClose | Turn off the callback, and the pop -up window will be triggered in any case | `() => void` | `-` |
 | onClick | Click yourself to call back | `() => void` | `-` |
 | onOverlayClick | Click Overlay | `() => void` | `-` |
+| ref | Ref forwarded to the dialog container (`.nut-dialog`) element | `React.Ref<HTMLDivElement>` | `-` |
 
 It should be noted that for the Dialog created by instructive, ** will not perceive the re-rendering of the parent component and the update of the state in it**, so the following writing is completely wrong:
 

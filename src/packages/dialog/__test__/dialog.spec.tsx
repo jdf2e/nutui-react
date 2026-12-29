@@ -145,3 +145,58 @@ test('should display loading when onConfirm returns a promise', async () => {
 
   expect(mockOnConfirm).toHaveBeenCalled()
 })
+
+test('should forward ref to .nut-dialog element', () => {
+  const dialogRef = React.createRef<HTMLDivElement>()
+  const callbackRef = vi.fn()
+
+  const { container, rerender, unmount } = render(
+    <Dialog ref={dialogRef} title="Ref Title" visible>
+      ref content
+    </Dialog>
+  )
+
+  const dialogEle = container.querySelector('.nut-dialog')
+  expect(dialogRef.current).toBe(dialogEle)
+  expect(dialogRef.current).toHaveClass('nut-dialog')
+
+  rerender(
+    <Dialog ref={callbackRef} title="Ref Title" visible>
+      ref content
+    </Dialog>
+  )
+  expect(callbackRef).toHaveBeenCalledWith(
+    container.querySelector('.nut-dialog')
+  )
+
+  rerender(
+    <Dialog ref={dialogRef} title="Ref Title" visible>
+      ref content
+    </Dialog>
+  )
+  expect(dialogRef.current).toBe(container.querySelector('.nut-dialog'))
+  unmount()
+  expect(dialogRef.current).toBeNull()
+})
+
+test('should attach ref when visible toggles from false to true and keep static methods', () => {
+  const dialogRef = React.createRef<HTMLDivElement>()
+
+  const { container, rerender } = render(
+    <Dialog ref={dialogRef} title="Hidden Ref" visible={false}>
+      hidden content
+    </Dialog>
+  )
+
+  expect(dialogRef.current).toBeNull()
+
+  rerender(
+    <Dialog ref={dialogRef} title="Visible Ref" visible>
+      visible content
+    </Dialog>
+  )
+
+  expect(dialogRef.current).toBe(container.querySelector('.nut-dialog'))
+  expect(typeof Dialog.confirm).toBe('function')
+  expect(typeof Dialog.alert).toBe('function')
+})

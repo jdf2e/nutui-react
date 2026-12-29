@@ -8,6 +8,7 @@ import Demo5 from './demos/h5/demo5'
 import Demo6 from './demos/h5/demo6'
 import Demo7 from './demos/h5/demo7'
 import Demo8 from './demos/h5/demo8'
+import Demo9 from './demos/h5/demo9'
 
 const DialogDemo = () => {
   const [translated] = useTranslate({
@@ -21,6 +22,7 @@ const DialogDemo = () => {
       title5: '带关闭按钮',
       title6: '自定义内容区域',
       title7: '顶部带插图',
+      title8: '通过 ref 获取弹窗节点',
     },
     'en-US': {
       funUse: 'Function use',
@@ -32,6 +34,7 @@ const DialogDemo = () => {
       title5: 'With close button',
       title6: 'Custom content area',
       title7: 'Top with picture',
+      title8: 'Get dialog element via ref',
     },
   })
 
@@ -55,6 +58,8 @@ const DialogDemo = () => {
         <Demo7 />
         <h2>{translated.title7}</h2>
         <Demo8 />
+        <h2>{translated.title8}</h2>
+        <Demo9 />
       </div>
     </>
   )

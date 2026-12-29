@@ -818,4 +818,71 @@ describe('Dialog Taro Duo Adaptation', () => {
     )
     expect(dialogLeftLayout.popupStyle.left).toBe('50%')
   })
+
+  test('should forward ref to .nut-dialog View and preserve static methods', () => {
+    const dialogRef = React.createRef<any>()
+    const callbackRef = vi.fn()
+
+    const { container, rerender, unmount } = render(
+      <Dialog ref={dialogRef} title="A11y Ref" visible>
+        ref 内容
+      </Dialog>
+    )
+
+    const dialogEle = container.querySelector('.nut-dialog')
+    expect(dialogRef.current).toBe(dialogEle)
+    expect(dialogRef.current).toHaveClass('nut-dialog')
+
+    rerender(
+      <Dialog ref={callbackRef} title="A11y Ref" visible>
+        ref 内容
+      </Dialog>
+    )
+    expect(callbackRef).toHaveBeenCalledWith(
+      container.querySelector('.nut-dialog')
+    )
+
+    rerender(
+      <Dialog ref={dialogRef} title="A11y Ref" visible>
+        ref 内容
+      </Dialog>
+    )
+    expect(dialogRef.current).toBe(container.querySelector('.nut-dialog'))
+    expect(typeof Dialog.open).toBe('function')
+    expect(typeof Dialog.close).toBe('function')
+
+    unmount()
+    expect(dialogRef.current).toBeNull()
+  })
+
+  test('should preserve ref across visible toggles and imperative open/close', () => {
+    const dialogRef = React.createRef<any>()
+
+    const { container } = render(
+      <Dialog
+        id="taro-ref-dialog"
+        ref={dialogRef}
+        title="Imperative Ref"
+        visible={false}
+      >
+        内容
+      </Dialog>
+    )
+
+    const dialogEle = container.querySelector('.nut-dialog') as HTMLElement
+    expect(dialogRef.current).toBe(dialogEle)
+    expect(dialogRef.current.style.display).toBe('none')
+
+    act(() => {
+      Dialog.open('taro-ref-dialog', { title: 'Opened' })
+    })
+    expect(dialogRef.current).toBe(dialogEle)
+    expect(dialogRef.current.style.display).toBe('flex')
+
+    act(() => {
+      Dialog.close('taro-ref-dialog')
+    })
+    expect(dialogRef.current).toBe(dialogEle)
+    expect(dialogRef.current.style.display).toBe('none')
+  })
 })

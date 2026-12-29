@@ -78,6 +78,14 @@ import { Dialog } from '@nutui/nutui-react-taro'
 
 :::
 
+### 通过 ref 获取弹窗节点
+
+:::demo
+
+<CodeBlock src='taro/demo9.tsx'></CodeBlock>
+
+:::
+
 ## Dialog
 
 ### Props
@@ -107,6 +115,7 @@ import { Dialog } from '@nutui/nutui-react-taro'
 | onClose | 关闭回调，任何情况关闭弹窗都会触发 | `() => void` | `-` |
 | onClick | 点击自身回调 | `() => void` | `-` |
 | onOverlayClick | 点击蒙层触发 | `() => void` | `-` |
+| ref | 获取对话框主体（`.nut-dialog`）节点引用 | `React.Ref<any>` | `-` |
 
 ### Methods
 

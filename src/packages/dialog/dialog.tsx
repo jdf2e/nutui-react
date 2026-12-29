@@ -46,10 +46,10 @@ const defaultProps = {
   ariaLabel: 'dialog',
 }
 
-const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
-  props,
-  ref
-) => {
+const BaseDialog: ForwardRefRenderFunction<
+  HTMLDivElement,
+  Partial<WebDialogProps>
+> = (props, ref) => {
   const {
     closeOnOverlayClick,
     confirmText,
@@ -253,6 +253,7 @@ const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
         appear
       >
         <Content
+          ref={ref}
           className={className}
           style={{ zIndex, ...style }}
           title={title}
