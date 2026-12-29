@@ -1,3 +1,9 @@
+# v3.0.24-cpp-beta.14
+
+`2026-12-29`
+
+- :sparkles: feat(dialog): H5 与 Taro 双端 Dialog 新增 `ref` 转发，支持获取 `.nut-dialog` 主体节点，并补充示例、文档与单元测试
+
 # v3.0.24-cpp-beta.13
 
 `2026-12-28`
