@@ -35,7 +35,8 @@ export const Col: FunctionComponent<Partial<TaroColProps>> = (props) => {
         'nut-col',
         `nut-col-${span}`,
         `nut-col-offset-${offset}`,
-        { 'nut-col-gutter': gutter },
+        // 原生 RTL 已按列顺序分配间距，旧样式会清空首尾列的内侧间距。
+        { 'nut-col-gutter': !rtl && gutter },
         className
       )}
       ariaRole={props.onClick ? 'button' : undefined}
