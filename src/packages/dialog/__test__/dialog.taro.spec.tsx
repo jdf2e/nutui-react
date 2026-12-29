@@ -818,4 +818,120 @@ describe('Dialog Taro Duo Adaptation', () => {
     )
     expect(dialogLeftLayout.popupStyle.left).toBe('50%')
   })
+
+  test('should forward ref to .nut-dialog View for accessibility anchoring', () => {
+    const dialogRef = React.createRef<any>()
+    const callbackRef = vi.fn()
+
+    const { container, rerender } = render(
+      <Dialog ref={dialogRef} title="A11y Ref" visible>
+        无障碍锚点内容
+      </Dialog>
+    )
+
+    const dialogEle = container.querySelector('.nut-dialog')
+    expect(dialogRef.current).toBe(dialogEle)
+    expect(dialogRef.current).toHaveClass('nut-dialog')
+
+    rerender(
+      <Dialog ref={callbackRef} title="A11y Ref" visible>
+        无障碍锚点内容
+      </Dialog>
+    )
+    expect(callbackRef).toHaveBeenCalledWith(
+      container.querySelector('.nut-dialog')
+    )
+  })
+
+  test('should support footer variants, badges, closeIcon, overlay click, and imperative open/close', async () => {
+    const { fireEvent } = await import('@testing-library/react')
+    const onCancel = vi.fn()
+    const onClose = vi.fn()
+    const onConfirm = vi.fn(() => Promise.resolve())
+    const onOverlayClick = vi.fn(() => true)
+    const beforeCancel = vi.fn(() => true)
+    const beforeClose = vi.fn(() => true)
+
+    const { container, rerender } = render(
+      <Dialog
+        id="taro-dialog-1"
+        title="Actions"
+        visible
+        closeIcon
+        closeIconPosition="top-right"
+        cancelBadge="New"
+        confirmBadge="Hot"
+        beforeCancel={beforeCancel}
+        beforeClose={beforeClose}
+        onCancel={onCancel}
+        onClose={onClose}
+        onConfirm={onConfirm}
+        onOverlayClick={onOverlayClick}
+      >
+        内容
+      </Dialog>
+    )
+
+    expect(
+      container.querySelector('.nut-dialog-footer-cancel-badge')
+    ).toHaveTextContent('New')
+    expect(
+      container.querySelector('.nut-dialog-footer-ok-badge')
+    ).toHaveTextContent('Hot')
+
+    fireEvent.click(container.querySelector('.nut-dialog-outer')!)
+    fireEvent.click(container.querySelector('.nut-dialog-footer-cancel')!)
+    expect(onCancel).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(container.querySelector('.nut-dialog-close')!)
+    expect(onClose).toHaveBeenCalledTimes(1)
+
+    await act(async () => {
+      fireEvent.click(container.querySelector('.nut-dialog-footer-ok')!)
+    })
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(onClose).toHaveBeenCalledTimes(2)
+
+    fireEvent.click(container.querySelector('.nut-overlay')!)
+    expect(onOverlayClick).toHaveBeenCalled()
+
+    rerender(
+      <Dialog
+        visible
+        footerDirection="vertical"
+        closeIcon={<span className="taro-custom-close">X</span>}
+        beforeCancel={() => false}
+        beforeClose={() => false}
+        onCancel={onCancel}
+        onClose={onClose}
+        onConfirm={() => Promise.reject(new Error('fail'))}
+      >
+        内容
+      </Dialog>
+    )
+
+    expect(container.querySelector('.taro-custom-close')).toBeInTheDocument()
+    fireEvent.click(container.querySelector('.nut-dialog-footer-cancel')!)
+    fireEvent.click(container.querySelector('.nut-dialog-close')!)
+    await act(async () => {
+      fireEvent.click(container.querySelector('.nut-dialog-footer-ok')!)
+    })
+    expect(onCancel).toHaveBeenCalledTimes(2)
+    expect(onClose).toHaveBeenCalledTimes(2)
+
+    rerender(
+      <Dialog visible footer={null} segment="right">
+        无页脚
+      </Dialog>
+    )
+    expect(container.querySelector('.nut-dialog-footer')).toBeNull()
+    expect(container.querySelector('.nut-dialog-outer')).toHaveClass(
+      'nut-dialog-outer-segment-right'
+    )
+
+    act(() => {
+      Dialog.open('taro-dialog-1', { title: 'Opened via event' })
+      Dialog.close('taro-dialog-1')
+    })
+  })
 })

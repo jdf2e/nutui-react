@@ -1,4 +1,8 @@
-import React, { FunctionComponent, HTMLAttributes } from 'react'
+import React, {
+  ForwardRefRenderFunction,
+  HTMLAttributes,
+  forwardRef,
+} from 'react'
 import classNames from 'classnames'
 import { View, ITouchEvent } from '@tarojs/components'
 import { TaroContentProps } from '@/types'
@@ -15,10 +19,11 @@ export const defaultContentProps = {
   microBent: false,
 }
 
-export const Content: FunctionComponent<
+const InternalContent: ForwardRefRenderFunction<
+  any,
   Partial<TaroContentProps> &
     Omit<HTMLAttributes<HTMLDivElement>, 'onClick' | 'title'>
-> = (props) => {
+> = (props, ref) => {
   const {
     visible,
     title,
@@ -78,6 +83,7 @@ export const Content: FunctionComponent<
       {close}
       {header}
       <View
+        ref={ref}
         className={classPrefix}
         style={{ display: visible ? 'flex' : 'none' }}
       >
@@ -89,4 +95,5 @@ export const Content: FunctionComponent<
   )
 }
 
+export const Content = forwardRef(InternalContent)
 Content.displayName = 'NutContent'

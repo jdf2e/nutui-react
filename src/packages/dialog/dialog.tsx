@@ -1,4 +1,5 @@
 import React, {
+  ForwardedRef,
   ForwardRefRenderFunction,
   forwardRef,
   useState,
@@ -253,6 +254,7 @@ const BaseDialog: ForwardRefRenderFunction<unknown, Partial<WebDialogProps>> = (
         appear
       >
         <Content
+          ref={ref as ForwardedRef<HTMLDivElement>}
           className={className}
           style={{ zIndex, ...style }}
           title={title}
