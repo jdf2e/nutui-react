@@ -110,12 +110,12 @@ const isMiniBuild =
   process.env.TARO_ENV === 'kwai' ||
   process.env.TARO_ENV === 'lark' ||
   process.env.TARO_ENV === 'xhs'
-const isNativeBuild =
-  process.env.TARO_ENV === 'dynamic' ||
+const isHarmonyBuild =
   process.env.TARO_ENV === 'jdharmony_cpp' ||
   process.env.TARO_ENV === 'jdharmony' ||
   process.env.TARO_ENV === 'harmony' ||
   process.env.TARO_ENV === 'harmony-hybrid'
+const isNativeBuild = process.env.TARO_ENV === 'dynamic' || isHarmonyBuild
 const unknownBuild = !isH5Build && !isRNBuild && !isMiniBuild && !isNativeBuild
 const deviceAdapter = isNativeBuild || unknownBuild ? device : undefined
 const webAdapter = isH5Build || unknownBuild ? browser : undefined
@@ -221,26 +221,93 @@ function hasDynamicScrollLayout(
   )
 }
 
-function findScrollViews(body: HTMLElement | null) {
-  if (!body) return
+function scrolls(node: HTMLElement, axis: 'X' | 'Y') {
+  return (
+    /^scroll-?view$/i.test(node.tagName) &&
+    String(
+      node.getAttribute(`scroll${axis}`) ||
+        node.getAttribute(axis === 'Y' ? 'scroll-y' : 'scroll-x')
+    ) === 'true'
+  )
+}
+
+// 横向商品条可能嵌在纵向列表里，两个方向分别沿触摸路径判断。
+function touchedScrollViews(
+  body: HTMLElement | null,
+  target: HTMLElement | null
+) {
   let vertical: HTMLElement | undefined
-  let horizontal: HTMLElement | undefined
-  const stack = [body]
-  while (stack.length) {
-    const node = stack.pop()!
-    if (/^scroll-?view$/i.test(node.tagName)) {
-      const y = node.getAttribute('scrollY') || node.getAttribute('scroll-y')
-      const x = node.getAttribute('scrollX') || node.getAttribute('scroll-x')
-      if (!vertical && String(y) === 'true') vertical = node
-      if (!horizontal && String(x) === 'true') horizontal = node
-      if (vertical && horizontal) break
-    }
-    const children = node.childNodes ?? []
-    for (let i = children.length - 1; i >= 0; i--) {
-      stack.push(children[i] as HTMLElement)
-    }
+  let horizontal = false
+  let node = target
+  while (node && node !== body) {
+    if (!vertical && scrolls(node, 'Y')) vertical = node
+    if (scrolls(node, 'X')) horizontal = true
+    if (vertical && horizontal) break
+    node = node.parentNode as HTMLElement | null
   }
   return { vertical, horizontal }
+}
+
+function verticalLists(body: HTMLElement | null, limit = Infinity) {
+  const lists = new Set<HTMLElement>()
+  const stack = body ? [body] : []
+  while (stack.length) {
+    const node = stack.pop()!
+    if (scrolls(node, 'Y')) {
+      lists.add(node)
+      if (lists.size === limit) break
+    }
+    const children = node.childNodes ?? []
+    for (let i = 0; i < children.length; i++)
+      stack.push(children[i] as HTMLElement)
+  }
+  return lists
+}
+
+// 小程序节点没有实时 scrollTop。按节点缓存滚动位置，移除或替换时解除监听。
+function createMiniScrollTracker() {
+  type Entry = {
+    top: number
+    onScroll: EventListener
+    timer?: ReturnType<typeof setTimeout>
+  }
+  const cache = new Map<HTMLElement, Entry>()
+  return (body: HTMLElement | null, touched?: HTMLElement) => {
+    const lists = verticalLists(body)
+    cache.forEach(({ onScroll, timer }, node) => {
+      if (lists.has(node)) return
+      clearTimeout(timer)
+      node.removeEventListener('scroll', onScroll)
+      cache.delete(node)
+    })
+    lists.forEach((node) => {
+      if (cache.has(node)) return
+      const entry: Entry = {
+        top: Number(node.getAttribute('scrollTop') || 0),
+        onScroll(event) {
+          const { scrollTop, deltaY } = (event as CustomEvent).detail
+          entry.top = scrollTop
+          // 微信惯性回顶可能漏掉最后一次 scroll。仅向顶部滚动且未报到顶时，停滚后校准一次。
+          if (process.env.TARO_ENV !== 'weapp') return
+          clearTimeout(entry.timer)
+          entry.timer = undefined
+          if (!(deltaY > 0 && scrollTop > popupScrollTolerance)) return
+          const id = (event.target as HTMLElement).id
+          const timer = setTimeout(() => {
+            const query = Taro.createSelectorQuery()
+            query.select(`#${id}`).scrollOffset()
+            query.exec(([rect]) => {
+              if (entry.timer === timer && rect) entry.top = rect.scrollTop
+            })
+          }, 80)
+          entry.timer = timer
+        },
+      }
+      cache.set(node, entry)
+      node.addEventListener('scroll', entry.onScroll)
+    })
+    return touched && cache.get(touched)?.top
+  }
 }
 
 // Dynamic 节点支持布尔属性。只对已经开启纵滚的列表调用，恢复时也写入布尔值。
@@ -290,7 +357,7 @@ function GesturePanel(
   const [viewport, setViewport] = useState(read)
   Taro.useResize?.(() => setViewport(read()))
   const { ratio, height: full, safeTop, length } = viewport
-  const scrollViews = useRef<ReturnType<typeof findScrollViews>>()
+  const touchedList = useRef<HTMLElement>()
   const android = dynamic && 'android' in viewport && viewport.android
   const gesture = usePopupGestures(
     props,
@@ -299,7 +366,7 @@ function GesturePanel(
     taroGesture,
     android
       ? () => {
-          const list = scrollViews.current?.vertical
+          const list = touchedList.current
           return list && pauseVerticalScroll(list)
         }
       : undefined
@@ -375,74 +442,59 @@ function GesturePanel(
   const padding = Math.max(0, safeTop + panelHeight - full)
   const pauseScroll = dynamic && !android && gesture.swiping
   const bodyRef = useRef<HTMLElement>(null)
-  const scrollTop = useRef(0)
-  const scrollLeft = useRef(0)
-  const onScrollY = useCallback((event: Event) => {
-    scrollTop.current = (event as CustomEvent).detail.scrollTop
-  }, [])
-  const onScrollX = useCallback((event: Event) => {
-    scrollLeft.current = (event as CustomEvent).detail.scrollLeft
-  }, [])
-
-  const refreshScrollViews = useCallback(
-    (touch = false) => {
-      const previous = scrollViews.current
-      const views = findScrollViews(bodyRef.current)
-      scrollViews.current = views
-      const { vertical, horizontal } = views ?? {}
-      if (mini) {
-        if (vertical !== previous?.vertical) {
-          previous?.vertical?.removeEventListener('scroll', onScrollY)
-          scrollTop.current = Number(vertical?.getAttribute('scrollTop') || 0)
-          vertical?.addEventListener('scroll', onScrollY)
-        }
-        if (horizontal !== previous?.horizontal) {
-          previous?.horizontal?.removeEventListener('scroll', onScrollX)
-          scrollLeft.current = Number(
-            horizontal?.getAttribute('scrollLeft') || 0
-          )
-          horizontal?.addEventListener('scroll', onScrollX)
-        }
-      } else if (touch) {
-        scrollTop.current = vertical?.scrollTop ?? 0
-        scrollLeft.current = horizontal?.scrollLeft ?? 0
-      }
-      return vertical
+  const syncMini = useMemo(
+    () => (mini ? createMiniScrollTracker() : undefined),
+    [mini]
+  )
+  useEffect(() => {
+    syncMini?.(bodyRef.current)
+  }, [syncMini, mounted, children])
+  useEffect(
+    () => () => {
+      syncMini?.(null)
     },
-    [mini, onScrollY, onScrollX]
+    [syncMini]
   )
 
   useEffect(() => {
-    const vertical = refreshScrollViews()
-    if (pauseScroll && vertical) return pauseVerticalScroll(vertical)
-  }, [refreshScrollViews, mounted, children, pauseScroll])
-
-  useEffect(
-    () => () => {
-      if (!mini) return
-      scrollViews.current?.vertical?.removeEventListener('scroll', onScrollY)
-      scrollViews.current?.horizontal?.removeEventListener('scroll', onScrollX)
-      scrollViews.current = undefined
-    },
-    [mini, onScrollY, onScrollX]
-  )
+    if (pauseScroll && touchedList.current)
+      return pauseVerticalScroll(touchedList.current)
+  }, [pauseScroll])
 
   if (!mounted) return null
   const events: React.ComponentProps<typeof View> = {}
   let bodyStart: CommonEventFunction | undefined
   if (native || mini) {
-    events.onTouchStart = (e) => start(e as ITouchEvent)
+    events.onTouchStart = (e) => {
+      touchedList.current = undefined
+      start(e as ITouchEvent)
+    }
     events.onTouchMove = (e) => move(e as ITouchEvent)
     events.onTouchEnd = (e) => end(e as ITouchEvent)
     events.onTouchCancel = cancel
 
     bodyStart = (e) => {
-      // 子组件可能独立挂载或替换列表，按下时重新查找，移动中不再遍历。
-      refreshScrollViews(true)
+      const body = bodyRef.current
+      const target = e.target as HTMLElement
+      // 小程序的 target 只提供节点信息，需用 Taro 分配的 id 找回节点。
+      const hit =
+        mini && target.id && !target.parentNode
+          ? document.getElementById(target.id)
+          : target
+      const { vertical, horizontal } = touchedScrollViews(body, hit)
+      let list = vertical
+      // 鸿蒙未绑定触摸事件时 target 可能是正文，只有一个纵向列表才可沿用旧判断。
+      if ((isHarmonyBuild || unknownBuild) && platform === 'harmony' && !list) {
+        const lists = verticalLists(body, 2)
+        if (lists.size === 1) list = lists.values().next().value
+      }
+      touchedList.current = list
+      // 子组件可能独立挂载列表，按下时同步一次，移动中不再查找。
+      const top = syncMini ? syncMini(body, list) : list?.scrollTop
       start(e as ITouchEvent, {
         up: false,
-        down: scrollTop.current <= popupScrollTolerance,
-        side: scrollLeft.current <= popupScrollTolerance,
+        down: (top ?? 0) <= popupScrollTolerance,
+        side: !horizontal,
       })
     }
   }
