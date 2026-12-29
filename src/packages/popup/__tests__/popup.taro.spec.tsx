@@ -765,11 +765,11 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     update({ visible: false }, <Content />)
     update({ visible: true }, <Content />)
     onClose.mockClear()
-    drag(body, 150)
+    drag(list, 150)
     expect(onClose).not.toHaveBeenCalled()
     update({}, <Content key="new" />)
     scrollList(list, 90)
-    drag(body, 150)
+    drag(body.querySelector('scroll-view')!, 150)
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
@@ -1507,6 +1507,46 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     drag(list, 150)
     expect(onClose).toHaveBeenCalledTimes(1)
   })
+  test('weapp reconciles a missing final scroll event without overwriting newer offsets', () => {
+    vi.stubEnv('TARO_ENV', 'weapp')
+    const { panel, onClose, unmount } = openPanel({}, 'weapp')
+    const list = panel.querySelector('#body')!
+    const select = vi.fn()
+    const exec = vi.fn()
+    const query = vi.spyOn(Taro, 'createSelectorQuery').mockReturnValue({
+      select: select.mockReturnValue({ scrollOffset: vi.fn() }),
+      exec,
+    } as any)
+    const towardTop = (scrollTop: number) =>
+      fireEvent(
+        list,
+        new CustomEvent('scroll', { detail: { scrollTop, deltaY: 50 } })
+      )
+    try {
+      towardTop(220)
+      towardTop(120)
+      act(() => vi.runAllTimers())
+      expect(select).toHaveBeenCalledWith('#body')
+      expect(exec).toHaveBeenCalledTimes(1)
+      scrollList(list, 200)
+      exec.mock.calls[0][0]([{ scrollTop: 0 }])
+      drag(list, 150)
+      expect(onClose).not.toHaveBeenCalled()
+      towardTop(80)
+      act(() => vi.runAllTimers())
+      exec.mock.calls[1][0]([{ scrollTop: 0 }])
+      drag(list, 150)
+      expect(onClose).toHaveBeenCalledTimes(1)
+      towardTop(50)
+      unmount()
+      act(() => vi.runAllTimers())
+      expect(exec).toHaveBeenCalledTimes(2)
+    } finally {
+      query.mockRestore()
+      vi.unstubAllEnvs()
+    }
+  })
+
   test.each(['WEAPP', 'ALIPAY', 'JD'])(
     '%s uses scroll events from nested lists and releases replaced nodes',
     (env) => {
@@ -1528,17 +1568,20 @@ describe('Popup Taro Component & Duo Adaptation', () => {
       scroll(list, { scrollTop: 65, scrollLeft: 0 })
       scroll(row, { scrollTop: 0, scrollLeft: 34 })
       update({}, <Content />)
-      drag(body, 150)
-      drag(body, 0, 180)
+      drag(row, 150)
+      drag(row, 0, 180)
+      scroll(row, { scrollLeft: 0 })
+      drag(row, 0, 180)
       expect(onClose).not.toHaveBeenCalled()
-      scroll(row, { scrollLeft: 0.5 })
       pullEvent(body, 'touchStart', 0, 0, 20)
       pullEvent(body, 'touchMove', 0, 300, 180)
       expect(panel.style.transform).toBe('translateY(150px)')
       fireEvent.touchCancel(body)
+      const remove = vi.spyOn(list, 'removeEventListener')
       update({}, <Content key="new" />)
+      expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function))
       scroll(list, { scrollTop: 80 })
-      drag(body, 150)
+      drag(panel.querySelector('#list')!, 150)
       expect(onClose).toHaveBeenCalledTimes(1)
     }
   )
@@ -1638,6 +1681,109 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     }
   )
 
+  describe.each(['ios', 'android', 'harmony', 'weapp'])(
+    '%s scroll targets',
+    (platform) => {
+      test('checks the touched column at press time, including inside a horizontal row', () => {
+        const onCloseOnPullDown = vi.fn(() => false)
+        const { panel, update } = openPanel({ onCloseOnPullDown }, platform)
+        update(
+          {},
+          <>
+            <ScrollView scrollY id="left" />
+            <ScrollView scrollY id="right">
+              <ScrollView scrollX>
+                <View id="item" />
+              </ScrollView>
+            </ScrollView>
+          </>
+        )
+        const left = panel.querySelector('#left')!
+        const right = panel.querySelector('#right')!
+        scrollList(right, 80)
+        drag(right, 150)
+        drag(panel.querySelector('#item')!, 150)
+        expect(onCloseOnPullDown).not.toHaveBeenCalled()
+        drag(left, 150)
+        expect(onCloseOnPullDown).toHaveBeenCalledTimes(1)
+        scrollList(left, 50)
+        scrollList(right, 0)
+        drag(left, 150)
+        expect(onCloseOnPullDown).toHaveBeenCalledTimes(1)
+        drag(right, 150)
+        expect(onCloseOnPullDown).toHaveBeenCalledTimes(2)
+      })
+
+      test('reserves each horizontal list even at its left edge and allows swiping outside', () => {
+        const { panel, update, onClose } = openPanel(
+          { closeOnSwipeRight: true },
+          platform
+        )
+        update(
+          {},
+          <ScrollView scrollY id="list">
+            <ScrollView scrollX id="first" />
+            <ScrollView scrollX>
+              <View id="item" />
+            </ScrollView>
+          </ScrollView>
+        )
+        drag(panel.querySelector('#first')!, 0, 180)
+        drag(panel.querySelector('#item')!, 0, 180)
+        expect(onClose).not.toHaveBeenCalled()
+        panel.querySelector('#first')!.scrollLeft = 60
+        drag(panel.querySelector('#list')!, 0, 180)
+        expect(onClose).toHaveBeenCalledTimes(1)
+      })
+    }
+  )
+
+  test.each(['ios', 'android'])(
+    '%s pauses only the touched list and clears the target on header press',
+    (platform) => {
+      const { panel, update } = openPanel(
+        { closeOnSwipeRight: true, title: '标题' },
+        platform
+      )
+      update(
+        {},
+        <>
+          <ScrollView scrollY id="left" />
+          <ScrollView scrollY id="right" />
+        </>
+      )
+      const left = panel.querySelector('#left')!
+      const right = panel.querySelector('#right')!
+      const header = panel.querySelector('.nut-popup-gesture-header')!
+      for (const target of [right, header]) {
+        pullEvent(target, 'touchStart', 0, 0, 20)
+        pullEvent(target, 'touchMove', 0, 200, 170)
+        expect(left).toHaveAttribute('scrolly', 'true')
+        expect(right).toHaveAttribute('scrolly', String(target !== right))
+        fireEvent.touchCancel(target)
+        expect(right).toHaveAttribute('scrolly', 'true')
+      }
+    }
+  )
+
+  test('Harmony falls back only to a single vertical list when the target is the body', () => {
+    const { panel, update, onClose } = openPanel({}, 'harmony')
+    const body = panel.querySelector('.nut-popup-gesture-body')!
+    scrollList(panel.querySelector('#body')!, 70)
+    drag(body, 150)
+    expect(onClose).not.toHaveBeenCalled()
+    update(
+      {},
+      <>
+        <ScrollView scrollY id="left" />
+        <ScrollView scrollY />
+      </>
+    )
+    scrollList(panel.querySelector('#left')!, 70)
+    drag(body, 150)
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   test('preserves horizontal scroll and business touch handlers on Harmony', () => {
     const { panel, update, onClose } = openPanel(
       { closeOnSwipeRight: true },
@@ -1658,7 +1804,9 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     drag(row, 0, 180)
     expect(onTouchStart).toHaveBeenCalledTimes(1)
     expect(onClose).not.toHaveBeenCalled()
-    row.scrollLeft = 0.5
+    row.scrollLeft = 0
+    drag(row, 0, 180)
+    expect(onClose).not.toHaveBeenCalled()
     drag(panel.querySelector('#list')!, 0, 180)
     expect(onClose).toHaveBeenCalledTimes(1)
   })
