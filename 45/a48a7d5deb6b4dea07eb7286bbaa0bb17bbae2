@@ -1,0 +1,19 @@
+src/packages/col/col.taro.tsx
+  s_5ba0908576e9b0::t_1aab9eac59a21e 38-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.7",
+  "base_commit_sha": "45a48a7d5deb6b4dea07eb7286bbaa0bb17bbae2",
+  "prompts": {},
+  "sessions": {
+    "s_5ba0908576e9b0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2bce8-6aae-7642-9e4e-e13b6fe5289e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "kongxiang01 <1011265301@qq.com>"
+    }
+  }
+}
