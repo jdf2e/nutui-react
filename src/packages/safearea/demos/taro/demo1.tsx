@@ -1,5 +1,5 @@
 import React from 'react'
-import { ScrollView, Text } from '@tarojs/components'
+import { View } from '@tarojs/components'
 import { SafeArea } from '@nutui/nutui-react-taro'
 
 function generateRandomTextArray(count: number) {
@@ -19,12 +19,12 @@ function generateRandomTextArray(count: number) {
 
 const Demo1 = () => {
   return (
-    <ScrollView>
-      <Text style={{ color: 'var(--nutui-color-text)' }}>
+    <>
+      <View style={{ color: 'var(--nutui-color-text)' }}>
         {generateRandomTextArray(900).join(' ')}
-      </Text>
+      </View>
       <SafeArea position="bottom" />
-    </ScrollView>
+    </>
   )
 }
 
