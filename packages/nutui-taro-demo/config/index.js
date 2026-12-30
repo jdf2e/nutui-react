@@ -46,6 +46,7 @@ if (process.env.TARO_ENV === 'harmony') {
 
 if (process.env.TARO_ENV === 'dynamic') {
   plugins.push('@jdtaro/plugin-platform-dynamic')
+  plugins.push('@jdtaro/taro-pilot-plugin')
 }
 
 // 小程序、jd H5 通过此插件覆盖

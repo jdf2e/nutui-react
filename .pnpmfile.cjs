@@ -13,6 +13,8 @@ function readPackage(pkg, context) {
     if (pkg.devDependencies) {
       delete pkg.devDependencies['@jdtaro/plugin-platform-dynamic']
       delete pkg.devDependencies['@jdtaro/dynamic-types']
+      delete pkg.devDependencies['@jdtaro/taro-pilot']
+      delete pkg.devDependencies['@jdtaro/taro-pilot-plugin']
     }
   }
   return pkg;
