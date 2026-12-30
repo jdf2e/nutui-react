@@ -226,3 +226,124 @@ npm install @nutui/nutui-react-taro
   - v4 起 Tabs 仅支持水平布局，移除了 `direction` 属性及 `vertical` 相关样式与示例。业务代码中的 `direction="horizontal"` 可直接删除；若使用 `direction="vertical"`，请改用 [SideBar](#/zh-CN/component/sidebar) 组件实现纵向导航。
 - **移除纵向样式与主题变量（不兼容变更）**：
   - 不再渲染 `.nut-tabs-vertical` 与 `.nut-tabs-ellipsis` 类名；`--nutui-tabs-vertical-titles-width`、`--nutui-tabs-vertical-titles-item-height`、`--nutui-tabs-vertical-tab-line-color`、`--nutui-tabs-vertical-tab-line-width`、`--nutui-tabs-vertical-tab-line-height` 已删除。若此前针对纵向 Tabs 做过样式覆盖，请迁移到 SideBar 对应变量。
+
+### 变更范围
+
+本节以 `@nutui/nutui-react` 公开导出的 107 个组件为范围，对比 v3.1.0 与 v4.0.0 的源码、样式、主题变量和迁移说明。
+
+- 设计升级包括视觉规格、布局、尺寸、颜色、暗黑模式或主题 token 的变化。
+- 实现升级包括 Props、交互行为、DOM、运行时依赖、性能或兼容性的实质调整。
+- 仅修改文档、示例、测试、格式化或进行无实际影响的整理不计入。
+- 空白表示该维度没有升级。
+
+107 个组件中，双升级 37 个，仅设计升级 17 个，仅实现升级 6 个，无升级 47 个。
+
+| 组件 | 设计升级 | 实现升级 |
+| --- | --- | --- |
+| ActionSheet | ✅ | ✅ |
+| Address | ✅ |  |
+| Animate |  |  |
+| AnimatingNumbers |  |  |
+| Audio | ✅ |  |
+| Avatar |  |  |
+| AvatarCropper |  |  |
+| AvatarGroup | ✅ |  |
+| BackTop | ✅ | ✅ |
+| Badge | ✅ |  |
+| Barrage |  |  |
+| Button | ✅ | ✅ |
+| Calendar |  |  |
+| CalendarCard |  |  |
+| CalendarItem |  |  |
+| Card |  |  |
+| Cascader | ✅ | ✅ |
+| Cell | ✅ | ✅ |
+| CellGroup |  |  |
+| Checkbox | ✅ | ✅ |
+| CheckboxGroup |  | ✅ |
+| CircleProgress | ✅ |  |
+| Col |  |  |
+| Collapse |  |  |
+| CollapseItem |  |  |
+| ConfigProvider |  | ✅ |
+| CountDown | ✅ | ✅ |
+| DatePicker |  | ✅ |
+| DatePickerView |  |  |
+| Dialog | ✅ | ✅ |
+| Divider |  |  |
+| Drag |  |  |
+| Elevator | ✅ |  |
+| Ellipsis |  |  |
+| Empty | ✅ | ✅ |
+| FixedNav | ✅ |  |
+| Form |  |  |
+| FormItem | ✅ |  |
+| Grid |  |  |
+| GridItem |  |  |
+| HoverButton |  |  |
+| HoverButtonItem | ✅ | ✅ |
+| Image |  |  |
+| ImagePreview |  |  |
+| Indicator | ✅ | ✅ |
+| InfiniteLoading | ✅ | ✅ |
+| Input | ✅ | ✅ |
+| InputNumber | ✅ | ✅ |
+| Layout |  |  |
+| Loading |  | ✅ |
+| Lottie |  |  |
+| MaterialView | ✅ | ✅ |
+| Menu |  |  |
+| MenuItem |  | ✅ |
+| NavBar | ✅ | ✅ |
+| NoticeBar | ✅ | ✅ |
+| Notify | ✅ | ✅ |
+| NumberKeyboard |  |  |
+| Overlay |  |  |
+| Pagination | ✅ | ✅ |
+| Picker |  |  |
+| PickerView |  |  |
+| Popover | ✅ | ✅ |
+| Popup |  | ✅ |
+| Price | ✅ | ✅ |
+| Progress | ✅ | ✅ |
+| PullToRefresh | ✅ | ✅ |
+| QuickEnter | ✅ |  |
+| Radio | ✅ | ✅ |
+| RadioGroup |  |  |
+| Range | ✅ | ✅ |
+| Rate | ✅ | ✅ |
+| ResultPage | ✅ | ✅ |
+| Row |  |  |
+| SafeArea |  |  |
+| SearchBar | ✅ | ✅ |
+| Segmented | ✅ |  |
+| ShortPassword |  |  |
+| SideBar | ✅ |  |
+| SideBarItem |  |  |
+| Signature | ✅ |  |
+| Skeleton | ✅ | ✅ |
+| Space |  |  |
+| Step | ✅ |  |
+| Steps | ✅ |  |
+| Sticky |  |  |
+| Swipe | ✅ | ✅ |
+| Swiper |  |  |
+| SwiperItem |  |  |
+| Switch | ✅ | ✅ |
+| Tabbar | ✅ | ✅ |
+| TabbarItem | ✅ | ✅ |
+| Table | ✅ |  |
+| TabPane |  |  |
+| Tabs | ✅ | ✅ |
+| Tag | ✅ |  |
+| TextArea | ✅ | ✅ |
+| TimeDetail |  |  |
+| TimeSelect |  |  |
+| Toast | ✅ | ✅ |
+| Tour | ✅ |  |
+| TrendArrow |  |  |
+| Uploader |  |  |
+| Video |  |  |
+| VideoProgress | ✅ | ✅ |
+| VirtualList |  |  |
+| WaterMark |  |  |

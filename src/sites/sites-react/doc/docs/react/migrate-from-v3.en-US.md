@@ -226,3 +226,124 @@ npm install @nutui/nutui-react-taro
   - Starting with v4, Tabs supports horizontal layout only. The `direction` prop and all `vertical` styles and demos have been removed. You can delete `direction="horizontal"` from existing code. If you use `direction="vertical"`, migrate to the [SideBar](#/en-US/component/sidebar) component for vertical navigation.
 - **Removed vertical styles and theme variables (breaking change)**:
   - The `.nut-tabs-vertical` and `.nut-tabs-ellipsis` class names are no longer rendered, and `--nutui-tabs-vertical-titles-width`, `--nutui-tabs-vertical-titles-item-height`, `--nutui-tabs-vertical-tab-line-color`, `--nutui-tabs-vertical-tab-line-width`, and `--nutui-tabs-vertical-tab-line-height` have been removed. If you customized vertical Tabs styles, migrate those overrides to the corresponding SideBar variables.
+
+### Change scope
+
+This section covers the 107 components publicly exported by `@nutui/nutui-react`. The comparison covers source code, styles, theme variables, and migration notes between v3.1.0 and v4.0.0.
+
+- Design upgrade covers changes to visual specifications, layout, size, color, dark mode, or theme tokens.
+- Implementation upgrade covers substantive changes to props, interaction behavior, DOM, runtime dependencies, performance, or compatibility.
+- Changes limited to documentation, examples, tests, formatting, or refactors with no practical effect are excluded.
+- An empty cell means no upgrade in that dimension.
+
+Of the 107 components, 37 have both upgrades, 17 have only a design upgrade, 6 have only an implementation upgrade, and 47 have no upgrade.
+
+| Component | Design upgrade | Implementation upgrade |
+| --- | --- | --- |
+| ActionSheet | ✅ | ✅ |
+| Address | ✅ |  |
+| Animate |  |  |
+| AnimatingNumbers |  |  |
+| Audio | ✅ |  |
+| Avatar |  |  |
+| AvatarCropper |  |  |
+| AvatarGroup | ✅ |  |
+| BackTop | ✅ | ✅ |
+| Badge | ✅ |  |
+| Barrage |  |  |
+| Button | ✅ | ✅ |
+| Calendar |  |  |
+| CalendarCard |  |  |
+| CalendarItem |  |  |
+| Card |  |  |
+| Cascader | ✅ | ✅ |
+| Cell | ✅ | ✅ |
+| CellGroup |  |  |
+| Checkbox | ✅ | ✅ |
+| CheckboxGroup |  | ✅ |
+| CircleProgress | ✅ |  |
+| Col |  |  |
+| Collapse |  |  |
+| CollapseItem |  |  |
+| ConfigProvider |  | ✅ |
+| CountDown | ✅ | ✅ |
+| DatePicker |  | ✅ |
+| DatePickerView |  |  |
+| Dialog | ✅ | ✅ |
+| Divider |  |  |
+| Drag |  |  |
+| Elevator | ✅ |  |
+| Ellipsis |  |  |
+| Empty | ✅ | ✅ |
+| FixedNav | ✅ |  |
+| Form |  |  |
+| FormItem | ✅ |  |
+| Grid |  |  |
+| GridItem |  |  |
+| HoverButton |  |  |
+| HoverButtonItem | ✅ | ✅ |
+| Image |  |  |
+| ImagePreview |  |  |
+| Indicator | ✅ | ✅ |
+| InfiniteLoading | ✅ | ✅ |
+| Input | ✅ | ✅ |
+| InputNumber | ✅ | ✅ |
+| Layout |  |  |
+| Loading |  | ✅ |
+| Lottie |  |  |
+| MaterialView | ✅ | ✅ |
+| Menu |  |  |
+| MenuItem |  | ✅ |
+| NavBar | ✅ | ✅ |
+| NoticeBar | ✅ | ✅ |
+| Notify | ✅ | ✅ |
+| NumberKeyboard |  |  |
+| Overlay |  |  |
+| Pagination | ✅ | ✅ |
+| Picker |  |  |
+| PickerView |  |  |
+| Popover | ✅ | ✅ |
+| Popup |  | ✅ |
+| Price | ✅ | ✅ |
+| Progress | ✅ | ✅ |
+| PullToRefresh | ✅ | ✅ |
+| QuickEnter | ✅ |  |
+| Radio | ✅ | ✅ |
+| RadioGroup |  |  |
+| Range | ✅ | ✅ |
+| Rate | ✅ | ✅ |
+| ResultPage | ✅ | ✅ |
+| Row |  |  |
+| SafeArea |  |  |
+| SearchBar | ✅ | ✅ |
+| Segmented | ✅ |  |
+| ShortPassword |  |  |
+| SideBar | ✅ |  |
+| SideBarItem |  |  |
+| Signature | ✅ |  |
+| Skeleton | ✅ | ✅ |
+| Space |  |  |
+| Step | ✅ |  |
+| Steps | ✅ |  |
+| Sticky |  |  |
+| Swipe | ✅ | ✅ |
+| Swiper |  |  |
+| SwiperItem |  |  |
+| Switch | ✅ | ✅ |
+| Tabbar | ✅ | ✅ |
+| TabbarItem | ✅ | ✅ |
+| Table | ✅ |  |
+| TabPane |  |  |
+| Tabs | ✅ | ✅ |
+| Tag | ✅ |  |
+| TextArea | ✅ | ✅ |
+| TimeDetail |  |  |
+| TimeSelect |  |  |
+| Toast | ✅ | ✅ |
+| Tour | ✅ |  |
+| TrendArrow |  |  |
+| Uploader |  |  |
+| Video |  |  |
+| VideoProgress | ✅ | ✅ |
+| VirtualList |  |  |
+| WaterMark |  |  |
