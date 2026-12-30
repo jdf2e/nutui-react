@@ -19,3 +19,5 @@ nutui-react/
 .td_temp/
 .taro/
 config/dynamic.local.js
+.taro-pilot/
+/taro-pilot-callback-workspaces/
