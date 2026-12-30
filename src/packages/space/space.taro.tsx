@@ -2,6 +2,7 @@ import React, { FunctionComponent } from 'react'
 import { View } from '@tarojs/components'
 import classNames from 'classnames'
 import { useRtl } from '@/packages/configprovider/index.taro'
+import { harmony, td } from '@/utils/taro/platform'
 import { TaroSpaceProps } from '@/types'
 
 const prefixCls = 'nut-space'
@@ -18,6 +19,7 @@ export const Space: FunctionComponent<
     ...props,
   }
   const rtl = useRtl()
+  const reverse = rtl && direction === 'horizontal' && (td() || harmony())
   const cls = classNames(prefixCls, {
     [`${prefixCls}-${direction}`]: direction,
     [`${prefixCls}-${direction}-wrap`]: wrap,
@@ -30,26 +32,23 @@ export const Space: FunctionComponent<
     [`${prefixCls}-${direction}-wrap-item`]: wrap,
     [`${prefixCls}-item-rtl`]: rtl,
   })
-  const childrenCount = React.Children.count(children)
+  const items = React.Children.toArray(children)
 
   return (
-    <View className={cls} style={style}>
-      {React.Children.map(children, (child, idx) => {
-        const isLast = idx === childrenCount - 1
-        return (
-          child !== null &&
-          child !== undefined && (
-            <View
-              className={classNames(
-                itemCls,
-                isLast && `${prefixCls}-${direction}-item-last`
-              )}
-            >
-              {child}
-            </View>
-          )
-        )
-      })}
+    <View
+      className={cls}
+      style={reverse ? { flexDirection: 'row-reverse', ...style } : style}
+    >
+      {React.Children.map(items, (child, index) => (
+        <View
+          className={classNames(
+            itemCls,
+            index === items.length - 1 && `${prefixCls}-${direction}-item-last`
+          )}
+        >
+          {child}
+        </View>
+      ))}
     </View>
   )
 }
