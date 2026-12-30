@@ -1,6 +1,9 @@
 import React, { FunctionComponent } from 'react'
 import classNames from 'classnames'
 import { View } from '@tarojs/components'
+import { useConfig } from '@/packages/configprovider/index.taro'
+import { calcByProfile } from '@/utils/scale-f'
+import { harmony, td } from '@/utils/taro/platform'
 import { DataContext } from './context'
 import { ComponentDefaults } from '@/utils/typings'
 import { TaroRowProps } from '@/types'
@@ -14,7 +17,7 @@ const defaultProps = {
   align: 'flex-start',
   wrap: 'nowrap',
   gutter: '0',
-} as TaroRowProps
+} satisfies Partial<TaroRowProps>
 export const Row: FunctionComponent<
   Partial<TaroRowProps> & Omit<React.HTMLAttributes<HTMLDivElement>, 'onClick'>
 > = (props) => {
@@ -47,26 +50,34 @@ export const Row: FunctionComponent<
       getClass('flex', wrap)
     )
   }
+  const columns = React.Children.toArray(children)
+  const { direction, theme } = useConfig()
+  const native = td() || harmony()
+  const rtl = native && direction === 'rtl'
+  const scale = Number(theme?.nutScaleF ?? theme?.['--nut-scale-f'])
   const parentRow = {
-    gutter,
+    rtl,
+    gutter:
+      native && scale > 0 && scale !== 1
+        ? calcByProfile(Number(gutter), { scale })
+        : gutter,
   }
 
   return (
     <DataContext.Provider value={parentRow}>
       <View
         className={classNames(getClasses(), className)}
-        style={style}
-        onClick={(e) => {
-          onClick?.(e as any, 'row')
-        }}
+        ariaRole={onClick ? 'button' : undefined}
+        style={rtl ? { flexDirection: 'row-reverse', ...style } : style}
+        onClick={onClick ? (e) => onClick(e, 'row') : undefined}
       >
-        {React.Children.map(children, (child, index) => {
+        {columns.map((child, index) => {
           // @ts-ignore
           return child?.type?.displayName === 'NutCol'
             ? // @ts-ignore
               React.cloneElement(child, {
                 isFirst: index === 0,
-                isLast: index === React.Children.count(children) - 1,
+                isLast: index === columns.length - 1,
               })
             : child
         })}
