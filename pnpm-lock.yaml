@@ -11,7 +11,7 @@ overrides:
   '@tarojs/api': 4.2.0
   '@tarojs/components': 4.2.0
 
-pnpmfileChecksum: sha256-QsG/ut7mOoo1dVBzjSXvA3wIDtgnrGQkY13JAvXwXeg=
+pnpmfileChecksum: sha256-zcgtGh5rGvuglbxHfEseW2G8RE53pw4yv3UvI4DNgIE=
 
 importers:
 
