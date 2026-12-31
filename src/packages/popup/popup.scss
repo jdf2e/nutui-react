@@ -147,6 +147,7 @@ $popup-dismiss-size: $popup-icon-size !default;
 
   &-bottom,
   &-top {
+    max-width: 100%;
     max-height: 87%;
     box-sizing: border-box;
     transition:
@@ -165,7 +166,6 @@ $popup-dismiss-size: $popup-icon-size !default;
     margin-right: auto;
 
     @media screen and (orientation: landscape),
-      screen and (min-width: 768px),
       screen and (horizontal-viewport-segments: 2) {
       /* 双屏展开/横屏态下保持面板居中并限制最大宽度 653px，符合折叠屏设计规范 */
       max-width: 653px;
@@ -322,7 +322,6 @@ $popup-dismiss-size: $popup-icon-size !default;
     box-sizing: border-box;
 
     @media screen and (orientation: landscape),
-      screen and (min-width: 768px),
       screen and (horizontal-viewport-segments: 2) {
       /* 双屏展开/横屏态下保持单屏宽度并水平居中，限制最大宽度 653px */
       max-width: 653px;

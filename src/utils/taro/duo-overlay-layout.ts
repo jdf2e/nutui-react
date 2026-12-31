@@ -374,8 +374,14 @@ export function computePopupStyle(
     }
   }
 
-  // top / bottom：默认撑满 base 宽；超过 653dp 上限后限宽并在 base 内水平居中
-  const sheetWidth = Math.min(baseRect.width, HALF_SHEET_MAX_CSS_PX)
+  // Duo 内屏竖屏铺满可用区域，系统分屏沿用原限宽。
+  const fullWidth =
+    info.platform === 'ios' &&
+    normalizeFoldState(info.foldState) === 'fullyOpen' &&
+    !isLandscapeOrientation(info) &&
+    !isDuoSplitScreen(info)
+  const maxWidth = fullWidth ? baseRect.width : HALF_SHEET_MAX_CSS_PX
+  const sheetWidth = Math.min(baseRect.width, maxWidth)
   const maxHeight = windowRect.height * 0.9
   const left = baseRect.left + (baseRect.width - sheetWidth) / 2
 
@@ -386,7 +392,7 @@ export function computePopupStyle(
       right: 'auto',
       bottom: 'auto',
       width: sheetWidth,
-      maxWidth: HALF_SHEET_MAX_CSS_PX,
+      maxWidth,
       maxHeight,
     }
   }
@@ -397,7 +403,7 @@ export function computePopupStyle(
     top: 'auto',
     bottom: 0,
     width: sheetWidth,
-    maxWidth: HALF_SHEET_MAX_CSS_PX,
+    maxWidth,
     maxHeight,
   }
 }
