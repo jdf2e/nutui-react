@@ -1941,6 +1941,47 @@ describe('Popup Taro Component & Duo Adaptation', () => {
     vi.useRealTimers()
   })
 
+  test.each(['top', 'bottom'] as const)(
+    'fills the unfolded Duo in portrait and restores the %s cap on rotation',
+    (position) => {
+      vi.useFakeTimers()
+      const taro = Taro as any
+      const portrait = {
+        platform: 'ios',
+        foldState: 'fullyOpen',
+        deviceOrientation: 'portrait',
+        screenWidth: 669,
+        windowWidth: 669,
+        windowHeight: 951,
+        lengthScaleRatio: 669 / 720,
+      }
+      taro.__setMockSystemInfo(portrait)
+      const { container } = render(<Popup visible position={position} />)
+      const panel = container.querySelector<HTMLElement>('.nut-popup')!
+      expect(parseFloat(panel.style.width)).toBeCloseTo(720)
+      expect(parseFloat(panel.style.maxWidth)).toBeCloseTo(720)
+      expect(panel.style.left).toBe('0px')
+
+      taro.__setMockSystemInfo({
+        deviceOrientation: 'landscape',
+        screenWidth: 933,
+        windowWidth: 933,
+        windowHeight: 669,
+        lengthScaleRatio: 1,
+      })
+      act(() => taro.__triggerResize())
+      act(() => vi.advanceTimersByTime(300))
+      expect(panel.style.width).toBe('653px')
+      expect(panel.style.left).toBe('140px')
+
+      taro.__setMockSystemInfo(portrait)
+      act(() => taro.__triggerResize())
+      act(() => vi.advanceTimersByTime(300))
+      expect(parseFloat(panel.style.width)).toBeCloseTo(720)
+      expect(panel.style.left).toBe('0px')
+    }
+  )
+
   test('should center bottom and top popup with max-width 653px on fullyOpen dual-screen', () => {
     ;(Taro as any).__setMockSystemInfo({
       foldState: 'fullyOpen',
